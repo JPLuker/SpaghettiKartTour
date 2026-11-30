@@ -33,6 +33,10 @@ val stageTorchAssets = tasks.register<Sync>("stageTorchAssets") {
 // over the source sets, and that failed on the missing dependency.
 val stagedTorchAssets: Provider<File> = stageTorchAssets.map { it.destinationDir }
 
+// AGP resolves legacy asset source paths without scheduling the producing Sync
+// task. Ensure the recipes exist on a clean install, including debug builds.
+tasks.named("preBuild") { dependsOn(stageTorchAssets) }
+
 android {
     namespace = "com.izzy.kart"
     compileSdk = 36

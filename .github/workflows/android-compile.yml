@@ -155,6 +155,9 @@ jobs:
         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
+    - name: Check packaged ROM extraction inputs
+      run: python3 android/tests/check_apk_assets.py spaghettikart-*.apk
+
     - name: Upload Debug APK
       if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == ''
       uses: actions/upload-artifact@v4
