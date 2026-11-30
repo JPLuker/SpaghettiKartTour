@@ -13,6 +13,32 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
+    <View
+        android:id="@+id/tourSurface"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
+    <Button
+        android:id="@+id/tourDrift"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_marginEnd="48dp"
+        android:text="@string/tour_drift"
+        android:alpha="0.65"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent" />
+
+    <Button
+        android:id="@+id/tourMode"
+        android:layout_width="wrap_content"
+        android:layout_height="40dp"
+        android:text="@string/tour_controls"
+        android:visibility="gone"
+        app:layout_constraintEnd_toStartOf="@id/buttonMenu"
+        app:layout_constraintTop_toTopOf="@id/buttonMenu" />
+
     <!-- Left Joystick -->
     <FrameLayout
         android:id="@+id/left_joystick"

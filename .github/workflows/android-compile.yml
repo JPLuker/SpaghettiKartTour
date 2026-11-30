@@ -98,6 +98,11 @@ jobs:
       with:
         submodules: true
 
+    - name: Test Tour controller samples
+      run: |
+        g++ -std=c++17 -Ilibultraship/include -Ilibultraship/include/libultraship android/tests/tour_pad_test.cpp -o "$RUNNER_TEMP/tour-pad-test"
+        "$RUNNER_TEMP/tour-pad-test"
+
     - name: Set up JDK 17
       uses: actions/setup-java@v4
       with:
@@ -124,7 +129,7 @@ jobs:
 
     # Set up signing for release builds
     - name: Setup signing keystore (Release only)
-      if: github.event.inputs.build_type == 'release' || github.ref == 'refs/heads/main'
+      if: github.event.inputs.build_type == 'release'
       run: |
         echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
         test -s android/app/release.keystore || (echo "Failed to create keystore file" && exit 1)
@@ -135,11 +140,11 @@ jobs:
       if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == ''
       run: |
         cd android/
-        ./gradlew assembleDebug
+        ./gradlew testDebugUnitTest assembleDebug
         mv app/build/outputs/apk/debug/app-debug.apk ../spaghettikart-debug.apk
 
     - name: Build Release APK
-      if: github.event.inputs.build_type == 'release' || github.ref == 'refs/heads/main'
+      if: github.event.inputs.build_type == 'release'
       run: |
         cd android/
         ./gradlew assembleRelease
@@ -158,7 +163,7 @@ jobs:
         path: spaghettikart-debug.apk
 
     - name: Upload Release APK
-      if: github.event.inputs.build_type == 'release' || github.ref == 'refs/heads/main'
+      if: github.event.inputs.build_type == 'release'
       uses: actions/upload-artifact@v4
       with:
         name: spaghetti-kart-release-apk

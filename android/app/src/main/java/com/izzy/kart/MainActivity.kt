@@ -1,5 +1,6 @@
 package com.izzy.kart
 
+import android.app.AlertDialog
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.SharedPreferences
@@ -31,6 +32,16 @@ class MainActivity : SDLActivity() {
     private lateinit var preferences: SharedPreferences
     private lateinit var modsButton: Button
 
+    private lateinit var group: ViewGroup
+    private val gesture = TourGesture()
+    private var mode = 1
+    private var manualDrift = false
+    private var tourActive = false
+    private var resumed = false
+
+    private external fun isTourRace(): Boolean
+    private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int)
+
     private var controlsEnabled = true
     private var menuOpen = false
     private var controlsHidden = false
@@ -58,12 +69,14 @@ class MainActivity : SDLActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         preferences = getSharedPreferences(PREFS, MODE_PRIVATE)
         super.onCreate(savedInstanceState)
+        mode = preferences.getInt("tourMode", 1)
         setupControllerOverlay()
         attachController()
     }
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         // Re-sync immediately as well as on the timer, so coming back from the
         // mods manager never leaves the overlay showing a stale menu state.
         syncMenuState()
@@ -73,6 +86,9 @@ class MainActivity : SDLActivity() {
 
     override fun onPause() {
         handler.removeCallbacks(menuWatcher)
+        resumed = false
+        syncTour()
+        releaseAllInputs()
         super.onPause()
     }
 
@@ -93,7 +109,10 @@ class MainActivity : SDLActivity() {
      */
     private fun syncMenuState() {
         val open = runCatching { isMenuOpen() }.getOrDefault(false)
-        if (open == menuOpen) return
+        if (open == menuOpen) {
+            syncTour()
+            return
+        }
 
         menuOpen = open
         controlsEnabled = !open
@@ -101,6 +120,8 @@ class MainActivity : SDLActivity() {
         // the menu is up.
         modsButton.visibility = if (open) View.VISIBLE else View.GONE
 
+        group.findViewById<View>(R.id.tourMode).visibility = modsButton.visibility
+        syncTour()
         if (open) {
             releaseAllInputs()
         }
@@ -141,6 +162,8 @@ class MainActivity : SDLActivity() {
 
         val buttonGroup = overlay.findViewById<ViewGroup>(R.id.button_group)
 
+        group = buttonGroup
+        setupTour()
         overlay.bindButton(R.id.buttonA, ControllerButtons.BUTTON_A)
         overlay.bindButton(R.id.buttonB, ControllerButtons.BUTTON_B)
         overlay.bindButton(R.id.buttonX, ControllerButtons.BUTTON_X)
@@ -164,6 +187,73 @@ class MainActivity : SDLActivity() {
         setupMenuButton(overlay.findViewById(R.id.buttonMenu))
         setupJoystick(overlay.findViewById(R.id.left_joystick), overlay.findViewById(R.id.left_joystick_knob))
         setupToggleButton(overlay.findViewById(R.id.buttonToggle), buttonGroup)
+    }
+
+    private fun syncTour() {
+        if (!::group.isInitialized) return
+        val active = resumed && hasWindowFocus() && !menuOpen && !controlsHidden && mode != 0 && isTourRace()
+        if (tourActive == active) return
+        tourActive = active
+        gesture.reset()
+        manualDrift = false
+        releaseAllInputs()
+        for (id in intArrayOf(R.id.imageView, R.id.left_joystick, R.id.buttonA, R.id.buttonB, R.id.buttonX, R.id.buttonY,
+            R.id.buttonLB, R.id.buttonRB, R.id.buttonZ, R.id.buttonBack, R.id.buttonDpadUp,
+            R.id.buttonDpadDown, R.id.buttonDpadLeft, R.id.buttonDpadRight)) {
+            group.findViewById<View>(id).visibility = if (active) View.GONE else View.VISIBLE
+        }
+        group.findViewById<View>(R.id.tourSurface).visibility = if (active) View.VISIBLE else View.GONE
+        group.findViewById<View>(R.id.tourDrift).visibility = if (active && mode == 2) View.VISIBLE else View.GONE
+        sendTour()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        syncTour()
+    }
+
+    private fun sendTour(item: Int = TourGesture.NONE) {
+        updateTour(tourActive, gesture.steer, if (mode == 1) gesture.assistedDrift else manualDrift, item)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupTour() {
+        group.findViewById<Button>(R.id.tourMode).setOnClickListener {
+            AlertDialog.Builder(this).setTitle(R.string.tour_controls)
+                .setSingleChoiceItems(R.array.tour_modes, mode) { dialog, choice ->
+                    mode = choice
+                    preferences.edit().putInt("tourMode", mode).apply()
+                    dialog.dismiss()
+                }.show()
+        }
+        group.findViewById<View>(R.id.tourDrift).setOnTouchListener { view, event ->
+            if (!tourActive) return@setOnTouchListener false
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> manualDrift = true
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> manualDrift = false
+            }
+            view.isPressed = manualDrift
+            sendTour()
+            true
+        }
+        group.findViewById<View>(R.id.tourSurface).setOnTouchListener { view, event ->
+            if (!tourActive) return@setOnTouchListener false
+            val scale = minOf(view.width, view.height).coerceAtLeast(1).toFloat()
+            val index = event.actionIndex
+            val id = event.getPointerId(index)
+            var item = TourGesture.NONE
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> gesture.down(id,
+                    event.getX(index) / scale, event.getY(index) / scale, event.getX(index) >= view.width / 2f)
+                MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) {
+                    gesture.move(event.getPointerId(i), event.getX(i) / scale)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> item = gesture.up(id, event.getY(index) / scale)
+                MotionEvent.ACTION_CANCEL -> gesture.reset()
+            }
+            sendTour(item)
+            true
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -239,7 +329,9 @@ class MainActivity : SDLActivity() {
         group.visibility = if (controlsHidden) View.INVISIBLE else View.VISIBLE
 
         button.setOnClickListener {
+            releaseAllInputs()
             controlsHidden = !controlsHidden
+            syncTour()
             group.visibility = if (controlsHidden) View.INVISIBLE else View.VISIBLE
             preferences.edit().putBoolean(KEY_CONTROLS_HIDDEN, controlsHidden).apply()
         }

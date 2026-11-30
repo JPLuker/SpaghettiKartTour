@@ -6,4 +6,11 @@
     <string name="launcher_preparing">Unpacking the bundled game files…</string>
     <string name="launcher_verifying">Verifying the selected ROM…</string>
     <string name="launcher_extracting">Extracting the game assets from your ROM.\n\nThis happens once and can take a few minutes.</string>
+    <string name="tour_drift">Drift</string>
+    <string name="tour_controls">Controls</string>
+    <string-array name="tour_modes">
+        <item>Traditional controller</item>
+        <item>Tour · assisted drift</item>
+        <item>Tour · manual drift</item>
+    </string-array>
 </resources>

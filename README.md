@@ -108,3 +108,16 @@ Maintainers: [MegaMech](https://www.github.com/MegaMech), [Coco](https://www.git
     <img alt="Powered by libultraship" src="./docs/poweredbylus.lightmode.png">
   </picture>
 </a>
+
+## Android Tour controls
+
+In a race, drag horizontally on the left half of the landscape screen to steer.
+The kart accelerates automatically. Assisted drift engages on a sharp turn and
+releases when you straighten the stick or lift your finger. Tap the right half
+to use an item normally, or swipe up or down there to aim compatible items.
+You can steer and use an item with different fingers.
+
+Open **Menu → Controls** to switch between assisted drift, manual drift, and
+the traditional controller. In manual mode, hold **Drift** with your right
+thumb while steering, then release it to finish the drift. **Start** still
+pauses the race. Menus use the traditional controls in all three modes.

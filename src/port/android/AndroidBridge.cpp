@@ -24,6 +24,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <mutex>
+#include "TourPad.h"
 #include <string>
 #include <vector>
 
@@ -53,9 +55,28 @@ std::string ToStdString(JNIEnv* env, jstring value) {
 SDL_Joystick* gVirtualJoystick = nullptr;
 int gVirtualJoystickId = -1;
 
+std::mutex tourMutex;
+TourPad tourPad;
+
 } // namespace
 
 extern "C" {
+
+void android_tour_poll(int racing, uint16_t* buttons, int8_t* x, int8_t* y) {
+    std::lock_guard lock(tourMutex);
+    tourPad.poll(racing, *buttons, *x, *y);
+}
+
+JNIEXPORT jboolean JNICALL Java_com_izzy_kart_MainActivity_isTourRace(JNIEnv*, jobject) {
+    std::lock_guard lock(tourMutex);
+    return tourPad.racing;
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_updateTour(JNIEnv*, jobject, jboolean enabled,
+                                                                  jint steer, jboolean drift, jint item) {
+    std::lock_guard lock(tourMutex);
+    tourPad.update(enabled, steer, drift, item);
+}
 
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_attachController(JNIEnv*, jobject) {
     if (gVirtualJoystick != nullptr) {

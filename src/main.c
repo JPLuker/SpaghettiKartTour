@@ -387,12 +387,22 @@ void update_controller(s32 index) {
     controller->stickDirection = stick;
 }
 
+#ifdef __ANDROID__
+extern void android_tour_poll(int racing, u16* buttons, s8* x, s8* y);
+#endif
+
 void read_controllers(void) {
     OSMesg msg;
 
     osContStartReadData(&gSIEventMesgQueue);
     // osRecvMesg(&gSIEventMesgQueue, &msg, OS_MESG_BLOCK);
     osContGetReadData(gControllerPads);
+#ifdef __ANDROID__
+    android_tour_poll(gGamestate == RACING && gRaceState == RACE_IN_PROGRESS && !gIsGamePaused &&
+                      gDemoMode == DEMO_MODE_INACTIVE && (gPlayerOne->type & PLAYER_HUMAN) &&
+                      !(gPlayerOne->type & (PLAYER_CPU | PLAYER_CINEMATIC_MODE)),
+                      &gControllerPads[0].button, &gControllerPads[0].stick_x, &gControllerPads[0].stick_y);
+#endif
     update_controller(0);
     update_controller(1);
     update_controller(2);
