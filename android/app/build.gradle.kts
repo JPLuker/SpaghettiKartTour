@@ -50,7 +50,10 @@ android {
         versionName = "2.0.0"
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            abiFilters += "arm64-v8a"
+            if (!providers.gradleProperty("arm64Only").isPresent) {
+                abiFilters += "armeabi-v7a"
+            }
         }
 
         externalNativeBuild {

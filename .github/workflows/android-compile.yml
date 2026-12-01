@@ -140,7 +140,7 @@ jobs:
       if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == ''
       run: |
         cd android/
-        ./gradlew testDebugUnitTest assembleDebug
+        ./gradlew -Parm64Only testDebugUnitTest assembleDebug
         mv app/build/outputs/apk/debug/app-debug.apk ../spaghettikart-debug.apk
 
     - name: Build Release APK
@@ -154,6 +154,11 @@ jobs:
         KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+    - name: Verify Android allows tap-to-install
+      run: |
+        apkanalyzer manifest print spaghettikart-*.apk > "$RUNNER_TEMP/spaghetti-manifest.xml"
+        python3 android/tests/check_install_manifest.py "$RUNNER_TEMP/spaghetti-manifest.xml"
 
     - name: Check packaged ROM extraction inputs
       run: python3 android/tests/check_apk_assets.py spaghettikart-*.apk
