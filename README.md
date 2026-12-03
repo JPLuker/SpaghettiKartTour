@@ -17,6 +17,10 @@ This is a native port, not an emulator or a recreation of Mario Kart Tour. Tour 
 - **First-run setup:** Pick your own ROM and watch extraction progress. The app reaches 100% after it saves the game archive on-device.
 - **Compatibility:** The project keeps SpaghettiKart's saves and mod support. Save reload, mod loading, and upgrades are part of release testing.
 
+## Planned expansions and achievements
+
+Download community track packs in-game, race them as new Grand Prix cups or pick any installed course for a single Quick Race. Local achievements are planned to work offline without an account. See the [Tour roadmap](docs/TOUR_ROADMAP.md) for scope and testing priorities.
+
 ## Try an Android build
 
 1. Use a signed ARM64 APK from a successful build of the branch you intend to test. Check the commit in the run so you know which features it contains.
