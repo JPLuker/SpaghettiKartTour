@@ -2,6 +2,8 @@ package com.izzy.kart
 
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Canvas
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Color
@@ -9,7 +11,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -31,8 +32,10 @@ import kotlin.concurrent.thread
  */
 class LauncherActivity : ComponentActivity() {
 
+    private lateinit var root: LinearLayout
     private lateinit var status: TextView
     private lateinit var chooseButton: Button
+    private lateinit var retryButton: Button
     private lateinit var percent: TextView
     private lateinit var heading: TextView
     private lateinit var progress: ProgressBar
@@ -49,6 +52,11 @@ class LauncherActivity : ComponentActivity() {
         prepare()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::root.isInitialized) arrange()
+    }
+
     /**
      * Unpacks the bundled game files, then decides what still has to happen:
      * nothing (start the game), extract an already-imported ROM, or ask for one.
@@ -57,7 +65,7 @@ class LauncherActivity : ComponentActivity() {
      * the main thread.
      */
     private fun prepare() {
-        setBusy(true, getString(R.string.launcher_preparing))
+        show(Step.BUSY, "Getting ready", getString(R.string.launcher_preparing))
 
         thread(name = "mk64-prepare") {
             val stagingError = GameAssets.stageBundledAssets(this)
@@ -67,93 +75,152 @@ class LauncherActivity : ComponentActivity() {
                     // Nothing else will work without the bundled files, so
                     // leave the button disabled rather than invite a retry.
                     stagingError != null -> {
-                        setBusy(false, stagingError)
+                        show(Step.FAILED, "Setup problem", stagingError)
                         chooseButton.isEnabled = false
+                        retryButton.visibility = View.GONE
                     }
                     GameAssets.isExtracted(this) -> startGame()
                     GameAssets.romFile(this).isFile -> extractRom()
-                    else -> setBusy(false, romInstructions)
+                    else -> show(Step.CHOOSE, "Choose ROM", romInstructions)
                 }
             }
         }
     }
 
+    private val density get() = resources.displayMetrics.density
+    private fun dp(value: Int) = (density * value).toInt()
+
+    /** The wordmark over the website's gold wash and blue checkered band. */
+    private inner class BrandHeader : View(this@LauncherActivity) {
+        override fun onDraw(canvas: Canvas) {
+            Brand.backdrop(canvas, width, height)
+            val markW = minOf(width * 0.84f, dp(420).toFloat())
+            val band = dp(22).toFloat()
+            // Wordmark height is about 0.42 of its width; centre it above the band.
+            val markTop = (height - band * 2.5f - markW * 0.42f) / 2f
+            val used = Brand.wordmark(canvas, width / 2f, markTop.coerceAtLeast(dp(12).toFloat()), markW)
+            Brand.checkerBand(canvas, (markTop + used + band * 0.6f).coerceAtMost(height - band * 1.2f), band, width)
+        }
+    }
+
+    private lateinit var header: BrandHeader
+    private lateinit var panel: ScrollView
+
     private fun buildUi() {
-        val density = resources.displayMetrics.density
-        fun dp(value: Int) = (density * value).toInt()
-        val yellow = Color.rgb(255, 213, 61)
         fun label(value: String, size: Float, color: Int) = TextView(this).apply {
             text = value
             textSize = size
             setTextColor(color)
         }
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(15, 35, 48), Color.rgb(7, 14, 23)))
+        fun button(value: String, fill: Int, ink: Int, edge: Int) = Button(this).apply {
+            text = value
+            isAllCaps = false
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(ink)
+            minHeight = dp(48)
+            stateListAnimator = null
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8).toFloat()
+                setColor(fill)
+                setStroke(dp(2), edge)
+            }
+            setPadding(dp(18), 0, dp(18), 0)
         }
-        val center = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(20), dp(16), dp(20), dp(16))
-        }
+        header = BrandHeader()
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(18), dp(24), dp(18))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(Color.rgb(24, 39, 51))
-                setStroke(dp(1), Color.rgb(57, 77, 89))
-            }
+            setPadding(dp(24), dp(20), dp(24), dp(22))
+            setBackgroundColor(PAPER)
         }
-        val brand = label("SPAGHETTI KART  /  TOUR", 13f, yellow).apply {
-            typeface = Typeface.DEFAULT_BOLD
-            letterSpacing = .12f
-        }
-        card.addView(brand)
-        heading = label("Prepare your game", 31f, Color.WHITE).apply {
-            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-            setPadding(0, dp(10), 0, dp(4))
+        heading = label("", 28f, Brand.NAVY).apply {
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
+            letterSpacing = -0.02f
+            setPadding(0, 0, 0, dp(6))
         }
         card.addView(heading)
-        status = label("", 16f, Color.rgb(215, 227, 230))
+        status = label("", 16f, Brand.INK)
         card.addView(status)
-        percent = label("", 19f, yellow).apply {
-            typeface = Typeface.MONOSPACE
-            setPadding(0, dp(10), 0, 0)
+        percent = label("", 20f, Brand.BLUE).apply {
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            setPadding(0, dp(12), 0, dp(4))
         }
         card.addView(percent)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
-            progressTintList = ColorStateList.valueOf(yellow)
-            indeterminateTintList = ColorStateList.valueOf(yellow)
+            progressTintList = ColorStateList.valueOf(Brand.RED)
+            indeterminateTintList = ColorStateList.valueOf(Brand.RED)
+            progressBackgroundTintList = ColorStateList.valueOf(Brand.GOLD)
         }
-        card.addView(progress, LinearLayout.LayoutParams(-1, dp(10)))
-        chooseButton = Button(this).apply {
-            text = "Choose ROM"
-            setTextColor(Color.BLACK)
-            backgroundTintList = ColorStateList.valueOf(yellow)
+        card.addView(progress, LinearLayout.LayoutParams(-1, dp(12)).apply { topMargin = dp(8) })
+        chooseButton = button("Choose ROM", Brand.RED, Color.WHITE, Brand.RED_DARK).apply {
             setOnClickListener { pickRom.launch(arrayOf("*/*")) }
         }
-        val actions = LinearLayout(this).apply { gravity = Gravity.END }
-        actions.addView(Button(this).apply {
-            text = "Settings"
-            setOnClickListener { TourSettings(this@LauncherActivity).show() }
-        })
-        actions.addView(chooseButton)
-        card.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-        center.addView(card, LinearLayout.LayoutParams(minOf(dp(560), resources.displayMetrics.widthPixels - dp(40)), -2))
-        scroll.addView(center)
-        scroll.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
-            val width = minOf(dp(560), r - l - dp(40))
-            if (width > 0 && card.layoutParams.width != width) {
-                card.layoutParams = card.layoutParams.apply { this.width = width }
-            }
+        retryButton = button("Try again", Color.WHITE, Brand.NAVY, Brand.NAVY).apply {
+            setOnClickListener { extractRom() }
         }
-        setContentView(scroll)
+        val settings = button("Settings", Color.WHITE, Brand.NAVY, Brand.NAVY).apply {
+            setOnClickListener { TourSettings(this@LauncherActivity).show() }
+        }
+        val actions = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        fun gap() = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) }
+        actions.addView(settings, LinearLayout.LayoutParams(-2, -2))
+        actions.addView(retryButton, gap())
+        actions.addView(chooseButton, gap())
+        card.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
+        card.addView(label("Unofficial fan project built on SpaghettiKart. Not affiliated with Nintendo.", 12f,
+            Brand.INK).apply { setPadding(0, dp(16), 0, 0); alpha = 0.75f })
+
+        panel = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(PAPER)
+            addView(card)
+        }
+        root = LinearLayout(this).apply { setBackgroundColor(PAPER) }
+        root.addView(header)
+        root.addView(panel)
+        arrange()
+        setContentView(root)
+        root.setOnApplyWindowInsetsListener { view, insets ->
+            @Suppress("DEPRECATION")
+            view.setPadding(insets.systemWindowInsetLeft, 0, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            insets
+        }
+    }
+
+    /** Wordmark above the card in portrait, beside it in landscape. */
+    private fun arrange() {
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        root.orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        header.layoutParams = if (landscape) LinearLayout.LayoutParams(0, -1, 1f)
+        else LinearLayout.LayoutParams(-1, 0, 0.9f)
+        panel.layoutParams = if (landscape) LinearLayout.LayoutParams(0, -1, 1f)
+        else LinearLayout.LayoutParams(-1, 0, 1f)
+        header.invalidate()
+    }
+
+    private enum class Step { BUSY, CHOOSE, WORKING, FAILED }
+
+    /** One state at a time: the heading names it, and only its own controls show. */
+    private fun show(step: Step, title: String, message: String) {
+        heading.text = title
+        status.text = message
+        percent.visibility = if (step == Step.WORKING) View.VISIBLE else View.GONE
+        progress.visibility = if (step == Step.BUSY || step == Step.WORKING) View.VISIBLE else View.GONE
+        progress.isIndeterminate = step == Step.BUSY
+        chooseButton.isEnabled = step == Step.CHOOSE || step == Step.FAILED
+        chooseButton.visibility = if (step == Step.CHOOSE || step == Step.FAILED) View.VISIBLE else View.GONE
+        retryButton.visibility =
+            if (step == Step.FAILED && GameAssets.romFile(this).isFile) View.VISIBLE else View.GONE
+        if (step == Step.BUSY || step == Step.WORKING) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 
     private fun importRom(uri: Uri) {
-        setBusy(true, getString(R.string.launcher_verifying))
+        show(Step.BUSY, "Checking your ROM", getString(R.string.launcher_verifying))
 
         thread(name = "mk64-rom-import") {
             val result = runCatching {
@@ -188,7 +255,8 @@ class LauncherActivity : ComponentActivity() {
                 result.fold(
                     onSuccess = { extractRom() },
                     onFailure = {
-                        setBusy(false, "${it.message ?: it}\n\n$romInstructions")
+                        show(Step.FAILED, "Choose ROM", "${it.message ?: it}\n\n$romInstructions")
+                        // A bad pick leaves any earlier, verified ROM in place.
                     }
                 )
             }
@@ -196,21 +264,21 @@ class LauncherActivity : ComponentActivity() {
     }
 
     private fun extractRom() {
-        setBusy(true, getString(R.string.launcher_extracting))
-
-        heading.text = "Build game archive"
-        progress.isIndeterminate = false
-        percent.visibility = View.VISIBLE
-        percent.text = "0%"
-        progress.progress = 0
+        show(Step.WORKING, "Building game files", getString(R.string.launcher_extracting))
+        // No number until the extractor reports one: the bar fills from real progress.
+        progress.isIndeterminate = true
+        percent.text = "Starting…"
+        var shown = -1
         thread(name = "mk64-extract") {
             val error = runCatching {
                 GameAssets.generateGameArchive(this) { value ->
                     runOnUiThread {
-                        if (progress.progress < value && percent.visibility == View.VISIBLE) {
+                        if (value > shown && percent.visibility == View.VISIBLE) {
+                            shown = value
+                            progress.isIndeterminate = false
                             progress.progress = value
-                            percent.text = if (value == 99) "99%" else "$value% · recipes read"
-                            if (value == 99) status.text = "Finishing the game archive…"
+                            percent.text = "$value%"
+                            if (value >= 99) status.text = "Finishing the game files…"
                         }
                     }
                 }
@@ -218,28 +286,15 @@ class LauncherActivity : ComponentActivity() {
 
             runOnUiThread {
                 if (error == null) {
+                    progress.isIndeterminate = false
                     progress.progress = 100
                     percent.text = "100%"
                     status.text = "Ready to race."
                     progress.postDelayed({ if (!isFinishing && !isDestroyed) startGame() }, 450)
                 } else {
-                    setBusy(false, "$error\n\n$romInstructions")
+                    show(Step.FAILED, "Couldn't build the game files", "$error\n\nTry again, or choose your ROM again.")
                 }
             }
-        }
-    }
-
-    private fun setBusy(busy: Boolean, message: String) {
-        heading.text = if (busy) "Prepare your game" else "Import your ROM"
-        percent.visibility = View.GONE
-        progress.isIndeterminate = true
-        status.text = message
-        chooseButton.isEnabled = !busy
-        progress.visibility = if (busy) View.VISIBLE else View.GONE
-        if (busy) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
 
@@ -254,5 +309,6 @@ class LauncherActivity : ComponentActivity() {
 
     private companion object {
         const val COPY_BUFFER_BYTES = 1 shl 17
+        val PAPER = Color.rgb(0xff, 0xfe, 0xfa)
     }
 }

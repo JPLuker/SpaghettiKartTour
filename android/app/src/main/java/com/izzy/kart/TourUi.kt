@@ -29,9 +29,11 @@ internal class TourUi(context: Context, private val host: Host) {
         fun names(kind: Int): Array<String>
         fun openSettings()
         fun manualDrift(held: Boolean)
+        fun swipeDrift()
         /** Space the race HUD should leave clear at each edge, in pixels of a [width]x[height] screen. */
         fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int)
         val driftButton: Boolean
+        val driftSwipe: Boolean
     }
 
     private val density = context.resources.displayMetrics.density
@@ -45,6 +47,7 @@ internal class TourUi(context: Context, private val host: Host) {
     private val raceLayer = FrameLayout(context)
     private val pauseButton = roundButton(context, "II", 44)
     private val driftButton = roundButton(context, "DRIFT", 76)
+    private val driftZone = DriftZone(context) { host.swipeDrift() }
     private val genericLayer = FrameLayout(context)
     private val genericBack = chip(context, "Back")
     private val menus = ClassicMenuView(context, host)
@@ -67,6 +70,10 @@ internal class TourUi(context: Context, private val host: Host) {
             true
         }
         raceLayer.addView(driftButton, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.BOTTOM or Gravity.END))
+        // Beside the button, inside the strip the HUD already keeps clear.
+        raceLayer.addView(driftZone, FrameLayout.LayoutParams(dp(84), dp(76), Gravity.BOTTOM or Gravity.END).apply {
+            marginEnd = dp(76 + 8)
+        })
         root.addView(raceLayer, FrameLayout.LayoutParams(-1, -1))
 
         genericBack.setOnClickListener { host.press(S.B) }
@@ -89,9 +96,14 @@ internal class TourUi(context: Context, private val host: Host) {
         raceLayer.setPadding(insets.left + m, insets.top + m, insets.right + m, insets.bottom + m)
         genericLayer.setPadding(insets.left + m, insets.top + m, insets.right + m, insets.bottom + m)
         // The HUD starts below the status area and the pause control's row, and
-        // stays above the gesture area.
-        host.safeArea(insets.top + m + dp(48), insets.bottom + m, insets.left, insets.right, root.width, root.height)
+        // its bottom group (place, minimap, speedometer) stays above the gesture
+        // area and the Drift button.
+        host.safeArea(insets.top + m + dp(48), insets.bottom + m + dp(84), insets.left, insets.right,
+            root.width, root.height)
     }
+
+    /** The swipe-drift area, in root coordinates (for tests). */
+    internal fun driftZoneBounds(): Rect = Rect().also { driftZone.getHitRect(it); it.offset(raceLayer.left, raceLayer.top) }
 
     fun hideAll() {
         listOf(surface, raceLayer, genericLayer, menus).forEach { it.visibility = View.GONE }
@@ -104,9 +116,10 @@ internal class TourUi(context: Context, private val host: Host) {
         surface.visibility = visible(driving || screen == S.OTHER || screen == S.RESULTS)
         raceLayer.visibility = visible(race)
         driftButton.visibility = visible(driving && host.driftButton)
+        driftZone.visibility = visible(driving && host.driftButton && host.driftSwipe)
         genericLayer.visibility = visible(screen == S.OTHER || screen == S.RESULTS)
 
-        val classic = screen in setOf(S.TITLE, S.MODE_MENU, S.DRIVER, S.COURSE_MENU, S.PAUSED)
+        val classic = screen in setOf(S.INTRO, S.TITLE, S.MODE_MENU, S.DRIVER, S.COURSE_MENU, S.PAUSED)
         menus.visibility = visible(classic)
         if (classic) {
             if (screen == S.COURSE_MENU && (namedCup != next.cup || cups.isEmpty())) {

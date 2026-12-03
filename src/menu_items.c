@@ -53,6 +53,7 @@
 #include "src/port/interpolation/FrameInterpolation.h"
 #include "audio/heap.h"
 #include <assets/models/startup_logo.h>
+#include "port/android/TourHudScope.h"
 
 const char* GetCupName(void);
 
@@ -9531,7 +9532,11 @@ void handle_menus_with_pri_arg(s32 priSpecial) {
                 isRendered = true;
             }
             if (isRendered && (j == (s8) menuItem->priority)) {
+                // Android portrait: on-screen text and menus (course intro,
+                // results) are fitted to the screen's width, centred.
+                TOUR_HUD_BEGIN(TOUR_HUD_CENTER);
                 render_menus(menuItem);
+                TOUR_HUD_END();
             }
         }
     }

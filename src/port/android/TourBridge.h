@@ -19,6 +19,7 @@ enum TourScreen {
     TOUR_SCREEN_DRIVER = 5,  // character grid
     TOUR_SCREEN_COURSE = 6,  // cup and course
     TOUR_SCREEN_RESULTS = 7, // race over: results, podium menus
+    TOUR_SCREEN_INTRO = 8,   // startup logos; Android shows its own opening instead
 };
 
 // Snapshot slots. Kotlin reads these by index (TourState.kt mirrors them).
@@ -41,7 +42,8 @@ enum TourSlot {
     TOUR_SLOT_COURSE,
     TOUR_SLOT_COURSE_COUNT,
     TOUR_SLOT_STARTED,
-    TOUR_SLOT_BUSY, // fading or a menu goal still being walked
+    TOUR_SLOT_BUSY, // fading or a menu goal still pending
+    TOUR_SLOT_EXTRA, // extra (mirror) mode unlocked: menus use the sunset backdrop
     TOUR_SLOT_COUNT
 };
 

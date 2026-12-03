@@ -140,4 +140,86 @@ int main() {
     buttons = A_BUTTON;
     menus.poll(false, false, false, buttons, qx, qy);
     assert(buttons == D_JPAD);
+
+    // Swipe-down drift: the same R input as the button, held without a finger
+    // until the kart straightens out.
+    {
+        TourPad swipe;
+        auto r = [&](int steer) {
+            swipe.update(true, steer, false, 2);
+            return (sample(swipe, true, true) & R_TRIG) != 0;
+        };
+        assert(!r(0));
+        swipe.latchDrift();
+        assert(r(0) && r(10));                     // the hop, before turning in
+        for (int frame = 0; frame < 60; ++frame) assert(r(frame % 2 ? 70 : 45)); // drifting
+        assert(r(30));                             // easing off is not straight yet
+        for (int frame = 0; frame < TourPad::CENTERED_FRAMES - 1; ++frame) assert(r(4));
+        assert(!r(4));                             // straightened out: released
+        assert(!swipe.driftLatched() && !r(70));   // and it stays released
+
+        // A swipe that never turns is only a hop.
+        swipe.latchDrift();
+        int held = 0;
+        while (r(0) && held < 100) ++held;
+        assert(held == TourPad::UNTURNED_FRAMES);
+
+        // Holding the button takes over; letting go releases R.
+        swipe.latchDrift();
+        assert(r(60));
+        swipe.update(true, 60, true, 2);
+        assert(sample(swipe, true, true) & R_TRIG);
+        assert(!swipe.driftLatched());
+        assert(!r(60));
+
+        // Cleared on pause, restart (back to the grid) and leaving the race.
+        swipe.latchDrift();
+        assert(r(60));
+        assert(!sample(swipe, false, false));       // paused
+        assert(!r(60));
+        swipe.latchDrift();
+        assert(r(60));
+        swipe.update(true, 60, false, 2);
+        assert(!(sample(swipe, true, false) & R_TRIG)); // restart: grid
+        swipe.update(true, 60, false, 2);
+        assert(!(sample(swipe, true, true) & R_TRIG));
+        swipe.latchDrift();
+        swipe.update(false, 0, false, 2);            // touch off: race over
+        assert(!swipe.driftLatched());
+
+        // Not accepted on the grid, while paused, or with touch off.
+        TourPad grid2;
+        grid2.update(true, 0, false, 2);
+        sample(grid2, true, false);
+        grid2.latchDrift();
+        assert(!grid2.driftLatched());
+        sample(grid2, false, false);
+        grid2.latchDrift();
+        assert(!grid2.driftLatched());
+
+        // A backward item throw while steering and drifting: the item's press
+        // and stick go out, R stays held, and the drift survives the throw.
+        TourPad both;
+        both.update(true, 70, false, 2);
+        sample(both, true, true);
+        both.latchDrift();
+        both.update(true, 70, false, -1);
+        for (int frame = 0; frame < 5; ++frame) {
+            buttons = 0;
+            int8_t bx = 0, by = 0;
+            both.update(true, 70, false, 2);
+            both.poll(true, true, false, buttons, bx, by);
+            assert(buttons & R_TRIG);
+            assert((buttons & Z_TRIG) == (frame < 3 ? Z_TRIG : 0));
+            assert(by == (frame < 4 ? -80 : 0));
+        }
+        assert(both.driftLatched());
+
+        // Sharp steering alone still never presses R.
+        TourPad sharp;
+        for (int frame = 0; frame < 120; ++frame) {
+            sharp.update(true, frame % 2 ? 80 : -80, false, 2);
+            assert(!(sample(sharp, true, true) & R_TRIG));
+        }
+    }
 }

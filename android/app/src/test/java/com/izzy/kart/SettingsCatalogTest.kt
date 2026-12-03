@@ -73,8 +73,10 @@ class SettingsCatalogTest {
     @Test fun androidOptionsKeepTheirPreferencesAndFreshOrientationFollowsTheDevice() {
         val prefs = options.filter { it.store == Store.PREF_BOOL || it.store == Store.PREF_INT }.associateBy { it.key }
         // No controller/touch toggles: Android is touch-only.
-        assertEquals(setOf("driftButton", "drivingGuide", "orientation"), prefs.keys)
+        assertEquals(setOf("driftButton", "driftSwipe", "drivingGuide", "orientation"), prefs.keys)
         assertEquals(TourSettings.FOLLOW_DEVICE.toFloat(), prefs.getValue("orientation").default)
         assertEquals(1f, prefs.getValue("driftButton").default)
+        // Both ways to drift are on by default.
+        assertEquals(1f, prefs.getValue("driftSwipe").default)
     }
 }

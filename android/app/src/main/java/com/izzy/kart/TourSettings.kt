@@ -11,6 +11,8 @@ internal class TourSettings(private val activity: Activity) {
      * earlier tourMode preference no longer applies.
      */
     val driftButton get() = prefs.getBoolean("driftButton", true)
+    /** Swipe down beside the Drift button for a drift that ends when the kart straightens out. */
+    val driftSwipe get() = prefs.getBoolean("driftSwipe", true)
     val drivingGuide get() = prefs.getBoolean("drivingGuide", true)
     private val orientations = intArrayOf(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE,
         ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT, ActivityInfo.SCREEN_ORIENTATION_FULL_USER)

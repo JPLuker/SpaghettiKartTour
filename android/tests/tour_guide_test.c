@@ -34,5 +34,18 @@ int main(void) {
     TourGuideSection moved = tour_guide_section(2, 500, -300, fx, fz);
     TourGuideSection still = tour_guide_section(2, 100, 200, fx, fz);
     assert(fabsf((moved.x - still.x) - 400) < 0.01f && fabsf((moved.z - still.z) + 500) < 0.01f);
+    // Edges sit across the heading, half a width either side of the centre.
+    forward(30, &fx, &fz);
+    TourGuideSection s = tour_guide_section(1, 0, 0, fx, fz);
+    float ax = s.rightX - s.leftX, az = s.rightZ - s.leftZ;
+    assert(fabsf(ax * fx + az * fz) < 1e-3f);                     // perpendicular to the heading
+    assert(fabsf(sqrtf(ax * ax + az * az) - 2.0f * s.half) < 1e-3f);
+    assert(fabsf((s.leftX + s.rightX) / 2 - s.x) < 1e-4f);
+
+    // Terrain: a gentle slope continues the arrow; a wall, drop or bridge stops it.
+    assert(tour_guide_ground_ok(105.0f, 100.0f));
+    assert(tour_guide_ground_ok(94.0f, 100.0f));
+    assert(!tour_guide_ground_ok(140.0f, 100.0f));  // wall or bridge above
+    assert(!tour_guide_ground_ok(-3000.0f, 100.0f)); // no ground below (off the edge)
     return 0;
 }

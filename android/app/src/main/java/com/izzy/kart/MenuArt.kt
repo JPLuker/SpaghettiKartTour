@@ -31,6 +31,28 @@ internal class MenuArt private constructor(private val zip: ZipFile?) {
     }
 
     fun tkmk(name: String) = texture("textures/texture_tkmk00/$name")
+
+    private val tintCache = HashMap<String, Bitmap?>()
+
+    /**
+     * The menus' backgrounds, as the game draws them: the picture turned to
+     * grey and coloured (gSPGrayscale with gBackgroundColor) — pink for Game
+     * Select, green for Player Select, blue for Map Select.
+     */
+    fun tintedBackground(name: String, tint: Int): Bitmap? = synchronized(tintCache) {
+        tintCache.getOrPut("$name:$tint") {
+            val base = tkmk(name) ?: return@getOrPut null
+            val pixels = IntArray(base.width * base.height)
+            base.getPixels(pixels, 0, base.width, 0, 0, base.width, base.height)
+            for (i in pixels.indices) {
+                val p = pixels[i]
+                val luma = (Color.red(p) * 299 + Color.green(p) * 587 + Color.blue(p) * 114) / 1000
+                pixels[i] = Color.argb(255, luma * Color.red(tint) / 255, luma * Color.green(tint) / 255,
+                    luma * Color.blue(tint) / 255)
+            }
+            Bitmap.createBitmap(pixels, base.width, base.height, Bitmap.Config.ARGB_8888)
+        }
+    }
     fun selection(name: String) = texture("textures/player_selection/$name")
 
     private fun read(path: String): ByteArray? {

@@ -41,6 +41,7 @@
 #include "engine/Matrix.h"
 #include "engine/editor/Editor.h"
 #include "port/interpolation/FrameInterpolation.h"
+#include "port/android/TourHudScope.h"
 
 //! @warning this macro is undef'd at the end of this file
 #define MAKE_RGB(r, g, b) (((r) << 0x10) | ((g) << 0x08) | (b << 0x00))
@@ -730,17 +731,25 @@ void func_80058F78(void) {
 
         set_matrix_hud_screen();
         if ((!gDemoMode) && (gIsHUDVisible != 0) && (D_801657D8 == 0)) {
+            // Android portrait: the item window, timer and laps move together to
+            // the safe top edge; the speedometer to the safe bottom edge.
+            TOUR_HUD_BEGIN(TOUR_HUD_TOP);
             draw_item_window(PLAYER_ONE);
             if (gHUDModes != 2) {
                 render_hud_timer(PLAYER_ONE);
                 draw_simplified_lap_count(PLAYER_ONE);
                 func_8004EB38(0);
+                TOUR_HUD_END();
                 if (D_801657E6 != false) {
+                    TOUR_HUD_BEGIN(TOUR_HUD_BOTTOM);
                     if (CVarGetInteger("gEnableDigitalSpeedometer", false) == true) {
                         render_digital_speedometer(PLAYER_ONE);
                     }
                     render_speedometer(PLAYER_ONE);
+                    TOUR_HUD_END();
                 }
+            } else {
+                TOUR_HUD_END();
             }
         }
 
@@ -814,6 +823,9 @@ void func_800591B4(void) {
 
         if (gIsHUDVisible != 0) {
             if (D_801657D8 == 0) {
+                // Android portrait: the minimap, its finish line and every racer
+                // dot share one anchor, so they always move together.
+                TOUR_HUD_BEGIN(TOUR_HUD_FOR_Y(CM_GetProps()->Minimap.Pos[0].Y));
                 if (D_801657F0 != false) {
                     func_800514BC();
                 }
@@ -833,11 +845,19 @@ void func_800591B4(void) {
                         func_8004F3E4(1);
                     }
                 }
+                TOUR_HUD_END();
             }
+#ifndef __ANDROID__
             if ((gHUDModes != 2) && (gModeSelection == GRAND_PRIX) && (D_8018D2BC != 0)) {
                 func_80050320();
             }
+#else
+            // Android races show only the player's own place; the live ranking
+            // portrait stack is left out (full standings stay on the results).
+#endif
+            TOUR_HUD_BEGIN(TOUR_HUD_BOTTOM);
             func_800590D4();
+            TOUR_HUD_END();
         }
         func_8005902C();
         func_80057DD0();

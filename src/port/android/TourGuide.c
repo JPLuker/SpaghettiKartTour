@@ -23,7 +23,7 @@ int gTourDrivingGuide = 1;
 #include "TourGuideMath.h"
 
 #define GUIDE_SECTIONS TOUR_GUIDE_SECTIONS
-#define GUIDE_LIFT 1.5f // clear of the road surface, like the kart shadow
+#define GUIDE_LIFT 2.5f // clear of the road surface between samples
 
 static Vtx sGuideVertices[GUIDE_SECTIONS * 2];
 
@@ -60,15 +60,25 @@ void tour_draw_guide(s32 screenId) {
     const f32 forwardX = -sins(player->rotation[1]);
     const f32 forwardZ = coss(player->rotation[1]);
 
+    // Each edge of each section sits on the road under it, so the arrow follows
+    // slopes and banking instead of cutting into them. The arrow stops at the
+    // first section that would leave the road (a wall, a drop, a bridge above).
+    s32 sections = 0;
+    f32 previousLeft = base, previousRight = base;
     for (s32 i = 0; i < GUIDE_SECTIONS; i++) {
         TourGuideSection section = tour_guide_section(i, player->pos[0], player->pos[2], forwardX, forwardZ);
-        // Follow the road up and down; fall back to the kart's own ground.
-        f32 ground = spawn_actor_on_surface(section.x, player->pos[1] + 40.0f, section.z);
-        if (ground < base - 60.0f || ground > base + 60.0f) ground = base;
-        f32 y = ground - base + GUIDE_LIFT;
-        set_vertex(&sGuideVertices[i * 2], -section.half, y, section.distance, section.alpha);
-        set_vertex(&sGuideVertices[i * 2 + 1], section.half, y, section.distance, section.alpha);
+        f32 left = spawn_actor_on_surface(section.leftX, previousLeft + TOUR_GUIDE_MAX_STEP, section.leftZ);
+        f32 right = spawn_actor_on_surface(section.rightX, previousRight + TOUR_GUIDE_MAX_STEP, section.rightZ);
+        if (!tour_guide_ground_ok(left, previousLeft) || !tour_guide_ground_ok(right, previousRight)) {
+            break;
+        }
+        set_vertex(&sGuideVertices[i * 2], -section.half, left - base + GUIDE_LIFT, section.distance, section.alpha);
+        set_vertex(&sGuideVertices[i * 2 + 1], section.half, right - base + GUIDE_LIFT, section.distance, section.alpha);
+        previousLeft = left;
+        previousRight = right;
+        sections++;
     }
+    if (sections < 2) return;
 
     Mat4 mtx;
     Vec3f position = { player->pos[0], base, player->pos[2] };
@@ -87,8 +97,8 @@ void tour_draw_guide(s32 screenId) {
     gDPSetCombineMode(gDisplayListHead++, G_CC_SHADE, G_CC_SHADE);
     // Depth-tested so karts, items and hazards stay in front; never writes depth.
     gDPSetRenderMode(gDisplayListHead++, G_RM_ZB_XLU_SURF, G_RM_ZB_XLU_SURF2);
-    gSPVertex(gDisplayListHead++, sGuideVertices, GUIDE_SECTIONS * 2, 0);
-    for (s32 i = 0; i < GUIDE_SECTIONS - 1; i++) {
+    gSPVertex(gDisplayListHead++, sGuideVertices, sections * 2, 0);
+    for (s32 i = 0; i < sections - 1; i++) {
         s32 v = i * 2;
         gSP2Triangles(gDisplayListHead++, v, v + 1, v + 3, 0, v, v + 3, v + 2, 0);
     }

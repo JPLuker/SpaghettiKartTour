@@ -11,7 +11,7 @@ This is a native port, not an emulator or a recreation of Mario Kart Tour. Tour 
 ## What the touch-first update is built around
 
 - **Steering:** Drag horizontally from either side of the screen. A yellow marker shows your steering input, and the kart accelerates automatically.
-- **Drifting and items:** Choose assisted or manual drift. Tap to use an item or flick vertically to aim a compatible item. A second finger can use items while you steer.
+- **Drifting and items:** Hold the Drift button, or swipe down on the arrow beside it for a drift that ends when you straighten out. Tap to use an item or flick vertically to aim a compatible item. A second finger can use items while you steer.
 - **Touch menus:** Swipe to move, tap to select, and use on-screen Back and Start/Pause. The old virtual N64 controller overlay is removed in this update; physical controller input is still supported.
 - **Orientation:** Landscape is the default. Portrait mode gives you a full-screen gesture area below and around the game view.
 - **First-run setup:** Pick your own ROM and watch extraction progress. The app reaches 100% after it saves the game archive on-device.
@@ -37,7 +37,7 @@ Built on the [SpaghettiKart Android port](https://github.com/izzy2lost/Spaghetti
 
 ## Tour build details
 
-**Controls.** The Android build is touch-only; gamepads and keyboards are ignored. Drag horizontally anywhere during a race to steer; the yellow marker above your finger shows what the game is reading. Dragging only steers. Hold the **Drift** button to hop and drift. Tap to use an item, or flick up or down to throw it forward or back. The kart starts accelerating on its own at GO. The menus are touch screens: tap a mode, driver, cup or course, then continue. **II** pauses a race, and the pause sheet has Resume, Restart where the mode allows it, and Quit. The gear opens **Settings** for touch, display, audio, gameplay, mods and saves. [docs/ANDROID_SETTINGS.md](docs/ANDROID_SETTINGS.md) lists where each option from the old port menu went.
+**Controls.** The Android build is touch-only; gamepads and keyboards are ignored. Drag horizontally anywhere during a race to steer. Dragging only steers, however sharply you turn. To drift, hold the **Drift** button, or swipe down on the small arrow beside it: that drift holds itself and ends when the kart straightens out. Swipes that start on the arrow only drift. Tap to use an item, or flick up or down to throw it forward or back. The kart starts accelerating on its own at GO. The menus are touch screens: tap a mode, driver, cup or course, then continue. **II** pauses a race, and the pause sheet has Resume, Restart where the mode allows it, and Quit. The gear opens **Settings** for touch, display, audio, gameplay, mods and saves. [docs/ANDROID_SETTINGS.md](docs/ANDROID_SETTINGS.md) lists where each option from the old port menu went.
 
 **Getting the APK.** Open the latest successful [Android Build](https://github.com/JPLuker/SpaghettiKartTour/actions/workflows/android-compile.yml) run for `tour-controls` and download the `spaghetti-kart-debug-apk` artifact. The run summary lists the commit and SHA-256 of the APK. Unzip it and open `spaghettikart-debug.apk` on the phone; no `adb` flags are needed.
 

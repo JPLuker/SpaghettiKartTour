@@ -26,6 +26,7 @@ class MainActivity : SDLActivity() {
 
     private external fun isTourRace(): Boolean
     private external fun menuAction(button: Int)
+    private external fun latchDrift()
     private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int)
     private external fun tourState(): IntArray
     private external fun tourGoal(kind: Int, value: Int, confirm: Boolean)
@@ -53,10 +54,12 @@ class MainActivity : SDLActivity() {
         if (!::ui.isInitialized) return
         val active = resumed && hasWindowFocus()
         if (!active) {
+            // Losing focus (screenshot capture, the recents screen, a system
+            // dialog, rotation) only drops touch input. The overlay keeps
+            // showing the last menu, so the stock menu underneath never shows.
             if (driving) gesture.reset()
             driving = false
             manualHeld = false
-            ui.hideAll()
             send()
             return
         }
@@ -74,7 +77,8 @@ class MainActivity : SDLActivity() {
     }
 
     private fun send(item: Int = TourGesture.NONE) {
-        // R (hop/drift) only ever comes from holding the Drift button.
+        // R (hop/drift) only comes from the Drift button or a swipe in the
+        // drift area beside it (latched natively, see swipeDrift); never from steering.
         updateTour(driving, gesture.steer, settings.driftButton && manualHeld, item)
     }
 
@@ -104,7 +108,12 @@ class MainActivity : SDLActivity() {
             send()
         }
 
+        override fun swipeDrift() {
+            if (driving && settings.driftButton && settings.driftSwipe) latchDrift()
+        }
+
         override val driftButton get() = settings.driftButton
+        override val driftSwipe get() = settings.driftSwipe
     }
 
     // ---- Back --------------------------------------------------------------

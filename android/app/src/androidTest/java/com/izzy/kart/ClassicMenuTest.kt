@@ -24,11 +24,13 @@ class ClassicMenuTest {
         override fun names(kind: Int) = if (kind == 0) arrayOf("Mushroom Cup", "Flower Cup") else arrayOf("Luigi Raceway")
         override fun openSettings() {}
         override fun manualDrift(held: Boolean) {}
+        override fun swipeDrift() {}
         override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int) {}
         override val driftButton = true
+        override val driftSwipe = true
     }
 
-    private fun state(vararg slots: Pair<Int, Int>) = TourState(IntArray(19).apply { slots.forEach { (k, v) -> this[k] = v } })
+    private fun state(vararg slots: Pair<Int, Int>) = TourState(IntArray(20).apply { slots.forEach { (k, v) -> this[k] = v } })
 
     private fun tap(view: View, x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()

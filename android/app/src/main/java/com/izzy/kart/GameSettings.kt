@@ -60,9 +60,13 @@ internal object GameSettings {
                 android.app.AlertDialog.Builder(it).setTitle("How to play").setMessage(
                     "Drag left or right anywhere on the screen to steer. Dragging only steers.\n\n" +
                         "Your kart accelerates on its own from GO.\n\n" +
-                        "Hold the Drift button to hop and drift through corners.\n\n" +
+                        "Two ways to drift, both on by default:\n" +
+                        "• Hold the Drift button to hop and drift; let go to stop.\n" +
+                        "• Or swipe down on the small arrow beside the Drift button. The drift holds itself " +
+                        "and ends when you straighten out.\n\n" +
                         "Tap to use an item. Flick up to throw it forward, or down to drop or fire it behind you. " +
-                        "A second finger can use items while the first steers.\n\n" +
+                        "A second finger can use items while the first steers. Swipes that start on the drift " +
+                        "arrow only drift; everywhere else, flicking down uses your item.\n\n" +
                         "The faint arrow on the road points where your kart is heading.\n\n" +
                         "Tap II to pause. Back also pauses, and backs out of menus."
                 ).setPositiveButton("OK", null).show()
@@ -70,6 +74,10 @@ internal object GameSettings {
             Option("driftButton", "Drifting", Store.PREF_BOOL, Kind.CHOICE, 1f,
                 choices = listOf(1 to "Drift button", 0 to "Off"),
                 help = "Hold the Drift button to hop and drift. Dragging only ever steers."),
+            toggle("driftSwipe", "Swipe to drift", true, store = Store.PREF_BOOL,
+                help = "Swipe down on the arrow beside the Drift button to drift without holding it. " +
+                    "The drift ends when your kart straightens out.",
+                shownIf = { it.get("driftButton") != 0f }),
             toggle("drivingGuide", "Driving guide", true, store = Store.PREF_BOOL,
                 help = "A faint arrow on the road ahead of your kart."),
         )),

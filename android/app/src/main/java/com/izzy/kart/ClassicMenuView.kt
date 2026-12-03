@@ -115,10 +115,12 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         shade.style = Paint.Style.FILL
     }
 
-    private fun background(canvas: Canvas, name: String = "background_blue_sky") {
-        val bitmap = art.tkmk(name)
+    /** The original menu backdrop for this screen, tinted the way the game tints it. */
+    private fun background(canvas: Canvas, tint: Int) {
+        val name = if (state.extraUnlocked) "background_sunset" else "background_blue_sky"
+        val bitmap = art.tintedBackground(name, tint)
         if (bitmap != null) MenuArt.drawCover(canvas, bitmap, Rect(0, 0, width, height), paint)
-        else canvas.drawColor(Color.rgb(40, 90, 170))
+        else canvas.drawColor(tint)
     }
 
     private fun backButton(canvas: Canvas) {
@@ -138,6 +140,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         targets.clear()
         layoutCanvas()
         when (state.screen) {
+            S.INTRO -> intro(canvas)
             S.TITLE -> title(canvas)
             S.MODE_MENU -> gameSelect(canvas)
             S.DRIVER -> playerSelect(canvas)
@@ -152,22 +155,77 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         postInvalidateDelayed(60)
     }
 
+    /** Our opening mark in place of the startup logos, with credits kept apart from it. */
+    private fun intro(canvas: Canvas) {
+        Brand.backdrop(canvas, width, height)
+        val markW = minOf(width * 0.82f, height * 1.1f)
+        val markH = Brand.wordmark(canvas, width / 2f, height * 0.36f - markW * 0.2f, markW)
+        Brand.checkerBand(canvas, height * 0.36f - markW * 0.2f + markH + markW * 0.06f, markW * 0.07f, width)
+        val credit = minOf(width, height) / 38f
+        Brand.credits(canvas, width / 2f, height - insets.bottom - credit * 4.6f, credit)
+        targets += RectF(0f, 0f, width.toFloat(), height.toFloat()) to { host.press(S.A) }
+    }
+
+    /** Title: the SpaghettiKartTour wordmark over a race picture from the player's own game. */
     private fun title(canvas: Canvas) {
-        background(canvas)
-        val logo = art.texture("textures/other_textures/logo_mario_kart_64")
-        val logoW = minOf(virtualWidth - 16f, 256f)
-        sprite(canvas, logo, (virtualWidth - logoW) / 2, virtualHeight * .18f, logoW, logoW / 2)
-        if (SystemClock.uptimeMillis() / 500 % 2 == 0L) {
-            val push = art.selection("push_start_button")
-            sprite(canvas, push, (virtualWidth - 159f) / 2, virtualHeight * .66f)
+        Brand.backdrop(canvas, width, height)
+        val markW = if (portrait) width * 0.82f else minOf(width * 0.42f, height * 0.9f)
+        val preview = art.selection("gTextureCoursePreviewLuigiRaceway") ?: art.selection("gTextureCoursePreviewMarioRaceway")
+        if (portrait) {
+            val markTop = insets.top + height * 0.08f
+            val markH = Brand.wordmark(canvas, width / 2f, markTop, markW)
+            val picW = width * 0.86f
+            val picH = picW * 78f / 128f
+            val picTop = markTop + markH + height * 0.05f
+            picture(canvas, preview, RectF((width - picW) / 2, picTop, (width + picW) / 2, picTop + picH))
+            Brand.checkerBand(canvas, picTop + picH + height * 0.03f, width * 0.08f, width)
+            pushStart(canvas, width / 2f, picTop + picH + height * 0.03f + width * 0.16f, width * 0.6f)
+        } else {
+            val markTop = insets.top + height * 0.16f
+            val markH = Brand.wordmark(canvas, insets.left + width * 0.27f, markTop, markW)
+            val picH = height * 0.62f
+            val picW = picH * 128f / 78f
+            val picLeft = width * 0.54f
+            picture(canvas, preview, RectF(picLeft, height * 0.14f, picLeft + picW, height * 0.14f + picH))
+            Brand.checkerBand(canvas, height * 0.82f, height * 0.08f, width)
+            pushStart(canvas, insets.left + width * 0.27f, markTop + markH + height * 0.1f, markW * 0.62f)
         }
-        sprite(canvas, art.selection("copyright_1996"), (virtualWidth - 124f) / 2, virtualHeight - 24f)
         targets += RectF(0f, 0f, width.toFloat(), height.toFloat()) to { host.press(S.A) }
         settingsButton(canvas)
     }
 
+    /** A slanted, framed race picture (the website's cover photo treatment). */
+    private fun picture(canvas: Canvas, bitmap: Bitmap?, rect: RectF) {
+        shade.color = Color.WHITE
+        canvas.save()
+        canvas.skew(-0.08f, 0f)
+        canvas.translate(rect.centerY() * 0.08f, 0f)
+        val border = rect.width() * 0.015f
+        canvas.drawRect(rect.left - border, rect.top - border, rect.right + border, rect.bottom + border, shade)
+        if (bitmap != null) {
+            canvas.drawBitmap(bitmap, null, rect, paint)
+        } else {
+            Brand.skyFade(canvas, rect)
+        }
+        canvas.restore()
+    }
+
+    private fun pushStart(canvas: Canvas, centerX: Float, top: Float, maxWidth: Float) {
+        if (SystemClock.uptimeMillis() / 500 % 2 != 0L) return
+        val push = art.selection("push_start_button")
+        if (push != null) {
+            val w = minOf(maxWidth, push.width * scale)
+            val h = w * push.height / push.width
+            canvas.drawBitmap(push, null, RectF(centerX - w / 2, top, centerX + w / 2, top + h), paint)
+        } else {
+            val size = maxWidth / art.textWidth("TAP TO START").coerceAtLeast(1f)
+            art.drawText(canvas, "TAP TO START", centerX - art.textWidth("TAP TO START") * size / 2, top, size,
+                Brand.NAVY, paint)
+        }
+    }
+
     private fun gameSelect(canvas: Canvas) {
-        background(canvas)
+        background(canvas, PINK)
         backButton(canvas)
         settingsButton(canvas)
         val headerY = 18f
@@ -269,7 +327,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
     }
 
     private fun playerSelect(canvas: Canvas) {
-        background(canvas)
+        background(canvas, GREEN)
         backButton(canvas)
         settingsButton(canvas)
         val headerY = 18f
@@ -314,7 +372,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
     }
 
     private fun mapSelect(canvas: Canvas) {
-        background(canvas)
+        background(canvas, BLUE)
         backButton(canvas)
         settingsButton(canvas)
         val headerY = 18f
@@ -436,6 +494,10 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
     override fun performClick(): Boolean { super.performClick(); return true }
 
     companion object {
+        // gBackgroundColor: Game Select, Player Select, Map Select.
+        private val PINK = Color.rgb(0xff, 0xaf, 0xaf)
+        private val GREEN = Color.rgb(0xaf, 0xff, 0xaf)
+        private val BLUE = Color.rgb(0xaf, 0xaf, 0xff)
         private val FACE_NAMES = listOf("mario", "luigi", "peach", "toad", "yoshi", "donkeykong", "wario", "bowser")
         private val NAME_TEXTURES = listOf("mario", "luigi", "peach", "toad", "yoshi", "dk", "wario", "bowser")
 

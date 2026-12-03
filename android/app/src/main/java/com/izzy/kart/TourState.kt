@@ -19,6 +19,7 @@ internal class TourState(private val slots: IntArray) {
     val courseCount get() = at(COURSE_COUNT)
     val started get() = at(STARTED) != 0
     val busy get() = at(BUSY) != 0
+    val extraUnlocked get() = at(EXTRA) != 0
 
     private fun at(slot: Int) = slots.getOrElse(slot) { 0 }
 
@@ -28,9 +29,11 @@ internal class TourState(private val slots: IntArray) {
         const val SUB_COLUMN = 9; const val SUB_COUNT = 10; const val GRID_CURSOR = 11
         const val GRID_SELECTED = 12; const val CUP = 13; const val CUP_COUNT = 14
         const val COURSE = 15; const val COURSE_COUNT = 16; const val STARTED = 17; const val BUSY = 18
+        const val EXTRA = 19
 
         const val OTHER = 0; const val RACE = 1; const val PAUSED = 2; const val TITLE = 3
         const val MODE_MENU = 4; const val DRIVER = 5; const val COURSE_MENU = 6; const val RESULTS = 7
+        const val INTRO = 8
 
         // Goals the game thread walks the stock menus toward.
         const val GOAL_PRESS = 1; const val GOAL_PLAYERS = 2; const val GOAL_MODE = 3; const val GOAL_SUB = 4

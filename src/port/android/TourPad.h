@@ -10,16 +10,41 @@ class TourPad {
   public:
     bool racing = false;
 
+    // Steering past this (of 80) counts as turning into the drift; back under
+    // CENTERED for CENTERED_FRAMES polls counts as the kart straightening out.
+    static constexpr int TURNING = 24;
+    static constexpr int CENTERED = 12;
+    static constexpr int CENTERED_FRAMES = 4;
+    // A swipe drift that never turns is only a hop; let go after this many polls.
+    static constexpr int UNTURNED_FRAMES = 24;
+
     void update(bool active, int steering, bool drifting, int item) {
         enabled = active;
         steer = steering;
         drift = drifting;
+        // Holding the Drift button takes over from a swiped drift.
+        if (drifting) latched = false;
         if (!active) {
             itemFrames = 0;
+            latched = false;
         } else if (racing && itemFrames == 0 && item >= -1 && item <= 1) {
             itemFrames = 4;
             direction = item;
         }
+    }
+
+    // Swipe-down drift: holds the same R input the Drift button does, without
+    // a finger on it, until the kart straightens out. Only accepted once the
+    // race is running, and dropped on pause, restart and leaving the race.
+    void latchDrift() {
+        if (!racing || !enabled || !running) return;
+        latched = true;
+        turned = false;
+        latchFrames = centeredFrames = 0;
+    }
+
+    bool driftLatched() const {
+        return latched;
     }
 
     // A press for menus: delivered for one frame, then released for one.
@@ -72,14 +97,17 @@ class TourPad {
             pending.pop_front();
             release = true;
         }
+        running = started;
         if (!racing || !enabled) {
             steer = itemFrames = 0;
-            drift = false;
+            drift = latched = false;
             return chosen;
         }
+        if (!started) latched = false;  // the grid again after a restart
         if (started) buttons |= A_BUTTON;
         if (steer) x = steer;
-        if (drift) buttons |= R_TRIG;
+        if (latched) holdLatch();
+        if (drift || latched) buttons |= R_TRIG;
         if (itemFrames > 0) {
             if (itemFrames > 1) buttons |= Z_TRIG;
             // Banana and shell actors check the stick on the press and release frames.
@@ -93,7 +121,29 @@ class TourPad {
     }
 
   private:
+    void holdLatch() {
+        int strength = steer < 0 ? -steer : steer;
+        ++latchFrames;
+        if (strength >= TURNING) {
+            turned = true;
+            centeredFrames = 0;
+        } else if (turned && strength < CENTERED) {
+            if (++centeredFrames >= CENTERED_FRAMES) latched = false;
+        } else if (!turned && latchFrames > UNTURNED_FRAMES) {
+            latched = false;
+        }
+        if (!latched) {
+            latchFrames = centeredFrames = 0;
+            turned = false;
+        }
+    }
+
     std::deque<uint16_t> pending;
+    bool latched = false;
+    bool turned = false;
+    bool running = false;
+    int latchFrames = 0;
+    int centeredFrames = 0;
     bool release = false;
     bool enabled = false;
     bool drift = false;

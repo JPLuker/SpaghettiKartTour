@@ -32,6 +32,21 @@ float gTourHudSafeBottom = 0.0f;
 float gTourHudSafeLeft = 0.0f;
 float gTourHudSafeRight = 0.0f;
 
+// Game-side half of a tagged 2D group: Engine.cpp's edge helpers read the
+// scope while the group's display list is built, and the G_NOOP tag tells the
+// interpreter when it is drawn.
+int gTourHudScope = -1;
+
+void tour_hud_begin(int anchor) {
+    gTourHudScope = anchor;
+    gDPNoOpTag(gDisplayListHead++, 0x544F5500u | (u32) anchor);
+}
+
+void tour_hud_end(void) {
+    gTourHudScope = -1;
+    gDPNoOpTag(gDisplayListHead++, 0x544F55FFu);
+}
+
 static int tour_screen(void) {
     if (gGamestate == RACING) {
         if (gDemoMode != DEMO_MODE_INACTIVE) return TOUR_SCREEN_OTHER;
@@ -41,6 +56,9 @@ static int tour_screen(void) {
     }
     if (gGamestate == ENDING || gGamestate == CREDITS_SEQUENCE) return TOUR_SCREEN_OTHER;
     switch (gMenuSelection) {
+        case HARBOUR_MASTERS_MENU:
+        case LOGO_INTRO_MENU:
+            return TOUR_SCREEN_INTRO;
         case START_MENU:
             return TOUR_SCREEN_TITLE;
         case MAIN_MENU:
@@ -85,6 +103,7 @@ static void fill_snapshot(int* s, int screen) {
     s[TOUR_SLOT_SUB_COLUMN] = gGameModeSubMenuColumn[p][column];
     s[TOUR_SLOT_SUB_COUNT] = sub_limit(column) + 1;
     s[TOUR_SLOT_BUSY] = is_screen_being_faded();
+    s[TOUR_SLOT_EXTRA] = has_unlocked_extra_mode() ? 1 : 0;
     switch (screen) {
         case TOUR_SCREEN_MODE:
             s[TOUR_SLOT_STEP] = gMainMenuSelection;
@@ -270,9 +289,8 @@ void android_tour_frame(void) {
     frame.started = frame.racing && gRaceState == RACE_IN_PROGRESS && !(gPlayerOne->type & PLAYER_START_SEQUENCE);
     frame.pauseReady = pause != NULL && pause->state >= first && pause->state <= last && !is_screen_being_faded();
     fill_snapshot(frame.snapshot, screen);
-    // Races (grid, countdown, racing, paused) anchor the HUD to the screen's
-    // safe edges; every other screen keeps the original layout, fitted.
-    gTourHudMode = (screen == TOUR_SCREEN_RACE || screen == TOUR_SCREEN_PAUSED) ? 2 : 1;
+    // Enables the portrait layout of tagged 2D groups (TourHudScope.h).
+    gTourHudMode = 1;
     frame.snapshot[TOUR_SLOT_STARTED] = frame.started;
 
     // Touch-only on Android, solo and multiplayer alike: drop everything the
