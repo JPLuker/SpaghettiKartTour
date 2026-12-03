@@ -17,9 +17,19 @@ Add an in-game Achievements screen and unlock notifications. An account or inter
 
 The local system is the baseline even if it never reports to retroachievements.org. Keep it clearly labeled **Local Achievements**; don't claim official RetroAchievements support, website progress, leaderboards, or Hardcore mode. Official integration is a separate investigation, not a dependency for this work.
 
+## Nearby multiplayer (DS-style)
+
+Keep Mario Kart 64 as the game. Mario Kart DS is the model for how friends find a room and start a race, not a new port or a compatibility target.
+
+- **Host Race → Join Nearby → Ready → Race.** Start on the same Wi-Fi network or a phone hotspot. One phone hosts, friends see the lobby and tap to join, and the host picks a track. No accounts, friend codes, Internet connection, or router setup for nearby play. Each player sees their own kart and uses their own Tour controls.
+- **Two phones first, then more.** Prove a full two-player VS race on Android, including a rematch and returning to the lobby. Test three and four next. Treat a larger room as a later feasibility check, not a promised eight-player MK64 mode. Use stock tracks first; before custom courses are selectable, verify that every player has the same pack version and show what's missing rather than silently substituting a track.
+- **Test the awkward cases.** Test two phones on a router and on a hotspot, stale lobbies, mismatched builds, a dropped phone, and inconsistent race state. Same-room ease matters more than adding Internet matchmaking. Remote room codes are a possible follow-up, not a v1 requirement.
+- **Technical lead:** [mk64-online](https://github.com/gregoryjayuk/mk64-online) documents two-computer netplay and one full-screen view per player in a SpaghettiKart fork. Audit licensing, source compatibility, and Android behavior before adopting anything. It is evidence to investigate, not proof that our Android fork already supports it.
+
 ## Suggested order
 
 1. Verify the touch-first Android APK in an actual race.
 2. Prove one custom course on Android and expose it in Quick Race.
 3. Add a downloadable pack and play its Grand Prix cup end to end.
 4. Add and verify local achievements. The achievement UI and save format need not depend on expansion downloads.
+5. Prototype nearby two-phone VS after the first touch build is stable; expand the player count only after device tests pass.
