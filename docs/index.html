@@ -23,45 +23,54 @@ body{background:#f2f7ff} header{background:#ba1933;color:#fff;border-bottom:4px 
 @media(max-width:48rem){.preview-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.65rem}}
 
 #roadmap{background:#f2f7ff}#community{background:#fff4c8}.roadmap-stages{display:grid;grid-template-columns:repeat(3,1fr);gap:.85rem;margin:1.3rem 0 1.6rem}.roadmap-stage{background:#fff;border:1px solid #bed0e6;border-radius:.8rem;border-top:.35rem solid #0c58c1;padding:1rem 1.15rem;box-shadow:0 .24rem 0 #d4e4f4}.roadmap-stage:first-child{border-top-color:#c51e37}.roadmap-stage:last-child{border-top-color:#24845b}.roadmap-stage p{margin:.35rem 0 .15rem}.roadmap-details{max-width:52rem}#community p{max-width:40rem}@media(max-width:48rem){.roadmap-stages{grid-template-columns:1fr}} 
-.classic-gallery img{width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#122246}.classic-gallery+p{margin-top:1.15rem}.hero .wrap{padding-block:clamp(2rem,5vw,4rem)}.hero .lede{font-size:clamp(1rem,1.8vw,1.25rem);margin:1.05rem 0 1.3rem}#setup .steps{margin-top:1rem}#roadmap .roadmap-details{margin-top:1rem}section{padding-block:clamp(2rem,4vw,3.3rem)}@media(max-width:35rem){header .wrap{padding:.5rem 0}.hero .wrap{padding-block:2rem}.hero .btns{gap:.5rem}.hero .btn{padding:.48rem .69rem;min-height:2.58rem;font-size:.88rem}nav a{padding:.45rem .12rem}}</style>
+.classic-gallery img{width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#122246}.classic-gallery+p{margin-top:1.15rem}.hero .wrap{padding-block:clamp(2rem,5vw,4rem)}.hero .lede{font-size:clamp(1rem,1.8vw,1.25rem);margin:1.05rem 0 1.3rem}#setup .steps{margin-top:1rem}#roadmap .roadmap-details{margin-top:1rem}section{padding-block:clamp(2rem,4vw,3.3rem)}@media(max-width:35rem){header .wrap{padding:.5rem 0}.hero .wrap{padding-block:2rem}.hero .btns{gap:.5rem}.hero .btn{padding:.48rem .69rem;min-height:2.58rem;font-size:.88rem}nav a{padding:.45rem .12rem}}
+/* Classic course captures serve as decoration rather than product screenshots. */
+.hero .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.03fr);gap:clamp(1.25rem,5vw,4.5rem)}
+.hero-track,.section-track{position:relative;overflow:hidden;min-width:0;border:3px solid rgba(255,255,255,.9);border-radius:1.15rem;background:#142b45}
+.hero-track{isolation:isolate;box-shadow:.36rem .46rem 0 #ad782d52;transform:rotate(-2deg)}
+.hero-track img,.section-track img{display:block;width:100%;height:100%;object-fit:cover}
+.hero-track img{aspect-ratio:16/10;object-position:50% 54%}
+.hero-track::after,.section-track::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 .24rem #17264a1a, inset 0 -.7rem 1.2rem #17264a1c}
+#setup>.wrap,#roadmap>.wrap{display:grid;align-items:center;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(1rem,4vw,3rem)}
+#roadmap>.wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
+#setup .steps{grid-template-columns:1fr;gap:.56rem}
+#setup .step{padding:.6rem .8rem}#setup .step strong{margin:0}
+.section-track{aspect-ratio:4/3;box-shadow:0 .35rem 0 #10274c40}
+.jungle-track img{object-position:50% 62%}.night-track img{object-position:47% 53%}
+@media(max-width:48rem){
+ .hero .wrap,#setup>.wrap,#roadmap>.wrap{grid-template-columns:1fr}
+ .hero-track{transform:none;margin-top:.35rem}
+ .hero-track img{aspect-ratio:16/9}
+ .section-track{aspect-ratio:16/8}
+ .night-track{order:1}
+}
+</style>
 </head>
 <body id="top">
 <a href="#content" class="skip">Skip to content</a>
-<header><div class="wrap"><a class="mark" href="#top"><span class="flag" aria-hidden="true"></span>SpaghettiKartTour</a><nav aria-label="Main navigation"><a href="#setup">Setup</a><a href="#preview">Gallery</a><a href="#roadmap">Roadmap</a><a href="#faq">FAQ</a></nav></div></header>
+<header><div class="wrap"><a class="mark" href="#top"><span class="flag" aria-hidden="true"></span>SpaghettiKartTour</a><nav aria-label="Main navigation"><a href="#setup">Setup</a><a href="#roadmap">Roadmap</a><a href="#faq">FAQ</a></nav></div></header>
 <main id="content">
 <div class="hero"><div class="wrap">
 <div><h1 class="title">SpaghettiKart<span class="tour">Tour</span></h1>
 <p class="lede">Mario Kart 64 for Android, with Tour-style touch controls.</p>
 <div class="btns"><a class="btn primary" href="#setup">Get the test build</a><a class="btn" href="https://github.com/JPLuker/SpaghettiKartTour">GitHub source ↗</a></div>
 </div>
-<figure class="art">
-<svg viewBox="0 0 600 480" role="img" aria-labelledby="artTitle"><title id="artTitle">Original illustration of a red kart rounding a bright hillside circuit</title>
-<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#3baddc"/><stop offset="1" stop-color="#ade8e8"/></linearGradient><linearGradient id="road" x2="0" y2="1"><stop stop-color="#4a4c6c"/><stop offset="1" stop-color="#303d5c"/></linearGradient><clipPath id="frame"><rect width="600" height="470" rx="28"/></clipPath></defs>
-<g clip-path="url(#frame)">
-<path fill="url(#sky)" d="M0 0h600v480H0z"/><circle cx="449" cy="126" r="80" fill="#ffd064"/><path d="M0 179l68-47 45 39 80-69 88 72 83-39 115 48 121-42v171H0z" fill="#5ab273"/><path d="M0 195l84-31 90 39 99-24 96 23 116-43 115 42v280H0z" fill="#318e55"/>
-<path d="M233 198h49c-58 45 152 44 194 98 39 49-9 106-71 184H0c145-126 301-116 301-164 0-41-189-71-68-118z" fill="#ff765c"/><path d="M239 198h36c-64 44 151 48 191 101 37 49-13 102-76 181H25c147-128 287-109 287-163 0-44-186-75-73-119z" fill="url(#road)"/>
-<path d="M248 207c-42 35 114 52 138 89s-44 76-151 124" fill="none" stroke="#e5d6b8" stroke-width="4" stroke-dasharray="15 24" opacity=".78"/>
-<path d="M53 205h171M359 207h188M20 222h125M431 227h147M467 256h146M21 292h158" stroke="#e5fbba" stroke-width="3" opacity=".38"/>
-<g transform="translate(254 316) rotate(-14)"><ellipse cx="32" cy="86" rx="112" ry="49" fill="#181a28" opacity=".65"/><rect x="-65" y="47" width="35" height="53" rx="12" fill="#171821"/><rect x="90" y="44" width="34" height="54" rx="12" fill="#171821"/><path d="M-50 55l18-30H99l11 36-12 26-137 1z" fill="#ff765c"/><path d="M-37 64h142l-12 20H-27z" fill="#a43d38"/><path d="M-39 52H94l-6 13H-46z" fill="#ffa267"/><path d="M-3 51l8-36h54l11 39z" fill="#f1d7ad"/><path d="M0 22a32 32 0 1164 0L56 42H5z" fill="#ffd064"/><path d="M2 24h61l-7 15H7z" fill="#28324d"/><path d="M-32 74h26m75 0h24" stroke="#fff3aa" stroke-width="6" stroke-linecap="round"/></g>
-<rect x="1.5" y="1.5" width="597" height="467" rx="26" fill="none" stroke="#fff7df" stroke-opacity=".22" stroke-width="3"/>
-</g></svg><figcaption>Original circuit artwork · not gameplay</figcaption>
-</figure></div></div>
-<section id="setup"><div class="wrap"><h2>Get the Android test build</h2>
+<div class="hero-track" aria-hidden="true"><img src="assets/classic/mario-raceway.jpg" alt="" width="640" height="480" fetchpriority="high" decoding="async"></div></div></div>
+<section id="setup"><div class="wrap"><div class="setup-copy"><h2>Get the Android test build</h2>
 <ol class="steps"><li class="step"><strong>1. Get the APK</strong>Open a passing Android build. Under Artifacts, download and unzip the signed ARM64 APK.</li><li class="step"><strong>2. Install it</strong>Open the APK on your phone.</li><li class="step"><strong>3. Add your ROM</strong>Choose your own Mario Kart 64 (USA) <code>.z64</code> dump.</li></ol>
-<div class="btns"><a class="btn primary" href="https://github.com/JPLuker/SpaghettiKartTour/actions/workflows/android-compile.yml">Android builds ↗</a></div></div></section>
-<section id="preview" aria-labelledby="preview-title"><div class="wrap"><h2 id="preview-title">Classic tracks</h2><p>Original Mario Kart 64 screenshots.</p><div class="preview-grid classic-gallery"><figure><img src="assets/classic/mario-raceway.jpg" alt="Toad in a blue kart under Lakitu’s starting lights, with red and yellow barriers ahead." width="640" height="480" loading="lazy" decoding="async"><figcaption>Mario Raceway</figcaption></figure><figure><img src="assets/classic/dk-jungle-parkway.jpg" alt="Bowser jumps across the river with Yoshi ahead on the jungle track." width="904" height="672" loading="lazy" decoding="async"><figcaption>D.K.’s Jungle Parkway</figcaption></figure><figure><img src="assets/classic/toads-turnpike.jpg" alt="Toad races between highway traffic with red shells at dusk." width="639" height="480" loading="lazy" decoding="async"><figcaption>Toad’s Turnpike</figcaption></figure></div></div></section>
-<section id="roadmap" aria-labelledby="roadmap-title"><div class="wrap"><h2 id="roadmap-title">Roadmap</h2>
+<div class="btns"><a class="btn primary" href="https://github.com/JPLuker/SpaghettiKartTour/actions/workflows/android-compile.yml">Android builds ↗</a></div></div><div class="section-track jungle-track" aria-hidden="true"><img src="assets/classic/dk-jungle-parkway.jpg" alt="" width="904" height="672" loading="lazy" decoding="async"></div></div></section>
+<section id="roadmap" aria-labelledby="roadmap-title"><div class="wrap"><div class="section-track night-track" aria-hidden="true"><img src="assets/classic/toads-turnpike.jpg" alt="" width="639" height="480" loading="lazy" decoding="async"></div><div class="roadmap-copy"><h2 id="roadmap-title">Roadmap</h2>
 <div class="roadmap-details">
 <details open><summary>First: playable Android launch</summary><p>Touch-only racing, touch menus, portrait and landscape. Verify races, saves, and mods on a phone.</p></details>
 <details><summary>After launch: Quick Race</summary><p>Pick a track and race again without going through a cup. Later: Time Trial ghosts and splits, touch layouts, practice missions, and custom items.</p></details>
 <details><summary>Additional content</summary><p>Downloadable courses and cups, guest drivers, outfits, and local achievements.</p></details>
 <details><summary>Multiplayer</summary><p>Test nearby racing with two phones first, then private online rooms with join codes.</p></details>
-</div></div></section>
+</div></div></div></section>
 <section id="faq"><div class="wrap columns"><div><h2>FAQ</h2><a href="https://github.com/JPLuker/SpaghettiKartTour/issues">Report a bug ↗</a></div><div>
 <details><summary>Does it include the game?</summary><p>No. Use your own US <code>.z64</code> dump. SHA-1: <code>579C48E211AE952530FFC8738709F078D5DD215E</code>.</p></details>
 <details><summary>Can I play with a controller?</summary><p>The Android release will be touch-only. Older test builds may still accept gamepads.</p></details>
 </div></div></section>
 </main>
-<footer><div class="wrap"><p>Unofficial fan project. Built on <a href="https://github.com/HarbourMasters/SpaghettiKart">SpaghettiKart</a> and its <a href="https://github.com/izzy2lost/SpaghettiKart">Android port</a>. Not affiliated with Nintendo.</p></div></footer>
+<footer><div class="wrap"><p>Unofficial fan project. Built on <a href="https://github.com/HarbourMasters/SpaghettiKart">SpaghettiKart</a> and its <a href="https://github.com/izzy2lost/SpaghettiKart">Android port</a>. Not affiliated with Nintendo. Background imagery is from the original Mario Kart 64.</p></div></footer>
 </body>
 </html>
