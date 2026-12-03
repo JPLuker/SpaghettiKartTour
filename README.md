@@ -123,3 +123,26 @@ navigation, physical controller input, mods, saves, and screen orientation.
 Landscape is the default. Portrait centers the game above a full-screen gesture
 surface. The first-run importer accepts a Mario Kart 64 (USA) .z64 ROM and shows
 recipe-reading progress through 99%, then 100% after the archive is saved.
+
+### Installing the Android Tour build
+
+1. Open the latest **Android Build** run for the `tour-controls` branch in
+   GitHub Actions and download the `spaghetti-kart-debug-apk` artifact. The run
+   summary lists the commit the APK was built from and its SHA-256.
+2. Unzip it and open `spaghettikart-debug.apk` on the phone. Allow installs from
+   that app if Android asks. No `adb` flags are needed.
+3. On first launch, choose your own Mario Kart 64 (USA) `.z64`. The app checks it,
+   builds the game archive on the device, and starts the game.
+
+The Tour build installs as `com.izzy.kart.tour.debug`, so it sits beside the
+original port (`com.izzy.kart`) and older debug builds (`com.izzy.kart.debug`)
+instead of replacing them. Nothing is deleted from those apps, but nothing is
+shared either. To bring progress over, open **Saves** in the old app and choose
+**Back up all**, then use **Settings → Saves → Import** in the Tour build with
+that file. Export mods from **Mods** in the old app and bring them in with
+**Import mod** or **Import folder**. The ROM has to be chosen once in each app.
+
+Debug APKs from CI are all signed with the same public, debug-only key
+(`android/app/tour-debug.keystore`). A newer build therefore installs over an
+older one and keeps its imported ROM, saves and mods. That key must never sign a
+release.
