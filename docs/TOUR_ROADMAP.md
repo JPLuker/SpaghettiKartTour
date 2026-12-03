@@ -23,8 +23,16 @@ Keep Mario Kart 64 as the game. Mario Kart DS is the model for how friends find 
 
 - **Host Race → Join Nearby → Ready → Race.** Start on the same Wi-Fi network or a phone hotspot. One phone hosts, friends see the lobby and tap to join, and the host picks a track. No accounts, friend codes, Internet connection, or router setup for nearby play. Each player sees their own kart and uses their own Tour controls.
 - **Two phones first, then more.** Prove a full two-player VS race on Android, including a rematch and returning to the lobby. Test three and four next. Treat a larger room as a later feasibility check, not a promised eight-player MK64 mode. Use stock tracks first; before custom courses are selectable, verify that every player has the same pack version and show what's missing rather than silently substituting a track.
-- **Test the awkward cases.** Test two phones on a router and on a hotspot, stale lobbies, mismatched builds, a dropped phone, and inconsistent race state. Same-room ease matters more than adding Internet matchmaking. Remote room codes are a possible follow-up, not a v1 requirement.
+- **Test the awkward cases.** Test two phones on a router and on a hotspot, stale lobbies, mismatched builds, a dropped phone, and inconsistent race state. Same-room ease matters; remote play is a separate milestone below, not a launch blocker for nearby play.
 - **Technical lead:** [mk64-online](https://github.com/gregoryjayuk/mk64-online) documents two-computer netplay and one full-screen view per player in a SpaghettiKart fork. Audit licensing, source compatibility, and Android behavior before adopting anything. It is evidence to investigate, not proof that our Android fork already supports it.
+
+## Private online rooms (self-hosted relay)
+
+Support friends in different households as part of SpaghettiKartTour. The target is **Host Online → share room code → Join Online**, with each player using a compatible Android build and their own copy of the game. The relay forwards race traffic; it does not host a copy of the game, stream video, or eliminate latency. Use the existing two-player [mk64-online](https://github.com/gregoryjayuk/mk64-online#online-play-this-fork) relay as a technical reference and verify Android client compatibility before deploying anything.
+
+- **Private pilot:** Run the relay on LukerPlus or a dedicated guest on that machine. Use Tailscale with only the relay's UDP port allowed to invited test devices. Verify two players on genuinely different networks, including a mobile connection. Don't open a home router port for this test.
+- **Easier joining later:** Use a public UDP-capable relay endpoint so friends do not need a VPN app. A home host needs working inbound UDP and a reachable public address; if the ISP uses carrier-grade NAT or players are far apart, use a VPS in a region with good latency for the group. Expose only the relay, not home services.
+- **Acceptance:** Complete a stock-track race and rematch from separate networks, confirm matching race state and understandable disconnect behavior, and test steering under real-world latency. Verify larger rooms independently. Keep remote invites private by default; public matchmaking is not required.
 
 ## Suggested order
 
@@ -33,3 +41,4 @@ Keep Mario Kart 64 as the game. Mario Kart DS is the model for how friends find 
 3. Add a downloadable pack and play its Grand Prix cup end to end.
 4. Add and verify local achievements. The achievement UI and save format need not depend on expansion downloads.
 5. Prototype nearby two-phone VS after the first touch build is stable; expand the player count only after device tests pass.
+6. Test a private two-player relay across separate networks, then validate larger rooms and simplify joining.
