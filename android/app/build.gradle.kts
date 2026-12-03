@@ -72,6 +72,18 @@ android {
     }
 
     signingConfigs {
+        // Debug builds are what CI hands out for sideloading. The default
+        // debug key is generated fresh on every runner, so each new APK would
+        // carry a different signature and Android would refuse to update over
+        // the last one — the only way forward would be uninstalling, which
+        // wipes the imported ROM, saves and mods. This keystore is public on
+        // purpose and signs debug builds only; never use it for a release.
+        getByName("debug") {
+            storeFile = file("tour-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             val configuredStore = keystoreProperties.getProperty("storeFile")
             if (configuredStore != null) {

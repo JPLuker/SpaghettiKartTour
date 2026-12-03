@@ -175,6 +175,21 @@ jobs:
     - name: Check packaged ROM extraction inputs
       run: python3 android/tests/check_apk_assets.py spaghettikart-*.apk
 
+    - name: Verify ARM64 native code and signature
+      run: |
+        apk=$(ls spaghettikart-*.apk)
+        unzip -l "$apk" | grep -q 'lib/arm64-v8a/libSpaghettify.so' || (echo "No arm64-v8a game library in $apk" && exit 1)
+        apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+        "$apksigner" verify --print-certs "$apk"
+
+    - name: Record APK commit and checksum
+      run: |
+        for apk in spaghettikart-*.apk; do
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          echo "$apk built from ${{ github.event.pull_request.head.sha || github.sha }}: SHA-256 $sha"
+          echo "**$apk** from \`${{ github.event.pull_request.head.sha || github.sha }}\`, SHA-256 \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+        done
+
     - name: Upload Debug APK
       if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == ''
       uses: actions/upload-artifact@v4
