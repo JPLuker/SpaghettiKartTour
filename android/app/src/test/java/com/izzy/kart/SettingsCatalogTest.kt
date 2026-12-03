@@ -17,15 +17,13 @@ class SettingsCatalogTest {
 
     // Old port-menu console variables and the defaults the game reads them with.
     private val legacy = mapOf(
-        "gControllerPakScreen" to 0f,
         "gGameMasterVolume" to 1f, "gMainMusicVolume" to 1f, "gSFXMusicVolume" to 1f, "gEnvironmentVolume" to 1f,
         "gInternalResolution" to 1f, "gMSAAValue" to 1f, "gInterpolationFPS" to 30f, "gMatchRefreshRate" to 0f,
         "gVsyncEnabled" to 1f, "gTextureFilter" to 0f,
-        "gMultiplayerNoFeatureCuts" to 0f, "gBetterResultPortraits" to 0f, "gDisableLod" to 0f, "gNoCulling" to 0f,
+        "gBetterResultPortraits" to 0f, "gDisableLod" to 0f, "gNoCulling" to 0f,
         "gDisableRubberbanding" to 0f, "gFarFrustrum" to 10000f, "gEnableCustomCC" to 0f, "gCustomCC" to 150f,
-        "gEnableDigitalSpeedometer" to 0f, "gHarderCPU" to 0f, "gShowSpaghettiVersion" to 1f,
-        "gFixVisuals" to 0f, "gEnableMoonJump" to 0f, "gNoWallColision" to 0f, "gMinHeight" to 0f,
-        "gUniqueCharacterSelections" to 1f, "gDisableItemboxes" to 0f, "gAllThwompsAreMarty" to 0f,
+        "gEnableDigitalSpeedometer" to 0f, "gHarderCPU" to 0f, "gFixVisuals" to 0f, "gEnableMoonJump" to 0f, "gNoWallColision" to 0f, "gMinHeight" to 0f,
+        "gDisableItemboxes" to 0f, "gAllThwompsAreMarty" to 0f,
         "gAllBombKartsChase" to 0f, "gGoFish" to 0f, "gShellsShootStraight" to 0f, "gNumTrains" to 2f,
         "gNumCarriages" to 5f, "gHasTender" to 1f, "gNumTrucks" to 7f, "gNumBuses" to 7f, "gNumTankerTrucks" to 7f,
         "gNumCars" to 7f, "gEnableDebugMode" to 0f, "gModifyInterpolationTargetFPS" to 0f,
@@ -45,7 +43,9 @@ class SettingsCatalogTest {
         // Controller-only features; Android is touch-only.
         "gLookBehind", "gFreecam",
         // Android always opens on the SpaghettiKartTour title, with no boot movies.
-        "gSkipIntro",
+        "gSkipIntro", "gControllerPakScreen", "gShowSpaghettiVersion",
+        // Multiplayer-only; Android is single-player touch.
+        "gUniqueCharacterSelections", "gMultiplayerNoFeatureCuts",
     )
 
     @Test fun everyLegacySettingIsMigratedWithItsGameDefault() {
@@ -75,7 +75,8 @@ class SettingsCatalogTest {
     @Test fun androidOptionsKeepTheirPreferencesAndFreshOrientationFollowsTheDevice() {
         val prefs = options.filter { it.store == Store.PREF_BOOL || it.store == Store.PREF_INT }.associateBy { it.key }
         // No controller/touch toggles: Android is touch-only.
-        assertEquals(setOf("driftButton", "driftSwipe", "drivingGuide", "orientation"), prefs.keys)
+        assertEquals(setOf("steeringSensitivity", "driftButton", "driftSwipe", "drivingGuide", "orientation"), prefs.keys)
+        assertEquals(100f, prefs.getValue("steeringSensitivity").default)
         assertEquals(TourSettings.FOLLOW_DEVICE.toFloat(), prefs.getValue("orientation").default)
         assertEquals(1f, prefs.getValue("driftButton").default)
         // Both ways to drift are on by default.

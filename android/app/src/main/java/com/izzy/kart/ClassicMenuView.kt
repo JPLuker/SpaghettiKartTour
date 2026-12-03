@@ -166,55 +166,96 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         targets += RectF(0f, 0f, width.toFloat(), height.toFloat()) to { host.press(S.A) }
     }
 
-    /** Title: the SpaghettiKartTour wordmark over a race picture from the player's own game. */
+    /**
+     * Title: one composition. A full-bleed race picture from the player's own
+     * game with a kart in frame, the wordmark at the top, a high-contrast gear
+     * in the top-right safe corner, and one big Play button in thumb reach
+     * with the blue checker stripe as its accent.
+     */
     private fun title(canvas: Canvas) {
-        Brand.backdrop(canvas, width, height)
-        val markW = if (portrait) width * 0.82f else minOf(width * 0.42f, height * 0.9f)
         val preview = art.selection("gTextureCoursePreviewLuigiRaceway") ?: art.selection("gTextureCoursePreviewMarioRaceway")
+        val full = Rect(0, 0, width, height)
+        if (preview != null) {
+            MenuArt.drawCover(canvas, preview, full, smooth)
+        } else {
+            Brand.skyFade(canvas, RectF(full))
+        }
+        // Darken toward the bottom so Play reads over any picture, and wash the
+        // top a little for the wordmark.
+        shade.shader = android.graphics.LinearGradient(0f, 0f, 0f, height.toFloat(),
+            intArrayOf(0x66fff090, 0x00000000, 0x00000000, 0xb3000000.toInt()), floatArrayOf(0f, 0.3f, 0.55f, 1f),
+            android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRect(full, shade)
+        shade.shader = null
+
+        val short = minOf(width, height).toFloat()
+        val kart = art.kart("mario_kart")
+        val markW = if (portrait) width * 0.78f else minOf(width * 0.42f, height * 0.85f)
+        val playW = if (portrait) width * 0.62f else minOf(width * 0.3f, height * 0.6f)
+        val playH = maxOf(playW * 0.24f, 56f * resources.displayMetrics.density)
         if (portrait) {
-            val markTop = insets.top + height * 0.08f
-            val markH = Brand.wordmark(canvas, width / 2f, markTop, markW)
-            val picW = width * 0.86f
-            val picH = picW * 78f / 128f
-            val picTop = markTop + markH + height * 0.05f
-            picture(canvas, preview, RectF((width - picW) / 2, picTop, (width + picW) / 2, picTop + picH))
-            Brand.checkerBand(canvas, picTop + picH + height * 0.03f, width * 0.08f, width)
-            play(canvas, width / 2f, picTop + picH + height * 0.03f + width * 0.16f, width * 0.56f)
+            Brand.wordmark(canvas, width / 2f, insets.top + height * 0.06f, markW)
+            // The kart on the road, about a third of the way up.
+            kart?.let {
+                val k = width * 0.42f
+                canvas.drawBitmap(it, null, RectF(width / 2f - k / 2, height * 0.5f, width / 2f + k / 2, height * 0.5f + k), crispPaint)
+            }
+            val playTop = height - insets.bottom - playH - height * 0.09f
+            play(canvas, width / 2f, playTop, playW, playH)
         } else {
-            val markTop = insets.top + height * 0.16f
-            val markH = Brand.wordmark(canvas, insets.left + width * 0.27f, markTop, markW)
-            val picH = height * 0.62f
-            val picW = picH * 128f / 78f
-            val picLeft = width * 0.54f
-            picture(canvas, preview, RectF(picLeft, height * 0.14f, picLeft + picW, height * 0.14f + picH))
-            Brand.checkerBand(canvas, height * 0.82f, height * 0.08f, width)
-            play(canvas, insets.left + width * 0.27f, markTop + markH + height * 0.08f, markW * 0.62f)
+            val markLeft = insets.left + width * 0.05f
+            Brand.wordmark(canvas, markLeft + markW / 2f, insets.top + height * 0.1f, markW)
+            kart?.let {
+                val k = height * 0.42f
+                val cx = width * 0.68f
+                canvas.drawBitmap(it, null, RectF(cx - k / 2, height * 0.42f, cx + k / 2, height * 0.42f + k), crispPaint)
+            }
+            val playTop = height - insets.bottom - playH - height * 0.12f
+            play(canvas, markLeft + markW / 2f, playTop, playW, playH)
         }
-        settingsButton(canvas)
+        gear(canvas, short)
     }
 
-    /** A slanted, framed race picture (the website's cover photo treatment). */
-    private fun picture(canvas: Canvas, bitmap: Bitmap?, rect: RectF) {
-        shade.color = Color.WHITE
-        canvas.save()
-        canvas.skew(-0.08f, 0f)
-        canvas.translate(rect.centerY() * 0.08f, 0f)
-        val border = rect.width() * 0.015f
-        canvas.drawRect(rect.left - border, rect.top - border, rect.right + border, rect.bottom + border, shade)
-        if (bitmap != null) {
-            canvas.drawBitmap(bitmap, null, rect, paint)
-        } else {
-            Brand.skyFade(canvas, rect)
-        }
-        canvas.restore()
-    }
+    private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    private val crispPaint = MenuArt.crisp()
 
-    /** The title's one action: Play goes on to Game Select. */
-    private fun play(canvas: Canvas, centerX: Float, top: Float, width: Float) {
-        val h = maxOf(width * 0.26f, 48f * resources.displayMetrics.density)
-        val rect = RectF(centerX - width / 2, top, centerX + width / 2, top + h)
+    /** Play, with the checker stripe tucked behind it as an accent. */
+    private fun play(canvas: Canvas, centerX: Float, top: Float, width: Float, height: Float) {
+        val stripeW = width * 1.35f
+        Brand.checkerBand(canvas, top + height * 0.28f, height * 0.44f, 0,
+            centerX - stripeW / 2, centerX + stripeW / 2)
+        val rect = RectF(centerX - width / 2, top, centerX + width / 2, top + height)
         Brand.button(canvas, rect, "Play")
-        targets += RectF(rect.left, rect.top - h * 0.2f, rect.right, rect.bottom + h * 0.3f) to { host.press(S.A) }
+        targets += RectF(rect.left, rect.top - height * 0.2f, rect.right, rect.bottom + height * 0.3f) to { host.press(S.A) }
+    }
+
+    /** High-contrast Settings gear in the top-right safe corner. */
+    private fun gear(canvas: Canvas, short: Float) {
+        val d = resources.displayMetrics.density
+        val size = 48f * d
+        val m = 12f * d
+        val cx = width - insets.right - m - size / 2
+        val cy = insets.top + m + size / 2
+        shade.color = Color.WHITE
+        canvas.drawCircle(cx, cy, size / 2, shade)
+        shade.color = Brand.NAVY
+        shade.style = Paint.Style.STROKE
+        shade.strokeWidth = 2f * d
+        canvas.drawCircle(cx, cy, size / 2 - d, shade)
+        shade.style = Paint.Style.FILL
+        // Eight teeth around a ring.
+        val outer = size * 0.32f
+        val inner = size * 0.22f
+        for (i in 0 until 8) {
+            canvas.save()
+            canvas.rotate(i * 45f, cx, cy)
+            canvas.drawRect(cx - size * 0.06f, cy - outer, cx + size * 0.06f, cy - inner, shade)
+            canvas.restore()
+        }
+        canvas.drawCircle(cx, cy, inner + size * 0.02f, shade)
+        shade.color = Color.WHITE
+        canvas.drawCircle(cx, cy, size * 0.1f, shade)
+        targets += RectF(cx - size * 0.7f, cy - size * 0.7f, cx + size * 0.7f, cy + size * 0.7f) to { host.openSettings() }
     }
 
     private fun gameSelect(canvas: Canvas) {
@@ -266,7 +307,6 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
                 }
             }
             if (ok) okButton(canvas, (virtualWidth - 62f) / 2, y + 8f)
-            optionAndData(canvas, virtualHeight - 26f)
         } else {
             val left = virtualWidth / 2 - bigW - 24f
             var y = headerY + 46f
@@ -291,14 +331,14 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             } else if (ok) {
                 okButton(canvas, left + bigW + 16f, headerY + 46f)
             }
-            optionAndData(canvas, virtualHeight - 26f)
         }
     }
 
     private fun classList(): List<Pair<Bitmap?, String>> {
         val mode = state.modeId(state.modeColumn)
         if (mode == S.BATTLE) return emptyList()
-        if (mode == S.TIME_TRIALS) return listOf(art.tkmk("texture_begin") to "BEGIN", art.tkmk("texture_data") to "DATA")
+        // Records and ghosts live under Time Trials (the stock Data screen).
+        if (mode == S.TIME_TRIALS) return listOf(art.tkmk("texture_begin") to "BEGIN", null to "RECORDS")
         val all = listOf(art.tkmk("texture_50cc") to "50CC", art.tkmk("texture_100cc") to "100CC",
             art.tkmk("texture_150cc") to "150CC", art.tkmk("texture_extra") to "EXTRA")
         return all.take(state.subCount.coerceIn(3, 4))
@@ -308,15 +348,6 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val rect = label(canvas, art.tkmk("texture_ok"), "OK", x, y, 62f, 38f)
         frame(canvas, rect, false)
         target(rect, 6f) { host.press(S.A) }
-    }
-
-    private fun optionAndData(canvas: Canvas, y: Float) {
-        val w = 58f * 1.2f
-        val h = 19f * 1.2f
-        val option = label(canvas, art.tkmk("texture_l_option"), "OPTION", virtualWidth / 2 - w - 6f, y - h + 19f, w, h)
-        target(option) { host.goal(S.GOAL_MAIN_BUTTON, S.L) }
-        val data = label(canvas, art.tkmk("texture_r_data"), "DATA", virtualWidth / 2 + 6f, y - h + 19f, w, h)
-        target(data) { host.goal(S.GOAL_MAIN_BUTTON, S.R) }
     }
 
     private fun playerSelect(canvas: Canvas) {

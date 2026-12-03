@@ -940,6 +940,14 @@ void func_8028FCBC(void) {
                 }
             }
             func_8028F4E8();
+#ifdef __ANDROID__
+            // Pause works from the moment the race intro starts. The whole
+            // race tick (camera, Lakitu, the countdown) is skipped while
+            // paused, so it resumes exactly where it stopped.
+            if (!gDemoMode) {
+                func_8028F970();
+            }
+#endif
             break;
         case RACE_STAGING:
             if (gDemoMode) {
@@ -949,6 +957,11 @@ void func_8028FCBC(void) {
                 start_race();
             }
             func_8028F4E8();
+#ifdef __ANDROID__
+            if (!gDemoMode) {
+                func_8028F970();
+            }
+#endif
             break;
         case RACE_IN_PROGRESS:
             if (gModeSelection == BATTLE) {

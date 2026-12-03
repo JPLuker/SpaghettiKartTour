@@ -94,8 +94,8 @@ class LauncherActivity : ComponentActivity() {
     private inner class BrandHeader : View(this@LauncherActivity) {
         override fun onDraw(canvas: Canvas) {
             Brand.backdrop(canvas, width, height)
-            val markW = minOf(width * 0.84f, dp(420).toFloat())
-            val band = dp(22).toFloat()
+            val markW = minOf(width * 0.72f, dp(320).toFloat())
+            val band = dp(16).toFloat()
             // Wordmark height is about 0.42 of its width; centre it above the band.
             val markTop = (height - band * 2.5f - markW * 0.42f) / 2f
             val used = Brand.wordmark(canvas, width / 2f, markTop.coerceAtLeast(dp(12).toFloat()), markW)
@@ -159,13 +159,9 @@ class LauncherActivity : ComponentActivity() {
         retryButton = button("Try again", Color.WHITE, Brand.NAVY, Brand.NAVY).apply {
             setOnClickListener { extractRom() }
         }
-        val settings = button("Settings", Color.WHITE, Brand.NAVY, Brand.NAVY).apply {
-            setOnClickListener { TourSettings(this@LauncherActivity).show() }
-        }
         val actions = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         fun gap() = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(10) }
-        actions.addView(settings, LinearLayout.LayoutParams(-2, -2))
-        actions.addView(retryButton, gap())
+        actions.addView(retryButton, LinearLayout.LayoutParams(-2, -2))
         actions.addView(chooseButton, gap())
         card.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
         card.addView(label("Unofficial fan project built on SpaghettiKart. Not affiliated with Nintendo.", 12f,
@@ -193,7 +189,7 @@ class LauncherActivity : ComponentActivity() {
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         root.orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         header.layoutParams = if (landscape) LinearLayout.LayoutParams(0, -1, 1f)
-        else LinearLayout.LayoutParams(-1, 0, 0.9f)
+        else LinearLayout.LayoutParams(-1, 0, 0.5f)
         panel.layoutParams = if (landscape) LinearLayout.LayoutParams(0, -1, 1f)
         else LinearLayout.LayoutParams(-1, 0, 1f)
         header.invalidate()
@@ -220,7 +216,7 @@ class LauncherActivity : ComponentActivity() {
     }
 
     private fun importRom(uri: Uri) {
-        show(Step.BUSY, "Checking your ROM", getString(R.string.launcher_verifying))
+        show(Step.BUSY, "Checking your ROM", "Making sure it's a supported Mario Kart 64 dump…")
 
         thread(name = "mk64-rom-import") {
             val result = runCatching {
@@ -228,27 +224,34 @@ class LauncherActivity : ComponentActivity() {
                 val partial = File(target.parentFile, "${GameAssets.ROM_NAME}.part")
                 partial.delete()
 
-                contentResolver.openInputStream(uri).use { input ->
-                    requireNotNull(input) { "The document provider did not open the file." }
-                    FileOutputStream(partial).use { output ->
-                        input.copyTo(output, COPY_BUFFER_BYTES)
-                        output.fd.sync()
+                // Read the pick (never more than any N64 ROM could be), check
+                // it, and store the canonical .z64 bytes. The picked file is
+                // left exactly as it was.
+                val bytes = contentResolver.openInputStream(uri).use { input ->
+                    requireNotNull(input) { "The file couldn't be opened." }
+                    val buffer = java.io.ByteArrayOutputStream()
+                    val chunk = ByteArray(COPY_BUFFER_BYTES)
+                    while (true) {
+                        val read = input.read(chunk)
+                        if (read < 0) break
+                        buffer.write(chunk, 0, read)
+                        if (buffer.size() > RomImport.MAX_BYTES) error("That file is too big to be an N64 ROM.")
                     }
+                    buffer.toByteArray()
                 }
-
-                val sha1 = GameAssets.sha1Of(partial)
-                if (sha1 != GameAssets.ROM_SHA1) {
-                    partial.delete()
-                    error(
-                        "That is not the supported Mario Kart 64 (USA) ROM.\n\n" +
-                            "Expected SHA-1 ${GameAssets.ROM_SHA1}\nGot      $sha1"
-                    )
+                val canonical = when (val checked = RomImport.check(bytes)) {
+                    is RomImport.Result.Rejected -> error(checked.message)
+                    is RomImport.Result.Ok -> checked.bytes
                 }
-
+                FileOutputStream(partial).use { output ->
+                    output.write(canonical)
+                    output.fd.sync()
+                }
                 if (target.exists() && !target.delete()) {
-                    error("Could not replace the previous ROM.")
+                    partial.delete()
+                    error("Couldn't replace the previous ROM.")
                 }
-                check(partial.renameTo(target)) { "Could not store the ROM in the app's files directory." }
+                check(partial.renameTo(target)) { "Couldn't store the ROM in the app's files." }
             }
 
             runOnUiThread {
@@ -264,7 +267,7 @@ class LauncherActivity : ComponentActivity() {
     }
 
     private fun extractRom() {
-        show(Step.WORKING, "Building game files", getString(R.string.launcher_extracting))
+        show(Step.WORKING, "Getting the game ready", "This happens once, on this phone, and can take a few minutes.")
         // No number until the extractor reports one: the bar fills from real progress.
         progress.isIndeterminate = true
         percent.text = "Starting…"
@@ -278,7 +281,7 @@ class LauncherActivity : ComponentActivity() {
                             progress.isIndeterminate = false
                             progress.progress = value
                             percent.text = "$value%"
-                            if (value >= 99) status.text = "Finishing the game files…"
+                            if (value >= 99) status.text = "Almost ready…"
                         }
                     }
                 }
@@ -292,7 +295,7 @@ class LauncherActivity : ComponentActivity() {
                     status.text = "Ready to race."
                     progress.postDelayed({ if (!isFinishing && !isDestroyed) startGame() }, 450)
                 } else {
-                    show(Step.FAILED, "Couldn't build the game files", "$error\n\nTry again, or choose your ROM again.")
+                    show(Step.FAILED, "Couldn't get the game ready", "$error\n\nTry again, or choose your ROM again.")
                 }
             }
         }
@@ -305,7 +308,7 @@ class LauncherActivity : ComponentActivity() {
 
     /** Spelled out from the real path so debug builds don't point at the release one. */
     private val romInstructions: String
-        get() = "Choose your Mario Kart 64 (USA) .z64 file. The game assets are extracted once, on this device."
+        get() = "Choose a compatible ROM dump from your own legally acquired copy of Mario Kart 64."
 
     private companion object {
         const val COPY_BUFFER_BYTES = 1 shl 17

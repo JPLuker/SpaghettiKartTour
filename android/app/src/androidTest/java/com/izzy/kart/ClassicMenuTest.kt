@@ -25,12 +25,12 @@ class ClassicMenuTest {
         override fun openSettings() {}
         override fun manualDrift(held: Boolean) {}
         override fun swipeDrift() {}
-        override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int) {}
+        override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float) {}
         override val driftButton = true
         override val driftSwipe = true
     }
 
-    private fun state(vararg slots: Pair<Int, Int>) = TourState(IntArray(20).apply { slots.forEach { (k, v) -> this[k] = v } })
+    private fun state(vararg slots: Pair<Int, Int>) = TourState(IntArray(TourState.SLOT_COUNT).apply { slots.forEach { (k, v) -> this[k] = v } })
 
     private fun tap(view: View, x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
@@ -75,6 +75,8 @@ class ClassicMenuTest {
                 TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
                 emptyArray(), emptyArray(), Rect())
             layout(view, 1080, 2400)
+            // No legacy L Option / R Data entries: Back, Settings and the two modes only.
+            assertEquals(4, view.hitTargets().size)
             val timeTrials = view.hitTargets()[3] // Back, Settings, Grand Prix, Time Trials
             tap(view, timeTrials.centerX(), timeTrials.centerY())
             assertEquals(listOf(Triple(S.GOAL_MODE, 1, true)), goals)

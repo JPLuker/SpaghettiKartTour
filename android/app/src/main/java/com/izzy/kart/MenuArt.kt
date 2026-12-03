@@ -55,6 +55,30 @@ internal class MenuArt private constructor(private val zip: ZipFile?) {
     }
     fun selection(name: String) = texture("textures/player_selection/$name")
 
+    /**
+     * A kart sprite from the race (CI8, 64x64): its 192-colour body palette
+     * plus a 64-colour wheel palette, the way the game loads them into TMEM.
+     * Frame 0 is the kart seen from behind, as in a race.
+     */
+    fun kart(name: String = "mario_kart", frame: Int = 0): Bitmap? = synchronized(cache) {
+        val key = "kart:$name:$frame"
+        cache.getOrPut(key) {
+            runCatching {
+                val base = "textures/karts/$name/$name"
+                val f = "%03d".format(frame)
+                val indices = rawPixels(read("${base}_frame${f}_wheel0")) ?: return@runCatching null
+                val body = texture("${base}_palette") ?: return@runCatching null
+                val wheel = texture("${base}_${f}_tlut_wheel_0") ?: return@runCatching null
+                val colors = IntArray(256)
+                body.getPixels(colors, 0, body.width, 0, 0, body.width, body.height)
+                wheel.getPixels(colors, 192, wheel.width, 0, 0, wheel.width, wheel.height)
+                val (w, h, data) = indices
+                Bitmap.createBitmap(IntArray(w * h) { i -> colors[data[i].toInt() and 0xff] }, w, h,
+                    Bitmap.Config.ARGB_8888)
+            }.getOrNull()
+        }
+    }
+
     private fun read(path: String): ByteArray? {
         val entry = zip?.getEntry(path) ?: return null
         return zip.getInputStream(entry).use { it.readBytes() }
@@ -128,6 +152,28 @@ internal class MenuArt private constructor(private val zip: ZipFile?) {
             shared = art
             sharedFile = archive
             art
+        }
+
+        /** Width, height and the raw 8-bit data of a palette (CI8) texture resource. */
+        fun rawPixels(bytes: ByteArray?): Triple<Int, Int, ByteArray>? {
+            if (bytes == null || bytes.size < 64 + 16) return null
+            val order = if (bytes[0].toInt() == 1) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN
+            val version = ByteBuffer.wrap(bytes).order(order).getInt(8)
+            val body = ByteBuffer.wrap(bytes, 64, bytes.size - 64).order(order)
+            val type = body.int
+            val width = body.int
+            val height = body.int
+            if (version >= 1) {
+                body.int
+                body.float
+                body.float
+            }
+            val size = body.int
+            // 4 is Palette8bpp; anything else isn't a CI8 kart frame.
+            if (type != 4 || width <= 0 || height <= 0 || size < width * height) return null
+            val start = body.position()
+            if (start + width * height > bytes.size) return null
+            return Triple(width, height, bytes.copyOfRange(start, start + width * height))
         }
 
         /** Pixel-art scaling: no filtering, so the original pixels stay crisp. */

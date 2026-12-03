@@ -119,12 +119,14 @@ internal object Brand {
         }
     }
 
-    /** The blue checkered band from the website's action bar. */
-    fun checkerBand(canvas: Canvas, top: Float, height: Float, width: Int) {
+    /** The blue checkered band from the website's action bar, from [left] to [right] (default: full width). */
+    fun checkerBand(canvas: Canvas, top: Float, height: Float, width: Int, left: Float = 0f, right: Float = width.toFloat()) {
         val cell = height / 2f
         var col = 0
-        var x = 0f
-        while (x < width) {
+        var x = left
+        canvas.save()
+        canvas.clipRect(left, top - height * 0.08f, right, top + height * 1.08f)
+        while (x < right) {
             for (row in 0..1) {
                 paint.color = if ((col + row) % 2 == 0) BLUE else BLUE_DARK
                 canvas.drawRect(x, top + row * cell, x + cell, top + (row + 1) * cell, paint)
@@ -133,8 +135,9 @@ internal object Brand {
             col++
         }
         paint.color = Color.WHITE
-        canvas.drawRect(0f, top - height * 0.08f, width.toFloat(), top, paint)
-        canvas.drawRect(0f, top + height, width.toFloat(), top + height * 1.08f, paint)
+        canvas.drawRect(left, top - height * 0.08f, right, top, paint)
+        canvas.drawRect(left, top + height, right, top + height * 1.08f, paint)
+        canvas.restore()
     }
 
     /** A sky-to-gold fade behind the title's race picture. */

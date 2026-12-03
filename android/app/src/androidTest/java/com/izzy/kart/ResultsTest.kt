@@ -1,0 +1,82 @@
+package com.izzy.kart
+
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import com.izzy.kart.TourState.Companion as S
+
+/** Results always offer a way on, and Back is never dead. */
+@RunWith(AndroidJUnit4::class)
+class ResultsTest {
+    private val goals = mutableListOf<Pair<Int, Int>>()
+    private val host = object : TourUi.Host {
+        override fun goal(kind: Int, value: Int, confirm: Boolean) { goals += kind to value }
+        override fun choosePause(option: Int) {}
+        override fun names(kind: Int) = emptyArray<String>()
+        override fun openSettings() {}
+        override fun manualDrift(held: Boolean) {}
+        override fun swipeDrift() {}
+        override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float) {}
+        override val driftButton = true
+        override val driftSwipe = true
+    }
+
+    private fun state(vararg slots: Pair<Int, Int>) =
+        TourState(IntArray(TourState.SLOT_COUNT).apply { slots.forEach { (k, v) -> this[k] = v } })
+
+    // Buttons whose whole chain up to the root is visible.
+    private fun buttons(view: View): List<Button> = when {
+        view.visibility != View.VISIBLE -> emptyList()
+        view is Button -> listOf(view)
+        view is ViewGroup -> (0 until view.childCount).flatMap { buttons(view.getChildAt(it)) }
+        else -> emptyList()
+    }
+
+    private fun ui(): TourUi {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val ui = TourUi(context, host)
+        ui.attach(GestureSurface(context, TourGesture(), { false }, {}, {}))
+        ui.root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY))
+        ui.root.layout(0, 0, 1080, 2400)
+        return ui
+    }
+
+    @Test fun grandPrixResultsOfferNextRaceThenContinue() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val ui = ui()
+            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1), false)
+            val next = buttons(ui.root).single { it.text == "Next Race" }
+            next.performClick()
+            assertEquals(listOf(S.GOAL_PRESS to S.A), goals)
+            assertTrue(buttons(ui.root).any { it.text == "Back" })
+
+            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 3), false)
+            assertTrue(buttons(ui.root).any { it.text == "Continue" })
+        }
+    }
+
+    @Test fun timeTrialsEndMenuIsDirectTapsAndBackQuits() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val ui = ui()
+            // Retry, Change course, Change driver, Quit, Save ghost (no replay).
+            val mask = 0b101111
+            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.TIME_TRIALS,
+                TourState.RESULT_OPTIONS to mask, TourState.RESULT_CURSOR to 0), false)
+            val labels = buttons(ui.root).map { it.text.toString() }
+            assertTrue(labels.containsAll(listOf("Retry", "Change course", "Change driver", "Quit", "Save ghost")))
+            assertTrue("Replay" !in labels && "Next Race" !in labels)
+            buttons(ui.root).single { it.text == "Change driver" }.performClick()
+            assertEquals(listOf(S.GOAL_RESULT_OPTION to 2), goals)
+            goals.clear()
+            ui.back()
+            assertEquals(listOf(S.GOAL_RESULT_OPTION to S.RESULT_QUIT), goals)
+        }
+    }
+}

@@ -27,9 +27,9 @@ class DriftZoneTest {
         override fun openSettings() {}
         override fun manualDrift(held: Boolean) {}
         override fun swipeDrift() { swipes++ }
-        override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int) {}
-        override val driftButton = true
-        override val driftSwipe = true
+        override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float) {}
+        override var driftButton = true
+        override var driftSwipe = true
     }
 
     private fun event(time: Long, action: Int, vararg pointers: Triple<Int, Float, Float>): MotionEvent {
@@ -55,7 +55,7 @@ class DriftZoneTest {
                 ui.root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
                 ui.root.layout(0, 0, width, height)
-                ui.update(TourState(IntArray(20).apply { this[TourState.SCREEN] = S.RACE }), true)
+                ui.update(TourState(IntArray(TourState.SLOT_COUNT).apply { this[TourState.SCREEN] = S.RACE }), true)
                 ui.root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
                 ui.root.layout(0, 0, width, height)
@@ -118,6 +118,39 @@ class DriftZoneTest {
                 send(ui.root, event(416, MotionEvent.ACTION_MOVE, Triple(0, zx, zy + down)))
                 send(ui.root, event(432, MotionEvent.ACTION_UP, Triple(0, zx, zy + down)))
                 assertEquals(2, swipes)
+            }
+        }
+    }
+
+    @Test fun allFourDriftSettingCombinations() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val context = instrumentation.targetContext
+            val dp = context.resources.displayMetrics.density
+            for ((button, swipe) in listOf(true to true, true to false, false to true, false to false)) {
+                host.driftButton = button
+                host.driftSwipe = swipe
+                swipes = 0
+                items.clear()
+                val ui = TourUi(context, host)
+                ui.attach(GestureSurface(context, TourGesture(), { true }, { if (it != TourGesture.NONE) items += it }, {}))
+                val spec = { v: Int -> View.MeasureSpec.makeMeasureSpec(v, View.MeasureSpec.EXACTLY) }
+                ui.update(TourState(IntArray(TourState.SLOT_COUNT).apply { this[TourState.SCREEN] = S.RACE }), true)
+                ui.root.measure(spec(1080), spec(2400))
+                ui.root.layout(0, 0, 1080, 2400)
+                val zone = ui.driftZoneBounds()
+                assertEquals("swipe area shown for $button/$swipe", swipe, zone.width() > 0)
+                if (swipe) {
+                    // Swipe-only: the area takes the button's corner.
+                    if (!button) assertTrue(zone.right >= 1080 - 30 * dp)
+                    val x = zone.exactCenterX()
+                    val y = zone.top + 6 * dp
+                    send(ui.root, event(0, MotionEvent.ACTION_DOWN, Triple(0, x, y)))
+                    send(ui.root, event(16, MotionEvent.ACTION_MOVE, Triple(0, x, y + 50 * dp)))
+                    send(ui.root, event(32, MotionEvent.ACTION_UP, Triple(0, x, y + 50 * dp)))
+                    assertEquals(1, swipes)
+                    assertEquals(emptyList<Int>(), items)
+                }
             }
         }
     }

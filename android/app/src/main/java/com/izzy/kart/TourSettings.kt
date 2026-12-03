@@ -14,6 +14,8 @@ internal class TourSettings(private val activity: Activity) {
     /** Swipe down beside the Drift button for a drift that ends when the kart straightens out. */
     val driftSwipe get() = prefs.getBoolean("driftSwipe", true)
     val drivingGuide get() = prefs.getBoolean("drivingGuide", true)
+    /** Drag-to-steering response, 50..200 (percent); 100 is the original feel. */
+    val steeringSensitivity get() = prefs.getInt("steeringSensitivity", 100).coerceIn(50, 200)
     private val orientations = intArrayOf(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE,
         ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT, ActivityInfo.SCREEN_ORIENTATION_FULL_USER)
 

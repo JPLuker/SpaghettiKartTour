@@ -18,6 +18,11 @@
 #include "audio/external.h"
 #include <sounds.h>
 #include "TourBridge.h"
+#include "replays.h"
+#include "racing/race_logic.h"
+#include "code_80057C60.h"
+#include "update_objects.h"
+#include "engine/TrackBrowser.h"
 #include <string.h>
 
 extern int android_tour_cup_count(void);
@@ -31,6 +36,9 @@ float gTourHudSafeTop = 0.0f;
 float gTourHudSafeBottom = 0.0f;
 float gTourHudSafeLeft = 0.0f;
 float gTourHudSafeRight = 0.0f;
+// Timer row of the race HUD in N64 units, set so LAP and TIME line up with
+// the Android pause control (HudRow.kt). Negative leaves the stock layout.
+float gTourHudRowY = -1.0f;
 
 // Game-side half of a tagged 2D group: Engine.cpp's edge helpers read the
 // scope while the group's display list is built, and the G_NOOP tag tells the
@@ -89,6 +97,52 @@ static int sub_limit(int column) {
     return has_unlocked_extra_mode() ? sGameModePlayerColumnExtra[p][column] : sGameModePlayerColumnDefault[p][column];
 }
 
+// Practice Drive: a Time Trials run on Luigi Raceway (wide and forgiving)
+// with Mario, started straight from the menus. It never reaches the finish:
+// the drive ends after two of the three laps, so no time, record or ghost is
+// saved.
+int gTourPractice = 0;
+
+static void start_practice(void) {
+    if (gMenuSelection != START_MENU && gMenuSelection != MAIN_MENU) return;
+    gModeSelection = TIME_TRIALS;
+    gCCSelection = CC_150;
+    gScreenModeSelection = SCREEN_MODE_1P;
+    gPlayerCountSelection1 = 1;
+    gPlayerCount = 1;
+    gCharacterSelections[0] = MARIO;
+    SelectLuigiRaceway();
+    CM_SetCup(GetMushroomCup());
+    SetCupCursorPosition(TRACK_ONE);
+    TrackBrowser_SetTrackFromCup();
+    D_800DC540 = GetCupIndex();
+    gCourseIndexInCup = GetCupCursorPosition();
+    // The menus' own way into a race: past the course screen, then a fade.
+    gMenuSelection = COURSE_SELECT_MENU;
+    func_8009E1C0();
+    gTourPractice = 1;
+}
+
+// Time Trials' end menu (Retry, Course change, Driver change, Quit, Replay,
+// Save ghost) is menu item 0BA in states 5..10, highlighted state = option.
+#define RESULT_FIRST_STATE 5
+#define RESULT_OPTION_COUNT 6
+
+static int result_options(MenuItem** found) {
+    MenuItem* item = (gModeSelection == TIME_TRIALS) ? find_menu_items(MENU_ITEM_TYPE_0BA) : NULL;
+    if (found) *found = item;
+    if (item == NULL || item->state < RESULT_FIRST_STATE || item->state >= RESULT_FIRST_STATE + RESULT_OPTION_COUNT) {
+        return 0;
+    }
+    int mask = 0;
+    for (int n = 0; n < RESULT_OPTION_COUNT; n++) {
+        if (n == 4 && gPostTimeTrialReplayCannotSave == 1) continue;
+        if (n == 5 && bPlayerGhostDisabled != 0) continue;
+        mask |= 1 << n;
+    }
+    return mask;
+}
+
 static void fill_snapshot(int* s, int screen) {
     int p = players_index();
     int column = gGameModeMenuColumn[p];
@@ -104,6 +158,15 @@ static void fill_snapshot(int* s, int screen) {
     s[TOUR_SLOT_SUB_COUNT] = sub_limit(column) + 1;
     s[TOUR_SLOT_BUSY] = is_screen_being_faded();
     s[TOUR_SLOT_EXTRA] = has_unlocked_extra_mode() ? 1 : 0;
+    s[TOUR_SLOT_CUP_RACE] = gCourseIndexInCup;
+    s[TOUR_SLOT_PRACTICE] = (gTourPractice && gGamestate == RACING) ? 1 : 0;
+    s[TOUR_SLOT_HELD_ITEM] = (gGamestate == RACING) ? gPlayerOne->currentItemCopy : 0;
+    s[TOUR_SLOT_DRIFTING] = (gGamestate == RACING && (gPlayerOne->effects & DRIFTING_EFFECT)) ? 1 : 0;
+    {
+        MenuItem* results = NULL;
+        s[TOUR_SLOT_RESULT_OPTIONS] = (screen == TOUR_SCREEN_RESULTS) ? result_options(&results) : 0;
+        s[TOUR_SLOT_RESULT_CURSOR] = s[TOUR_SLOT_RESULT_OPTIONS] ? results->state - RESULT_FIRST_STATE : 0;
+    }
     switch (screen) {
         case TOUR_SCREEN_MODE:
             s[TOUR_SLOT_STEP] = gMainMenuSelection;
@@ -234,6 +297,36 @@ static void apply_goal(int kind, int value, int confirm) {
             return;
         }
 
+        case TOUR_GOAL_RESULT_OPTION: {
+            MenuItem* item = NULL;
+            int mask = result_options(&item);
+            if (!mask || value < 0 || value >= RESULT_OPTION_COUNT || !(mask & (1 << value))) return;
+            item->state = RESULT_FIRST_STATE + value;
+            android_tour_press(A_BUTTON);
+            return;
+        }
+
+        case TOUR_GOAL_QUIT:
+            // Same as the pause menu's Quit: back to Game Select. Saved
+            // records, ghosts and cup trophies are already written by then.
+            if (gGamestate != RACING || gIsInQuitToMenuTransition) return;
+            gIsGamePaused = 0;
+            func_80290338();
+            return;
+
+        case TOUR_GOAL_PRACTICE:
+            if (gGamestate != RACING) start_practice();
+            return;
+
+        case TOUR_GOAL_PRACTICE_ITEM:
+            if (gTourPractice && gGamestate == RACING && gRaceState == RACE_IN_PROGRESS && !gIsGamePaused &&
+                gPlayerOne->currentItemCopy != value) {
+                // Time Trials' mushrooms make way for the practice item.
+                if (gPlayerOne->currentItemCopy != ITEM_NONE) consume_item(PLAYER_ONE);
+                func_8007ABFC(PLAYER_ONE, value);
+            }
+            return;
+
         case TOUR_GOAL_MAIN_BUTTON:
             // The stock menu takes L/R only on its first step.
             if (gMenuSelection != MAIN_MENU || (value != L_TRIG && value != R_TRIG)) return;
@@ -288,9 +381,27 @@ void android_tour_frame(void) {
     // start_race() at GO moves to RACE_IN_PROGRESS and lifts the start sequence.
     frame.started = frame.racing && gRaceState == RACE_IN_PROGRESS && !(gPlayerOne->type & PLAYER_START_SEQUENCE);
     frame.pauseReady = pause != NULL && pause->state >= first && pause->state <= last && !is_screen_being_faded();
+    // A Practice Drive ends when its race does, and never runs a full lap:
+    // after two laps it goes back to Game Select, before the finish saves anything.
+    if (gTourPractice) {
+        if (gGamestate != RACING && gMenuSelection != COURSE_SELECT_MENU) {
+            gTourPractice = 0;
+        } else if (gGamestate == RACING && playerHUD[PLAYER_ONE].lapCount >= 2 && !gIsInQuitToMenuTransition) {
+            gIsGamePaused = 0;
+            func_80290338();
+        }
+    }
     fill_snapshot(frame.snapshot, screen);
     // Enables the portrait layout of tagged 2D groups (TourHudScope.h).
     gTourHudMode = 1;
+    // One top row: pause, LAP and TIME (HudRow.kt). The timer's digits hang
+    // 16 units down from its y and LAP is centred on its y, so LAP sits 8
+    // below the timer's y: the stock relationship, moved level with pause.
+    if (frame.racing && gScreenModeSelection == SCREEN_MODE_1P && gTourHudRowY >= 0.0f) {
+        s16 row = (s16) (gTourHudRowY + 0.5f);
+        playerHUD[PLAYER_ONE].timerY = row;
+        playerHUD[PLAYER_ONE].lapY = row + 8;
+    }
     frame.snapshot[TOUR_SLOT_STARTED] = frame.started;
 
     // Touch-only on Android, solo and multiplayer alike: drop everything the

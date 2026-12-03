@@ -44,6 +44,12 @@ enum TourSlot {
     TOUR_SLOT_STARTED,
     TOUR_SLOT_BUSY, // fading or a menu goal still pending
     TOUR_SLOT_EXTRA, // extra (mirror) mode unlocked: menus use the sunset backdrop
+    TOUR_SLOT_CUP_RACE,       // Grand Prix race within the cup, 0..3
+    TOUR_SLOT_RESULT_OPTIONS, // Time Trials end menu: bit n = option n offered (Retry..Save ghost), 0 = not up
+    TOUR_SLOT_RESULT_CURSOR,  // its highlighted option
+    TOUR_SLOT_PRACTICE,       // 1 while a Practice Drive race is running
+    TOUR_SLOT_HELD_ITEM,      // player one's held item (ITEM_* id), 0 for none
+    TOUR_SLOT_DRIFTING,       // player one is drifting (DRIFTING_EFFECT)
     TOUR_SLOT_COUNT
 };
 
@@ -60,6 +66,10 @@ enum TourGoalKind {
     TOUR_GOAL_CUP = 6,     // value: cup index; confirm opens it
     TOUR_GOAL_COURSE = 7,  // value: position in cup; confirm accepts it
     TOUR_GOAL_MAIN_BUTTON = 8, // value: L_TRIG (Option) or R_TRIG (Data) on Game Select
+    TOUR_GOAL_RESULT_OPTION = 9, // value: Time Trials end-menu option 0..5 (Retry, Course, Driver, Quit, Replay, Save ghost)
+    TOUR_GOAL_QUIT = 10,         // leave the race or results for Game Select, as the pause menu's Quit does
+    TOUR_GOAL_PRACTICE = 11,     // start a Practice Drive from the title or menus
+    TOUR_GOAL_PRACTICE_ITEM = 12, // value: ITEM_* id to hand the player during a Practice Drive
 };
 
 typedef struct TourFrame {

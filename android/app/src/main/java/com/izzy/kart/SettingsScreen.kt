@@ -30,8 +30,11 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
     private val prefs = activity.getSharedPreferences("com.izzy.kart.prefs", Activity.MODE_PRIVATE)
     private val density = activity.resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).toInt()
-    private val yellow = Color.rgb(255, 213, 61)
-    private val muted = Color.rgb(150, 170, 180)
+    // SpaghettiKartTour's identity (Brand.kt): paper, navy ink, red selection.
+    private val paper = Color.rgb(0xff, 0xfe, 0xfa)
+    private val line = Color.rgb(0xcf, 0xda, 0xeb)
+    private val muted = Color.rgb(0x3b, 0x52, 0x75)
+    private val warn = Color.rgb(0x8e, 0x14, 0x28)
     private val gameRunning = runCatching { NativeSettings.available() }.getOrDefault(false)
     // Native writes land a frame later, so the screen keeps its own copy.
     private val values = mutableMapOf<String, Float>()
@@ -39,6 +42,7 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
     private lateinit var tabs: LinearLayout
     private lateinit var list: LinearLayout
     private lateinit var scroll: ScrollView
+    private var dialog: Dialog? = null
 
     private val reader = object : GameSettings.Values {
         override fun get(option: GameSettings.Option) = read(option)
@@ -46,39 +50,29 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
     }
 
     fun show() {
-        val dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val dialog = Dialog(activity, android.R.style.Theme_Light_NoTitleBar_Fullscreen)
+        this.dialog = dialog
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(15, 35, 48), Color.rgb(7, 14, 23)))
+            setBackgroundColor(paper)
         }
+        // Compact title row: Done, then the title.
         val header = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
-        val done = chip("‹  Done")
+        val done = chip("‹ Done", selected = false)
         done.setOnClickListener { dialog.dismiss() }
         header.addView(done)
         header.addView(TextView(activity).apply {
             text = "Settings"
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+            textSize = 22f
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
+            setTextColor(Brand.NAVY)
             setPadding(dp(14), 0, 0, 0)
         })
         root.addView(header, LinearLayout.LayoutParams(-1, -2))
 
-        tabs = LinearLayout(activity)
-        root.addView(HorizontalScrollView(activity).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(tabs)
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-
-        if (!gameRunning) {
-            root.addView(TextView(activity).apply {
-                text = "Game settings can be changed once the game is running. Touch and display options work now."
-                textSize = 13f
-                setTextColor(muted)
-                setPadding(0, dp(8), 0, 0)
-            })
-        }
+        // Tabs wrap onto rows of equal width, so none is cut off at the edge.
+        tabs = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(tabs, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
         scroll = ScrollView(activity)
         list = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -87,12 +81,13 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(bars.left + dp(18), bars.top + dp(14), bars.right + dp(18), bars.bottom + dp(10))
+            view.setPadding(bars.left + dp(16), bars.top + dp(10), bars.right + dp(16), bars.bottom + dp(8))
             insets
         }
         dialog.setContentView(root)
         dialog.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
         dialog.setOnDismissListener { (activity as? MainActivity)?.onSettingsChanged() }
+        root.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) root.post { buildTabs() } }
         buildTabs()
         buildSection()
         dialog.show()
@@ -127,18 +122,29 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
 
     private fun buildTabs() {
         tabs.removeAllViews()
-        GameSettings.sections.forEachIndexed { index, s ->
-            val tab = chip(s.title)
-            tab.background = rounded(if (index == section) yellow else 0xcc17202a.toInt(), 20,
-                if (index == section) null else Color.rgb(57, 77, 89))
-            tab.setTextColor(if (index == section) Color.BLACK else Color.WHITE)
-            tab.setOnClickListener {
-                section = index
-                buildTabs()
-                buildSection()
-                scroll.scrollTo(0, 0)
+        val width = (tabs.width.takeIf { it > 0 } ?: activity.resources.displayMetrics.widthPixels) / density
+        val perRow = (width / 104f).toInt().coerceIn(3, GameSettings.sections.size)
+        GameSettings.sections.chunked(perRow).forEachIndexed { rowIndex, rowSections ->
+            val row = LinearLayout(activity)
+            rowSections.forEachIndexed { i, s ->
+                val index = rowIndex * perRow + i
+                val tab = chip(s.title, selected = index == section)
+                tab.setOnClickListener {
+                    section = index
+                    buildTabs()
+                    buildSection()
+                    scroll.scrollTo(0, 0)
+                }
+                row.addView(tab, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    marginEnd = dp(6)
+                    bottomMargin = dp(6)
+                })
             }
-            tabs.addView(tab, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) })
+            // Keep the last row's tabs the same width as the others.
+            repeat(perRow - rowSections.size) {
+                row.addView(View(activity), LinearLayout.LayoutParams(0, 1, 1f).apply { marginEnd = dp(6) })
+            }
+            tabs.addView(row)
         }
     }
 
@@ -148,28 +154,32 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
             when (entry) {
                 is GameSettings.Option -> if (entry.shownIf?.invoke(reader) != false) list.addView(row(entry))
                 is GameSettings.Link -> list.addView(link(entry))
+                is GameSettings.Header -> list.addView(text(entry.label.uppercase(), 13f, Brand.RED, bold = true).apply {
+                    letterSpacing = 0.08f
+                    setPadding(dp(4), dp(14), 0, dp(6))
+                })
             }
         }
     }
 
     private fun card(): LinearLayout = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
-        background = rounded(Color.rgb(24, 39, 51), 16, Color.rgb(57, 77, 89))
+        background = rounded(Color.WHITE, 12, line)
         setPadding(dp(16), dp(12), dp(16), dp(12))
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
     }
 
     private fun texts(parent: LinearLayout, option: GameSettings.Option, value: String?) {
         val top = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(text(option.label, 17f, Color.WHITE, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
-        if (value != null) top.addView(text(value, 15f, yellow).apply { tag = "value" })
+        top.addView(text(option.label, 17f, Brand.NAVY, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+        if (value != null) top.addView(text(value, 16f, Brand.RED, bold = true).apply { tag = "value" })
         parent.addView(top)
         option.help?.let { parent.addView(text(it, 13f, muted)) }
         val note = when {
             option.native && !gameRunning -> "Available once the game is running."
             else -> option.note
         }
-        note?.let { parent.addView(text(it, 12f, Color.rgb(255, 196, 120))) }
+        note?.let { parent.addView(text(it, 12f, warn)) }
     }
 
     private fun row(option: GameSettings.Option): View {
@@ -208,6 +218,7 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
                             val value = option.min + progress * option.step
                             card.findViewWithTag<TextView>("value")?.text = format(option, value)
                             write(option, value)
+                            (seekBar.tag as? View)?.visibility = if (value != option.default) View.VISIBLE else View.GONE
                         }
                         override fun onStartTrackingTouch(seekBar: SeekBar) {}
                         override fun onStopTrackingTouch(seekBar: SeekBar) {
@@ -215,7 +226,23 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
                         }
                     })
                 }
-                card.addView(bar, LinearLayout.LayoutParams(-1, dp(44)))
+                val sliderRow = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
+                sliderRow.addView(bar, LinearLayout.LayoutParams(0, dp(44), 1f))
+                // Reset to the default (shown only when it differs).
+                val reset = chip("Reset", selected = false).apply {
+                    visibility = if (read(option) != option.default) View.VISIBLE else View.GONE
+                    isEnabled = enabled
+                    setOnClickListener {
+                        write(option, option.default)
+                        bar.progress = ((option.default - option.min) / option.step).roundToInt().coerceIn(0, steps)
+                        card.findViewWithTag<TextView>("value")?.text = format(option, option.default)
+                        visibility = View.GONE
+                        if (dependents(option)) list.post { buildSection() }
+                    }
+                }
+                bar.tag = reset
+                sliderRow.addView(reset, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
+                card.addView(sliderRow)
             }
             Kind.CHOICE -> {
                 texts(card, option, null)
@@ -229,12 +256,9 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
                 }
                 choices.forEach { (value, label) ->
                     val selected = value == current
-                    val chip = chip(label)
+                    val chip = chip(label, selected)
                     chip.isEnabled = enabled
                     chip.alpha = if (enabled) 1f else .5f
-                    chip.background = rounded(if (selected) yellow else 0xcc17202a.toInt(), 20,
-                        if (selected) null else Color.rgb(57, 77, 89))
-                    chip.setTextColor(if (selected) Color.BLACK else Color.WHITE)
                     chip.setOnClickListener {
                         write(option, value.toFloat())
                         buildSection()
@@ -250,10 +274,10 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
 
     private fun link(entry: GameSettings.Link): View {
         val card = card()
-        card.addView(text(entry.label, 17f, Color.WHITE, bold = true))
+        card.addView(text(entry.label, 17f, Brand.NAVY, bold = true))
         entry.help?.let { card.addView(text(it, 13f, muted)) }
         card.isClickable = true
-        card.setOnClickListener { entry.open(activity) }
+        card.setOnClickListener { if (entry.open(activity)) dialog?.dismiss() }
         return card
     }
 
@@ -262,7 +286,7 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
 
     private fun format(option: GameSettings.Option, value: Float): String = when {
         option.percent -> "${(value * 100).roundToInt()}%"
-        option.step >= 1f -> value.roundToInt().toString()
+        option.step >= 1f -> value.roundToInt().toString() + option.unit
         else -> "%.2f".format(value)
     }
 
@@ -279,15 +303,17 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
         if (stroke != null) setStroke(dp(1), stroke)
     }
 
-    private fun chip(label: String) = Button(activity).apply {
+    private fun chip(label: String, selected: Boolean) = Button(activity).apply {
         text = label
         isAllCaps = false
         textSize = 15f
+        typeface = Typeface.DEFAULT_BOLD
         minHeight = dp(44)
         minimumHeight = dp(44)
-        setPadding(dp(16), 0, dp(16), 0)
-        setTextColor(Color.WHITE)
-        background = rounded(0xcc17202a.toInt(), 20, Color.rgb(57, 77, 89))
+        setPadding(dp(14), 0, dp(14), 0)
+        setTextColor(if (selected) Color.WHITE else Brand.NAVY)
+        background = rounded(if (selected) Brand.RED else Color.WHITE, 22, if (selected) Brand.RED_DARK else Brand.NAVY)
         stateListAnimator = null
+        isSelected = selected
     }
 }

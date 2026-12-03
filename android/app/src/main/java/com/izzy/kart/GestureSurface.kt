@@ -40,12 +40,20 @@ internal class GestureSurface(
         val y = e.getY(i)
         var item = TourGesture.NONE
         if (driving()) {
+            val t = e.eventTime
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> gesture.down(id, x / scale, y / scale)
-                MotionEvent.ACTION_MOVE -> for (n in 0 until e.pointerCount) gesture.move(e.getPointerId(n), e.getX(n) / scale)
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> gesture.down(id, x / scale, y / scale, t)
+                MotionEvent.ACTION_MOVE -> for (n in 0 until e.pointerCount) {
+                    // Batched samples too, so a quick flick keeps its shape.
+                    for (h in 0 until e.historySize) {
+                        gesture.move(e.getPointerId(n), e.getHistoricalX(n, h) / scale, e.getHistoricalY(n, h) / scale,
+                            e.getHistoricalEventTime(h))
+                    }
+                    gesture.move(e.getPointerId(n), e.getX(n) / scale, e.getY(n) / scale, t)
+                }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                    if (gesture.isSteering(id)) gesture.move(id, x / scale)
-                    item = gesture.up(id, y / scale)
+                    if (gesture.isSteering(id)) gesture.move(id, x / scale, y / scale, t)
+                    item = gesture.up(id, x / scale, y / scale, t)
                 }
                 MotionEvent.ACTION_CANCEL -> gesture.reset()
             }

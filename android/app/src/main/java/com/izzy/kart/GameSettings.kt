@@ -29,11 +29,17 @@ internal object GameSettings {
         val percent: Boolean = false,
         val choices: List<Pair<Int, String>> = emptyList(),
         val shownIf: ((Values) -> Boolean)? = null,
+        /** Appended to a slider's value, e.g. "%". */
+        val unit: String = "",
     ) {
         val native get() = store == Store.CVAR_INT || store == Store.CVAR_FLOAT || store == Store.SOUND_MODE
     }
 
-    class Link(val label: String, val help: String?, val open: (android.app.Activity) -> Unit)
+    /** [open] returns true when Settings should close (it started something). */
+    class Link(val label: String, val help: String?, val open: (android.app.Activity) -> Boolean)
+
+    /** A small group heading inside a section. */
+    class Header(val label: String)
 
     class Section(val title: String, val entries: List<Any>)
 
@@ -56,56 +62,40 @@ internal object GameSettings {
 
     val sections: List<Section> = listOf(
         Section("Controls", listOf(
-            Link("How to play", "Steering, drifting, items and pausing.") {
-                android.app.AlertDialog.Builder(it).setTitle("How to play").setMessage(
-                    "Drag left or right anywhere on the screen to steer. Dragging only steers.\n\n" +
-                        "Your kart accelerates on its own from GO.\n\n" +
-                        "Two ways to drift, both on by default:\n" +
-                        "• Hold the Drift button to hop and drift; let go to stop.\n" +
-                        "• Or swipe down on the small arrow beside the Drift button. The drift holds itself " +
-                        "and ends when you straighten out.\n\n" +
-                        "Tap to use an item. Flick up to throw it forward, or down to drop or fire it behind you. " +
-                        "A second finger can use items while the first steers. Swipes that start on the drift " +
-                        "arrow only drift; everywhere else, flicking down uses your item.\n\n" +
-                        "The faint arrow on the road points where your kart is heading.\n\n" +
-                        "Tap II to pause. Back also pauses, and backs out of menus."
-                ).setPositiveButton("OK", null).show()
+            Option("steeringSensitivity", "Steering sensitivity", Store.PREF_INT, Kind.SLIDER, 100f,
+                help = "How far you drag for full steering. Higher turns harder for the same drag; " +
+                    "the kart's handling doesn't change.",
+                min = 50f, max = 200f, step = 5f, unit = "%"),
+            Header("Drifting"),
+            toggle("driftButton", "Hold Drift button", true, store = Store.PREF_BOOL,
+                help = "Hold to hop and drift; let go to end it."),
+            toggle("driftSwipe", "Swipe down to drift", true, store = Store.PREF_BOOL,
+                help = "Swipe down from the DRIFT area beside the button: the drift holds itself and ends " +
+                    "when your kart straightens out."),
+            Link("Practice Drive", "A short drive to try steering, drifting and throwing items. Skippable.") {
+                (it as? MainActivity)?.startPractice() ?: run {
+                    android.widget.Toast.makeText(it, "Practice Drive starts from the title screen.",
+                        android.widget.Toast.LENGTH_SHORT).show()
+                    false
+                }
             },
-            Option("driftButton", "Drifting", Store.PREF_BOOL, Kind.CHOICE, 1f,
-                choices = listOf(1 to "Drift button", 0 to "Off"),
-                help = "Hold the Drift button to hop and drift. Dragging only ever steers."),
-            toggle("driftSwipe", "Swipe to drift", true, store = Store.PREF_BOOL,
-                help = "Swipe down on the arrow beside the Drift button to drift without holding it. " +
-                    "The drift ends when your kart straightens out.",
-                shownIf = { it.get("driftButton") != 0f }),
-            toggle("drivingGuide", "Driving guide", true, store = Store.PREF_BOOL,
-                help = "A faint arrow on the road ahead of your kart."),
         )),
         Section("Display", listOf(
             Option("orientation", "Screen orientation", Store.PREF_INT, Kind.CHOICE, TourSettings.FOLLOW_DEVICE.toFloat(),
                 choices = listOf(2 to "Follow device", 0 to "Landscape", 1 to "Portrait")),
+            toggle("drivingGuide", "Road guide", true, store = Store.PREF_BOOL,
+                help = "A faint arrow on the road ahead of your kart."),
             Option("gInternalResolution", "Internal resolution", Store.CVAR_FLOAT, Kind.SLIDER, 1f,
-                help = "Renders above or below the screen's resolution. Higher is sharper and uses more power.",
+                help = "Higher is sharper and uses more power.",
                 min = .5f, max = 2f, step = .25f, percent = true),
             Option("gMSAAValue", "Anti-aliasing", Store.CVAR_INT, Kind.CHOICE, 1f,
                 choices = listOf(1 to "Off", 2 to "2x", 4 to "4x", 8 to "8x")),
             Option("gInterpolationFPS", "Frame rate", Store.CVAR_INT, Kind.CHOICE, 30f,
-                help = "Extra frames are interpolated for smoothness; the game itself runs as it always did.",
+                help = "Extra frames are interpolated; the game itself runs as it always did.",
                 choices = listOf(30 to "Original (30)", 60 to "60", 90 to "90", 120 to "120"),
                 shownIf = { it.get("gMatchRefreshRate") == 0f }),
             toggle("gMatchRefreshRate", "Match screen refresh rate", false),
-            toggle("gVsyncEnabled", "V-Sync", true),
-            Option("gTextureFilter", "Texture filter", Store.CVAR_INT, Kind.CHOICE, 0f, note = RESTART,
-                choices = listOf(0 to "Three-point", 1 to "Linear", 2 to "None")),
             toggle("gEnableDigitalSpeedometer", "Digital speedometer", false),
-            toggle("gDisableLod", "No level of detail (LOD)", false, help = "Always draw full-detail models."),
-            toggle("gNoCulling", "Disable culling", false, help = "Draws everything, even off-screen. Costs performance."),
-            Option("gFarFrustrum", "Far draw distance", Store.CVAR_FLOAT, Kind.SLIDER, 10000f,
-                min = 0f, max = 10000f, step = 100f, shownIf = { it.get("gNoCulling") != 0f }),
-            toggle("gFixVisuals", "Fix visuals", false, help = "Fixes the second-to-last lamp glow in Banshee Boardwalk."),
-            toggle("gBetterResultPortraits", "Wide result portraits", false,
-                help = "Spaces the results-screen portraits for wide screens."),
-            toggle("gShowSpaghettiVersion", "Show version on the menu", true),
         )),
         Section("Audio", listOf(
             volume("gGameMasterVolume", "Master volume"),
@@ -117,10 +107,6 @@ internal object GameSettings {
                 choices = listOf(0 to "Stereo", 1 to "Headphones", 2 to "Surround", 3 to "Mono")),
         )),
         Section("Gameplay", listOf(
-            toggle("gControllerPakScreen", "Controller Pak screen", false,
-                help = "Shows the original Controller Pak screen at startup."),
-            toggle("gUniqueCharacterSelections", "Unique drivers", true,
-                help = "Players can't pick the same driver."),
             toggle("gDisableRubberbanding", "Disable rubber-banding", false, note = NEXT_RACE),
             toggle("gHarderCPU", "Harder CPU racers", false, note = NEXT_RACE),
             toggle("gEnableCustomCC", "Custom engine class", false, note = NEXT_RACE),
@@ -128,10 +114,7 @@ internal object GameSettings {
                 min = 0f, max = 1000f, step = 10f, shownIf = { it.get("gEnableCustomCC") != 0f }),
             toggle("gShellsShootStraight", "Shells shoot straight", false,
                 help = "Fixes a logic bug in the original code."),
-            toggle("gMultiplayerNoFeatureCuts", "No multiplayer feature cuts", false,
-                help = "Full train and jumbotron in multiplayer."),
-        )),
-        Section("Rules", listOf(
+            Header("Track rules"),
             toggle("gDisableItemboxes", "No item boxes", false, note = TRACK_LOAD),
             toggle("gAllThwompsAreMarty", "All Thwomps are Marty", false, note = TRACK_LOAD),
             toggle("gAllBombKartsChase", "Bomb karts chase you", false, note = TRACK_LOAD),
@@ -145,8 +128,7 @@ internal object GameSettings {
             count("gNumBuses", "Buses", 7, 50),
             count("gNumTankerTrucks", "Tanker trucks", 7, 50),
             count("gNumCars", "Cars", 7, 50),
-        )),
-        Section("Cheats", listOf(
+            Header("Cheats"),
             toggle("gEnableMoonJump", "Moon jump", false),
             toggle("gNoWallColision", "Disable wall collision", false),
             Option("gMinHeight", "Minimum height", Store.CVAR_FLOAT, Kind.SLIDER, 0f, min = -50f, max = 50f, step = 1f,
@@ -155,12 +137,26 @@ internal object GameSettings {
         Section("Data", listOf(
             Link("Mods", "Import, order and turn mods on or off.") {
                 it.startActivity(android.content.Intent(it, ModsActivity::class.java))
+                false
             },
             Link("Saves", "Back up, import or remove save files.") {
                 it.startActivity(android.content.Intent(it, SavesActivity::class.java))
+                false
             },
         )),
-        Section("Developer", listOf(
+        Section("Advanced", listOf(
+            Header("Rendering"),
+            toggle("gVsyncEnabled", "V-Sync", true),
+            Option("gTextureFilter", "Texture filter", Store.CVAR_INT, Kind.CHOICE, 0f, note = RESTART,
+                choices = listOf(0 to "Three-point", 1 to "Linear", 2 to "None")),
+            toggle("gDisableLod", "No level of detail (LOD)", false, help = "Always draw full-detail models."),
+            toggle("gNoCulling", "Disable culling", false, help = "Draws everything, even off-screen. Costs performance."),
+            Option("gFarFrustrum", "Far draw distance", Store.CVAR_FLOAT, Kind.SLIDER, 10000f,
+                min = 0f, max = 10000f, step = 100f, shownIf = { it.get("gNoCulling") != 0f }),
+            toggle("gFixVisuals", "Fix visuals", false, help = "Fixes the second-to-last lamp glow in Banshee Boardwalk."),
+            toggle("gBetterResultPortraits", "Wide result portraits", false,
+                help = "Spaces the results-screen portraits for wide screens."),
+            Header("Developer"),
             toggle("gEnableDebugMode", "Debug mode", false),
             toggle("gRenderCollisionMesh", "Show collision mesh", false),
             toggle("gModifyInterpolationTargetFPS", "Override interpolation target", false),

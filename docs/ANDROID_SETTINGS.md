@@ -20,20 +20,23 @@ goes missing or its default drifts from the game code.
 
 | Old menu | Old entry | New place |
 |---|---|---|
-| Settings › General | Controller pak screen (`gControllerPakScreen`) | Gameplay |
+| (Android) | Steering sensitivity, Hold Drift button, Swipe down to drift, Practice Drive | Controls |
+| (Android) | Screen orientation, Road guide | Display |
 | Settings › Audio | Master, Main Music, Sound Effects, Environment volume | Audio (music/effects/environment volumes apply immediately) |
 | Game's Options screen | Sound mode (save file) | Audio › Sound mode |
 | Settings › Graphics | Internal Resolution (`gInternalResolution`) | Display (0.5x–2x; the old menu allowed up to 4x, which is impractical on a phone) |
 | | Anti-aliasing MSAA (`gMSAAValue`) | Display (Off / 2x / 4x / 8x) |
 | | Current FPS (`gInterpolationFPS`) | Display › Frame rate (30/60/90/120; any other saved value is kept and shown) |
 | | Match Refresh Rate (`gMatchRefreshRate`) | Display |
-| | Enable Vsync (`gVsyncEnabled`) | Display |
-| | Texture Filter (`gTextureFilter`) | Display (restart to apply) |
-| Enhancements › General | No multiplayer feature cuts, Widescreen portrait spacing, No LOD, Disable Culling, Far Frustrum, Disable Rubberbanding, Enable Custom CC, Custom CC, Digital Speedometer, Harder CPU, Show Spaghetti version, Fix Visuals | Display / Gameplay |
-| Enhancements › Rulesets | Unique Character Selections, No Itemboxes, All Thwomps are Marty, All Bomb Karts in Chase Mode, Get the trophies!, Shells Shoot Straight, Trains, Carriages, Train has a tender, Trucks, Buses, Tanker Trucks, Cars | Gameplay / Rules |
-| Enhancements › Cheats | Moon Jump, Disable Wall Collision, Min Height | Cheats |
-| Developer › General | Debug Mode, Modify Interpolation Target FPS, Interpolation Target FPS, Render Collision | Developer |
-| Developer › Scene Visibility | All twelve Draw toggles | Developer |
+| | Enable Vsync (`gVsyncEnabled`) | Advanced › Rendering |
+| | Texture Filter (`gTextureFilter`) | Advanced › Rendering (restart to apply) |
+| Enhancements › General | Widescreen portrait spacing, No LOD, Disable Culling, Far Frustrum, Fix Visuals | Advanced › Rendering |
+| | Disable Rubberbanding, Enable Custom CC, Custom CC, Harder CPU | Gameplay |
+| | Digital Speedometer | Display |
+| Enhancements › Rulesets | No Itemboxes, All Thwomps are Marty, All Bomb Karts in Chase Mode, Get the trophies!, Shells Shoot Straight, Trains, Carriages, Train has a tender, Trucks, Buses, Tanker Trucks, Cars | Gameplay (Shells Shoot Straight) / Gameplay › Track rules |
+| Enhancements › Cheats | Moon Jump, Disable Wall Collision, Min Height | Gameplay › Cheats |
+| Developer › General | Debug Mode, Modify Interpolation Target FPS, Interpolation Target FPS, Render Collision | Advanced › Developer |
+| Developer › Scene Visibility | All twelve Draw toggles | Advanced › Developer |
 | (Android) | Mods, Saves | Data |
 
 ## Not migrated, and why
@@ -41,6 +44,8 @@ goes missing or its default drifts from the game code.
 | Old entry | Reason |
 |---|---|
 | Toggle Fullscreen, Windowed Fullscreen | Android is always full screen. |
+| Controller pak screen (`gControllerPakScreen`), Show Spaghetti version (`gShowSpaghettiVersion`) | Removed. Android opens on its own title, and the stock screens these affect aren't shown. |
+| Unique Character Selections (`gUniqueCharacterSelections`), No multiplayer feature cuts (`gMultiplayerNoFeatureCuts`) | Removed. They only affect multiplayer; Android is single-player touch. |
 | Startup Behaviour (`gSkipIntro`) | Removed. Android always opens on the SpaghettiKartTour title with a Play button: no logo animation, opening movie or idle demo races. The intro before each race stays. |
 | Menu Theme, Menu Extent, Menu Scale, Menu Controller Navigation, Cursor Always Visible, Search In Sidebar, Search Input Autofocus, Popout Menu, Allow multiple ImGui windows | Settings for the ImGui menu itself, which no longer opens on Android. |
 | Alt Assets Tab hotkey | A keyboard shortcut. |
@@ -54,3 +59,11 @@ goes missing or its default drifts from the game code.
 | Switch CPU Profile | Nintendo Switch only. |
 | Gfx Debugger, Stats, Console windows | Desktop developer windows. |
 | Game's Options screen: Copy Controller Pak, Erase All Data | Kept on the game's own Options screen (Mode screen › Game options), so erasing data stays behind the original confirmation. |
+
+## Layout on Android
+
+Controls holds the touch inputs and Practice Drive; Display holds orientation,
+the road guide and the main picture settings; Audio holds sound; Gameplay holds
+racing rules (CPU, engine class, track rules, cheats); Data holds mods and
+saves; Advanced holds rendering and developer switches. An option that needs
+the running game says so on its own row instead of a banner across the screen.

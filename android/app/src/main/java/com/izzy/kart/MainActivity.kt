@@ -34,7 +34,7 @@ class MainActivity : SDLActivity() {
     private external fun nativeChoosePause(option: Int)
     private external fun tourNames(kind: Int): Array<String>
     private external fun setDrivingGuide(enabled: Boolean)
-    private external fun setHudSafeArea(top: Float, bottom: Float, left: Float, right: Float)
+    private external fun setHudSafeArea(top: Float, bottom: Float, left: Float, right: Float, rowY: Float)
     override fun getLibraries() = arrayOf("SDL2", "Spaghettify")
     override fun setOrientationBis(w: Int, h: Int, resizable: Boolean, hint: String?) = settings.orient()
 
@@ -74,10 +74,12 @@ class MainActivity : SDLActivity() {
         }
         driving = touchRace
         ui.update(state, driving)
+        ui.coach(state, gesture.steer)
         send()
     }
 
     private fun send(item: Int = TourGesture.NONE) {
+        if (item != TourGesture.NONE && driving) ui.itemGesture(item)
         // R (hop/drift) only comes from the Drift button or a swipe in the
         // drift area beside it (latched natively, see swipeDrift); never from steering.
         updateTour(driving, gesture.steer, settings.driftButton && manualHeld, item)
@@ -85,7 +87,21 @@ class MainActivity : SDLActivity() {
 
     // ---- What the touch UI can ask of the game -------------------------------
 
-    internal fun onSettingsChanged() = setDrivingGuide(settings.drivingGuide)
+    /** Practice Drive, from Settings › Controls. Only from the title or menus, not mid-race. */
+    internal fun startPractice(): Boolean {
+        if (state.screen != S.TITLE && state.screen != S.MODE_MENU) {
+            android.widget.Toast.makeText(this, "Practice Drive starts from the title or Game Select.",
+                android.widget.Toast.LENGTH_SHORT).show()
+            return false
+        }
+        tourGoal(S.GOAL_PRACTICE, 0, false)
+        return true
+    }
+
+    internal fun onSettingsChanged() {
+        setDrivingGuide(settings.drivingGuide)
+        gesture.sensitivity = settings.steeringSensitivity / 100f
+    }
 
     private val host = object : TourUi.Host {
         override fun goal(kind: Int, value: Int, confirm: Boolean) {
@@ -98,10 +114,10 @@ class MainActivity : SDLActivity() {
 
         override fun openSettings() = settings.show()
 
-        override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int) {
+        override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float) {
             if (width <= 0 || height <= 0) return
             setHudSafeArea(top / height.toFloat(), bottom / height.toFloat(), left / width.toFloat(),
-                right / width.toFloat())
+                right / width.toFloat(), rowY)
         }
 
         override fun manualDrift(held: Boolean) {
@@ -110,7 +126,7 @@ class MainActivity : SDLActivity() {
         }
 
         override fun swipeDrift() {
-            if (driving && settings.driftButton && settings.driftSwipe) latchDrift()
+            if (driving && settings.driftSwipe) latchDrift()
         }
 
         override val driftButton get() = settings.driftButton
@@ -137,6 +153,7 @@ class MainActivity : SDLActivity() {
                 when (state.screen) {
                     S.RACE -> menuAction(S.START)
                     S.PAUSED -> nativeChoosePause(0)
+                    S.RESULTS -> ui.back()
                     else -> menuAction(S.B)
                 }
             }
@@ -154,7 +171,7 @@ class MainActivity : SDLActivity() {
     override fun onResume() {
         super.onResume()
         resumed = true
-        setDrivingGuide(settings.drivingGuide)
+        onSettingsChanged()
         handler.post(watcher)
     }
 

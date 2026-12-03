@@ -2,6 +2,7 @@ package com.izzy.kart
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.MotionEvent
@@ -23,8 +24,26 @@ internal class DriftZone(context: Context, private val onSwipe: () -> Unit) : Vi
         strokeWidth = 3 * density
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        color = 0x55ffffff
+        color = 0xccffffff.toInt()
     }
+    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2 * density
+        color = 0x99ffffff.toInt()
+        pathEffect = android.graphics.DashPathEffect(floatArrayOf(6 * density, 4 * density), 0f)
+    }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x5517202a }
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        textSize = 12 * density
+        setShadowLayer(2 * density, 0f, density, Color.BLACK)
+    }
+
+    /** "SWIPE" beside the Drift button, "DRIFT" when it stands alone. */
+    var label = "SWIPE"
+        set(value) { if (field != value) { field = value; invalidate() } }
     private var finger = -1
     private var startX = 0f
     private var startY = 0f
@@ -35,15 +54,23 @@ internal class DriftZone(context: Context, private val onSwipe: () -> Unit) : Vi
     }
 
     override fun onDraw(canvas: Canvas) {
-        // A faint down chevron marks the area; the explanation lives in Controls.
+        // A dashed panel with its label and a double down-chevron: a control,
+        // and nothing like the road guide's arrow on the track.
+        val inset = 2 * density
+        val r = 14 * density
+        canvas.drawRoundRect(inset, inset, width - inset, height - inset, r, r, fill)
+        canvas.drawRoundRect(inset, inset, width - inset, height - inset, r, r, outline)
+        canvas.drawText(label, width / 2f, height * 0.34f, text)
         val cx = width / 2f
-        val cy = height / 2f
-        val s = minOf(width, height) * 0.16f
-        canvas.drawPath(Path().apply {
-            moveTo(cx - s, cy - s * 0.4f)
-            lineTo(cx, cy + s * 0.6f)
-            lineTo(cx + s, cy - s * 0.4f)
-        }, chevron)
+        val s = minOf(width, height) * 0.13f
+        for (k in 0..1) {
+            val cy = height * 0.56f + k * s * 0.9f
+            canvas.drawPath(Path().apply {
+                moveTo(cx - s, cy - s * 0.4f)
+                lineTo(cx, cy + s * 0.4f)
+                lineTo(cx + s, cy - s * 0.4f)
+            }, chevron)
+        }
     }
 
     override fun performClick(): Boolean { super.performClick(); return true }

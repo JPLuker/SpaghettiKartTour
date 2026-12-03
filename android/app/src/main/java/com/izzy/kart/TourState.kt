@@ -20,6 +20,13 @@ internal class TourState(private val slots: IntArray) {
     val started get() = at(STARTED) != 0
     val busy get() = at(BUSY) != 0
     val extraUnlocked get() = at(EXTRA) != 0
+    val cupRace get() = at(CUP_RACE)
+    /** Time Trials end menu: bit n set = option n offered; 0 when the menu isn't up. */
+    val resultOptions get() = at(RESULT_OPTIONS)
+    val resultCursor get() = at(RESULT_CURSOR)
+    val practice get() = at(PRACTICE) != 0
+    val heldItem get() = at(HELD_ITEM)
+    val drifting get() = at(DRIFTING) != 0
 
     private fun at(slot: Int) = slots.getOrElse(slot) { 0 }
 
@@ -29,7 +36,10 @@ internal class TourState(private val slots: IntArray) {
         const val SUB_COLUMN = 9; const val SUB_COUNT = 10; const val GRID_CURSOR = 11
         const val GRID_SELECTED = 12; const val CUP = 13; const val CUP_COUNT = 14
         const val COURSE = 15; const val COURSE_COUNT = 16; const val STARTED = 17; const val BUSY = 18
-        const val EXTRA = 19
+        const val EXTRA = 19; const val CUP_RACE = 20; const val RESULT_OPTIONS = 21; const val RESULT_CURSOR = 22
+        const val PRACTICE = 23; const val HELD_ITEM = 24; const val DRIFTING = 25
+        const val SLOT_COUNT = 26
+        const val ITEM_GREEN_SHELL = 3
 
         const val OTHER = 0; const val RACE = 1; const val PAUSED = 2; const val TITLE = 3
         const val MODE_MENU = 4; const val DRIVER = 5; const val COURSE_MENU = 6; const val RESULTS = 7
@@ -39,6 +49,12 @@ internal class TourState(private val slots: IntArray) {
         const val GOAL_PRESS = 1; const val GOAL_PLAYERS = 2; const val GOAL_MODE = 3; const val GOAL_SUB = 4
         const val GOAL_DRIVER = 5; const val GOAL_CUP = 6; const val GOAL_COURSE = 7
         const val GOAL_MAIN_BUTTON = 8 // Option (L) / Data (R) from Game Select
+        const val GOAL_RESULT_OPTION = 9; const val GOAL_QUIT = 10
+        const val GOAL_PRACTICE = 11; const val GOAL_PRACTICE_ITEM = 12
+
+        /** Time Trials end-menu options, in the game's order (TOUR_SLOT_RESULT_OPTIONS bits). */
+        val RESULT_OPTION_NAMES = listOf("Retry", "Change course", "Change driver", "Quit", "Replay", "Save ghost")
+        const val RESULT_QUIT = 3
 
         // gMainMenuSelection
         const val MAIN_PLAYERS = 3; const val MAIN_MODE = 4; const val MAIN_SUB = 5

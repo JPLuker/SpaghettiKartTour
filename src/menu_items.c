@@ -7695,6 +7695,16 @@ void func_800A2EB8(MenuItem* arg0) {
         set_text_color(var_a0);
         func_800A32B4(arg0->column + 7, arg0->row + (0x10 * var_s2) + 0x38, (s32) sp70[var_s2], var_s2);
     }
+#ifdef __ANDROID__
+    // Portrait: one readable list, 1st to 8th, instead of two staggered
+    // columns that the narrow screen turns into diagonal quadrants.
+    if (OTRGetAspectRatio() < 4.0f / 3.0f) {
+        for (var_s2 = 4; var_s2 < 8; var_s2++) {
+            set_text_color((gGPCurrentRacePlayerIdByRank[var_s2] < gPlayerCount) ? (s32) gGlobalTimer % 3 : TEXT_YELLOW);
+            func_800A32B4(arg0->column + 7, arg0->row + (0x10 * var_s2) + 0x38, (s32) sp70[var_s2], var_s2);
+        }
+    } else
+#endif
     for (var_s2 = 4; var_s2 < 8; var_s2++) {
         if (gGPCurrentRacePlayerIdByRank[var_s2] < gPlayerCount) {
             var_a0 = (s32) gGlobalTimer % 3;
@@ -7820,6 +7830,14 @@ void func_800A34A8(MenuItem* arg0) {
                     var_a0 = 3;
                 }
                 set_text_color(var_a0);
+#ifdef __ANDROID__
+                // Portrait: continue the one list under 4th place.
+                if (OTRGetAspectRatio() < 4.0f / 3.0f) {
+                    func_800A3ADC(arg0, arg0->column + ((arg0->state < 9) ? 0 : 0x0D) + 0x1C,
+                                  ((rank * 0x10) - arg0->row) + 0x38, sp80[rank], rank, sp80);
+                    continue;
+                }
+#endif
                 func_800A3ADC(arg0, 0xBE - arg0->column, arg0->row + (rank * 0x10) + 0x5A, sp80[rank], rank, sp80);
             }
         }
@@ -7956,6 +7974,11 @@ void func_800A3E60(MenuItem* arg0) {
         case 9:
         case 10:
         case 30:
+#ifdef __ANDROID__
+            // Android draws these options as direct-tap buttons (TourUi);
+            // the lap times above stay.
+            return;
+#endif
             for (var_s1 = 0; var_s1 < 6; var_s1++) {
                 var_v1 = 0;
                 text_rainbow_effect(arg0->state - 5, var_s1, 1);

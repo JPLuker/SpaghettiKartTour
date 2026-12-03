@@ -216,7 +216,8 @@ JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_nativeChoosePause(JNIEnv*
 }
 
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setHudSafeArea(JNIEnv*, jobject, jfloat top, jfloat bottom,
-                                                                      jfloat left, jfloat right) {
+                                                                      jfloat left, jfloat right, jfloat rowY) {
+    gTourHudRowY = rowY;
     gTourHudSafeTop = top;
     gTourHudSafeBottom = bottom;
     gTourHudSafeLeft = left;

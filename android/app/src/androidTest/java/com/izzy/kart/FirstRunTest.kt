@@ -38,8 +38,10 @@ class FirstRunTest {
                 scenario.onActivity { activity ->
                     val views = descendants(activity.window.decorView)
                     status = views.filterIsInstance<TextView>().joinToString(" | ") { it.text }
-                    ready = views.any { it is TextView && it.text.startsWith("Choose your Mario Kart 64 (USA)") } &&
-                        views.any { it is Button && it.text.toString() == "Choose ROM" && it.isEnabled }
+                    ready = views.any { it is TextView && it.text.startsWith("Choose a compatible ROM dump") } &&
+                        views.any { it is Button && it.text.toString() == "Choose ROM" && it.isEnabled } &&
+                        // One action: no Settings button during setup.
+                        views.none { it is Button && it.text.toString() == "Settings" && it.isShown }
                 }
                 if (!ready) SystemClock.sleep(250)
             }
