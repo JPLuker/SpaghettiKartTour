@@ -21,6 +21,8 @@
 #include "ship/Context.h"
 #include "ship/window/Window.h"
 #include "ship/window/gui/Gui.h"
+#include "ship/config/ConsoleVariable.h"
+#include <libultraship/bridge/consolevariablebridge.h>
 
 namespace {
 
@@ -47,6 +49,12 @@ struct {
     int value = 0;
     int confirm = 0;
 } tourGoal;
+struct SettingWrite {
+    std::string name;
+    int kind; // 0 integer CVar, 1 float CVar, 2 sound mode (save data)
+    float value;
+};
+std::vector<SettingWrite> pendingSettings;
 std::vector<std::string> cupNames;
 std::vector<std::string> trackNames;
 int namedCup = -1;
@@ -66,6 +74,39 @@ jobjectArray ToJavaStrings(JNIEnv* env, const std::vector<std::string>& values) 
 extern "C" {
 
 extern int gTourDrivingGuide; // TourGuide.c
+void android_tour_set_sound_mode(int mode); // TourMenu.c
+int android_tour_get_sound_mode(void);
+void android_tour_apply_volumes(void);
+
+// Game thread: the native Settings screen's changes, applied between frames
+// with the same side effects the old port menu's widgets had.
+static void ApplySettings(std::vector<SettingWrite>& writes) {
+    if (writes.empty()) return;
+    bool volumes = false;
+    auto window = Ship::Context::GetRawInstance()->GetWindow();
+    for (const auto& write : writes) {
+        if (write.kind == 2) {
+            android_tour_set_sound_mode(static_cast<int>(write.value));
+            continue;
+        }
+        if (write.kind == 1) {
+            CVarSetFloat(write.name.c_str(), write.value);
+        } else {
+            CVarSetInteger(write.name.c_str(), static_cast<int32_t>(write.value));
+        }
+        if (write.name == CVAR_INTERNAL_RESOLUTION) {
+            window->SetResolutionMultiplier(CVarGetFloat(CVAR_INTERNAL_RESOLUTION, 1));
+        } else if (write.name == CVAR_MSAA_VALUE) {
+            window->SetMsaaLevel(CVarGetInteger(CVAR_MSAA_VALUE, 1));
+        } else if (write.name == "gMainMusicVolume" || write.name == "gSFXMusicVolume" ||
+                   write.name == "gEnvironmentVolume") {
+            volumes = true;
+        }
+    }
+    if (volumes) android_tour_apply_volumes();
+    window->GetGui()->SaveConsoleVariablesNextFrame();
+    writes.clear();
+}
 
 int android_tour_poll(const TourFrame* frame, uint16_t* buttons, int8_t* x, int8_t* y) {
     // Names come from the engine's World, so read them here on the game thread.
@@ -75,11 +116,18 @@ int android_tour_poll(const TourFrame* frame, uint16_t* buttons, int8_t* x, int8
         cups = TourCupNames();
         tracks = TourTrackNames();
     }
+    std::vector<SettingWrite> settings;
+    {
+        std::lock_guard lock(tourMutex);
+        settings.swap(pendingSettings);
+    }
+    ApplySettings(settings);
     std::lock_guard lock(tourMutex);
-    // Query engine-owned widgets on the game thread. The UI reads only the snapshot.
+    // The native Settings screen replaces the old port menu on Android, so it
+    // never stays open, however it was summoned (keyboard, controller combo).
     auto menu = Ship::Context::GetRawInstance()->GetWindow()->GetGui()->GetMenu();
-    portMenuVisible = menu && menu->IsVisible();
-    if (portMenuVisible) tourPad.menuAction(0);
+    if (menu && menu->IsVisible()) menu->Hide();
+    portMenuVisible = false;
     std::copy(frame->snapshot, frame->snapshot + TOUR_SLOT_COUNT, tourSnapshot);
     if (tourGoal.kind != TOUR_GOAL_NONE) tourSnapshot[TOUR_SLOT_BUSY] = 1;
     if (course) {
@@ -158,6 +206,30 @@ JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_nativeChoosePause(JNIEnv*
 
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setDrivingGuide(JNIEnv*, jobject, jboolean enabled) {
     gTourDrivingGuide = enabled ? 1 : 0;
+}
+
+// Native Settings screen. Reads are direct; writes are queued for the game thread.
+// Before the game has started (the launcher), there is no CVar store yet.
+JNIEXPORT jboolean JNICALL Java_com_izzy_kart_NativeSettings_available(JNIEnv*, jclass) {
+    auto context = Ship::Context::GetRawInstance();
+    return context != nullptr && context->GetConsoleVariables() != nullptr;
+}
+
+JNIEXPORT jfloat JNICALL Java_com_izzy_kart_NativeSettings_get(JNIEnv* env, jclass, jstring jName, jint kind,
+                                                              jfloat fallback) {
+    if (!Java_com_izzy_kart_NativeSettings_available(env, nullptr)) return fallback;
+    if (kind == 2) return static_cast<jfloat>(android_tour_get_sound_mode());
+    const std::string name = ToStdString(env, jName);
+    return kind == 1 ? CVarGetFloat(name.c_str(), fallback)
+                     : static_cast<jfloat>(CVarGetInteger(name.c_str(), static_cast<int32_t>(fallback)));
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_NativeSettings_set(JNIEnv* env, jclass, jstring jName, jint kind,
+                                                             jfloat value) {
+    if (!Java_com_izzy_kart_NativeSettings_available(env, nullptr)) return;
+    SettingWrite write{ ToStdString(env, jName), kind, value };
+    std::lock_guard lock(tourMutex);
+    pendingSettings.push_back(std::move(write));
 }
 
 JNIEXPORT jobjectArray JNICALL Java_com_izzy_kart_MainActivity_tourNames(JNIEnv* env, jobject, jint kind) {

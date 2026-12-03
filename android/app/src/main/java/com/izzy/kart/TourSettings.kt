@@ -1,8 +1,6 @@
 package com.izzy.kart
 
 import android.app.Activity
-import android.app.AlertDialog
-import android.content.Intent
 import android.content.pm.ActivityInfo
 
 internal class TourSettings(private val activity: Activity) {
@@ -26,42 +24,8 @@ internal class TourSettings(private val activity: Activity) {
         activity.requestedOrientation = orientations[orientation]
     }
 
-    fun show(portMenu: (() -> Unit)? = null) {
-        val options = mutableListOf("Screen orientation", "Drifting", "Touch menus", "Mods", "Saves", "Race input",
-            "Driving guide")
-        if (portMenu != null) options.add("Port settings")
-        AlertDialog.Builder(activity).setTitle("Tour settings").setItems(options.toTypedArray()) { _, index ->
-            when (index) {
-                0 -> choose(options[index], arrayOf("Landscape", "Portrait", "Follow device"), orientation) {
-                    prefs.edit().putInt("orientation", it).apply()
-                    orient()
-                }
-                1 -> choose(options[index], arrayOf("Drift button", "Off (steer only)"), if (driftButton) 0 else 1) {
-                    prefs.edit().putBoolean("driftButton", it == 0).apply()
-                }
-                2 -> choose(options[index], arrayOf("Touch menus", "Physical controller"), if (touchMenus) 0 else 1) {
-                    prefs.edit().putBoolean("touchMenus", it == 0).apply()
-                }
-                3 -> activity.startActivity(Intent(activity, ModsActivity::class.java))
-                4 -> activity.startActivity(Intent(activity, SavesActivity::class.java))
-                5 -> choose(options[index], arrayOf("Tour gestures", "Physical controller"), if (touchRacing) 0 else 1) {
-                    prefs.edit().putBoolean("touchRacing", it == 0).apply()
-                }
-                6 -> choose(options[index], arrayOf("Show the arrow on the road ahead", "Hide it"), if (drivingGuide) 0 else 1) {
-                    prefs.edit().putBoolean("drivingGuide", it == 0).apply()
-                    (activity as? MainActivity)?.onSettingsChanged()
-                }
-                7 -> portMenu?.invoke()
-            }
-        }.setNegativeButton("Close", null).show()
-    }
-
-    private fun choose(title: String, items: Array<String>, selected: Int, change: (Int) -> Unit) {
-        AlertDialog.Builder(activity).setTitle(title).setSingleChoiceItems(items, selected) { dialog, index ->
-            change(index)
-            dialog.dismiss()
-        }.show()
-    }
+    /** Opens the one native Settings screen. There is no route to the old port menu. */
+    fun show() = SettingsScreen(activity, this).show()
 
     companion object {
         const val FOLLOW_DEVICE = 2

@@ -13,7 +13,9 @@
 #include "menu_items.h"
 #include "code_800029B0.h"
 #include "save.h"
+#include <save_data.h>
 #include "port/Game.h"
+#include "audio/external.h"
 #include "TourBridge.h"
 
 extern int android_tour_cup_count(void);
@@ -270,6 +272,26 @@ static void walk_menus(void) {
         android_tour_goal_done();
         sWalkPresses = 0;
     }
+}
+
+// Settings screen hooks (game thread). Sound mode lives in the save file, the
+// same way the stock Options screen stores it.
+void android_tour_set_sound_mode(int mode) {
+    if (mode < SOUND_STEREO || mode > SOUND_MONO || mode == gSoundMode) return;
+    gSoundMode = (u8) mode;
+    set_sound_mode();
+    gSaveData.main.saveInfo.soundMode = gSoundMode;
+    write_save_data_grand_prix_points_and_sound_mode();
+}
+
+int android_tour_get_sound_mode(void) {
+    return gSoundMode;
+}
+
+void android_tour_apply_volumes(void) {
+    audio_set_player_volume(SEQ_PLAYER_LEVEL, CVarGetFloat("gMainMusicVolume", 1.0f));
+    audio_set_player_volume(SEQ_PLAYER_ENV, CVarGetFloat("gEnvironmentVolume", 1.0f));
+    audio_set_player_volume(SEQ_PLAYER_SFX, CVarGetFloat("gSFXMusicVolume", 1.0f));
 }
 
 void android_tour_frame(void) {

@@ -25,7 +25,6 @@ class MainActivity : SDLActivity() {
     }
 
     private external fun isTourRace(): Boolean
-    private external fun isMenuOpen(): Boolean
     private external fun menuAction(button: Int)
     private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int)
     private external fun tourState(): IntArray
@@ -66,7 +65,7 @@ class MainActivity : SDLActivity() {
     private fun refresh() {
         if (!::ui.isInitialized) return
         val active = resumed && hasWindowFocus()
-        if (!active || isMenuOpen()) {
+        if (!active) {
             if (driving) gesture.reset()
             driving = false
             manualHeld = false
@@ -106,12 +105,7 @@ class MainActivity : SDLActivity() {
 
         override fun names(kind: Int): Array<String> = tourNames(kind)
 
-        override fun openSettings() {
-            settings.show {
-                SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE)
-                handler.postDelayed({ SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE) }, 120)
-            }
-        }
+        override fun openSettings() = settings.show()
 
         override fun manualDrift(held: Boolean) {
             manualHeld = held
@@ -128,7 +122,7 @@ class MainActivity : SDLActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val gamepad = event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
             event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
-        if (event.keyCode == KeyEvent.KEYCODE_BACK && !gamepad && settings.touchMenus && !isMenuOpen()) {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && !gamepad && settings.touchMenus) {
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
                 when (state.screen) {
                     S.RACE -> menuAction(S.START)
