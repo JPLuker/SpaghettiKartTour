@@ -225,6 +225,20 @@ jobs:
         emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
         script: cd android && ./gradlew -Parm64Only connectedDebugAndroidTest
 
+    - name: Summarize instrumentation results
+      if: always() && (github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == '')
+      run: |
+        python3 - <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+        import glob, xml.etree.ElementTree as ET
+        files = glob.glob("android/app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
+        if not files:
+            print("No instrumentation results were produced.")
+        for case in (c for f in files for c in ET.parse(f).getroot().iter("testcase")):
+            state = "skipped" if case.find("skipped") is not None else \
+                "failed" if case.find("failure") is not None or case.find("error") is not None else "passed"
+            print(f"- {case.get('classname').rsplit('.', 1)[-1]}.{case.get('name')}: {state}")
+        EOF
+
     - name: Clean up keystore
       if: always()
       run: rm -f android/app/release.keystore
