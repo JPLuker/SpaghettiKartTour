@@ -74,7 +74,7 @@ jobjectArray ToJavaStrings(JNIEnv* env, const std::vector<std::string>& values) 
 extern "C" {
 
 extern int gTourDrivingGuide; // TourGuide.c
-extern float gTourHudSafeTop, gTourHudSafeBottom, gTourHudSafeLeft, gTourHudSafeRight; // TourMenu.c
+extern float gTourHudSafeTop, gTourHudSafeBottom, gTourHudSafeLeft, gTourHudSafeRight, gTourHudRowY; // TourMenu.c
 void android_tour_set_sound_mode(int mode); // TourMenu.c
 int android_tour_get_sound_mode(void);
 void android_tour_apply_volumes(void);
