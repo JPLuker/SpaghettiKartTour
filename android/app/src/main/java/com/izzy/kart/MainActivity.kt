@@ -8,7 +8,6 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.RelativeLayout
 import org.libsdl.app.SDLActivity
 import com.izzy.kart.TourState.Companion as S
 
@@ -33,6 +32,7 @@ class MainActivity : SDLActivity() {
     private external fun nativeChoosePause(option: Int)
     private external fun tourNames(kind: Int): Array<String>
     private external fun setDrivingGuide(enabled: Boolean)
+    private external fun setHudSafeArea(top: Float, bottom: Float, left: Float, right: Float)
     override fun getLibraries() = arrayOf("SDL2", "Spaghettify")
     override fun setOrientationBis(w: Int, h: Int, resizable: Boolean, hint: String?) = settings.orient()
 
@@ -43,24 +43,10 @@ class MainActivity : SDLActivity() {
         ui = TourUi(this, host)
         ui.attach(GestureSurface(this, gesture, { driving }, ::send, ::menuAction))
         findViewById<ViewGroup>(android.R.id.content).addView(ui.root, FrameLayout.LayoutParams(-1, -1))
-        // Races fill the whole display in both orientations (the camera widens
-        // its view for portrait). Stock 2D screens that the touch menus don't
-        // replace (results, options, records) keep their 4:3 shape so nothing
-        // on them is cropped.
-        mLayout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitGame() }
-    }
-
-    private fun fitGame() {
-        val full = state.screen == S.RACE || state.screen == S.PAUSED || mLayout.width >= mLayout.height
-        val width = if (full) -1 else mLayout.width
-        val height = if (full) -1 else mLayout.width * 3 / 4
-        val params = mSurface.layoutParams as RelativeLayout.LayoutParams
-        if (params.width != width || params.height != height) {
-            params.width = width
-            params.height = height
-            params.addRule(RelativeLayout.CENTER_IN_PARENT)
-            mSurface.layoutParams = params
-        }
+        // The game always fills the display. On a portrait screen the race
+        // camera widens its view, and libultraship lays the 2D overlay (HUD,
+        // titles, stock screens) out by the screen's width instead (see
+        // android/patches), so nothing needs a letterboxed surface.
     }
 
     private fun refresh() {
@@ -74,7 +60,6 @@ class MainActivity : SDLActivity() {
             send()
             return
         }
-        val previous = state.screen
         state = TourState(tourState())
         // Touch is the only way to race on Android (TourPad drops controller input).
         val touchRace = state.screen == S.RACE && isTourRace()
@@ -84,7 +69,6 @@ class MainActivity : SDLActivity() {
             ui.surface.clear()
         }
         driving = touchRace
-        if (state.screen != previous) fitGame()
         ui.update(state, driving)
         send()
     }
@@ -108,6 +92,12 @@ class MainActivity : SDLActivity() {
         override fun names(kind: Int): Array<String> = tourNames(kind)
 
         override fun openSettings() = settings.show()
+
+        override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int) {
+            if (width <= 0 || height <= 0) return
+            setHudSafeArea(top / height.toFloat(), bottom / height.toFloat(), left / width.toFloat(),
+                right / width.toFloat())
+        }
 
         override fun manualDrift(held: Boolean) {
             manualHeld = held

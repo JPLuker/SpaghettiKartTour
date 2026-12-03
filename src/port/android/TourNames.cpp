@@ -18,6 +18,15 @@ extern "C" int android_tour_cup_count(void) {
     return gModeSelection == BATTLE ? count : count - 1;
 }
 
+// Selects a cup directly, the way World::NextCup/PreviousCup land on one.
+extern "C" void android_tour_select_cup(int index) {
+    World* world = GetWorld();
+    if (world == nullptr || index < 0 || index >= static_cast<int>(world->Cups.size())) return;
+    world->SetCupIndex(index);
+    world->SetCurrentCup(world->Cups[index]);
+    world->Cups[index]->CursorPosition = 0;
+}
+
 std::vector<std::string> TourCupNames() {
     std::vector<std::string> names;
     World* world = GetWorld();

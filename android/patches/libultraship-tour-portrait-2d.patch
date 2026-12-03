@@ -1,0 +1,196 @@
+diff --git a/include/fast/TourHud.h b/include/fast/TourHud.h
+new file mode 100644
+index 0000000..f43355a
+--- /dev/null
++++ b/include/fast/TourHud.h
+@@ -0,0 +1,26 @@
++#pragma once
++
++// SpaghettiKartTour (Android): where a 2D overlay primitive goes on a portrait
++// screen. Pure arithmetic so it can be tested on a host
++// (android/tests/tour_hud_test.c).
++//
++// band:  height of the original 4:3 screen fitted to the window's width, in NDC
++//        half-heights (aspect * 0.75).
++// top/bottom: the primitive's y range after fitting into that band, in NDC.
++// mode:  1 fit only; 2 also move top and bottom parts out to the safe edges.
++// safeTop/safeBottom: fractions of the window to keep clear.
++// Returns the NDC y offset to add; *stretch is set when the primitive is
++// full-height art that should instead be divided by band to cover the window.
++static inline float TourHudOffset(float top, float bottom, float band, int mode, float safeTop, float safeBottom,
++                                  int* stretch) {
++    *stretch = 0;
++    const float middle = (top + bottom) * 0.5f;
++    if (top - bottom >= 1.5f * band) {
++        *stretch = 1;
++        return 0.0f;
++    }
++    if (mode != 2 || (middle < 0.25f * band && middle > -0.25f * band)) {
++        return 0.0f;
++    }
++    return middle > 0.0f ? (1.0f - 2.0f * safeTop) - band : (-1.0f + 2.0f * safeBottom) + band;
++}
+diff --git a/include/fast/interpreter.h b/include/fast/interpreter.h
+index 5d87f4e..f1c4839 100644
+--- a/include/fast/interpreter.h
++++ b/include/fast/interpreter.h
+@@ -219,6 +219,9 @@ struct LoadedVertex {
+     float u, v;
+     struct RGBA color;
+     uint8_t clip_rej;
++#ifdef __ANDROID__
++    bool tour2d = false; // SpaghettiKartTour: 2D overlay laid out for a portrait screen
++#endif
+ };
+ 
+ struct RawTexMetadata {
+@@ -483,6 +486,13 @@ class Interpreter {
+     void AdjustWidthHeightForScale(uint32_t& width, uint32_t& height, uint32_t nativeWidth,
+                                    uint32_t nativeHeight) const;
+     float AdjXForAspectRatio(float x) const;
++#ifdef __ANDROID__
++    // SpaghettiKartTour: on a portrait screen the 2D overlay (HUD, titles,
++    // menus) is laid out on its own instead of following the 3D view.
++    bool TourPortrait2D() const;
++    float TourBand() const;
++    void TourAnchor(LoadedVertex* out, LoadedVertex* const* in) const;
++#endif
+     void AdjustVIewportOrScissor(XYWidthHeight* area);
+     void CalcAndSetViewport(const F3DVp_t* viewport);
+ 
+diff --git a/src/fast/interpreter.cpp b/src/fast/interpreter.cpp
+index 04dff04..2e6bc7b 100644
+--- a/src/fast/interpreter.cpp
++++ b/src/fast/interpreter.cpp
+@@ -1537,6 +1537,68 @@ float Interpreter::AdjXForAspectRatio(float x) const {
+     }
+ }
+ 
++#ifdef __ANDROID__
++#include "fast/TourHud.h"
++// ---- SpaghettiKartTour (Android): portrait 2D overlay ------------------------
++//
++// Stock behaviour keeps the 320x240 canvas's height and widens or narrows x by
++// the window's aspect, which is right for the 3D view but leaves a tall phone
++// screen showing only the middle third of every 2D element. In portrait the 2D
++// overlay is instead fitted to the window's width at one uniform scale (a
++// centred "band" the shape of the original screen). With anchoring on (races),
++// elements in the top or bottom part of the canvas move out to the safe top or
++// bottom edge of the window, and full-height art (backgrounds, fills) is
++// stretched to cover the window. The game sets the mode and safe edges.
++extern "C" {
++extern int gTourHudMode;          // 0 stock, 1 fit width, 2 fit width + anchor to edges
++extern float gTourHudSafeTop;     // fraction of the window height kept clear at the top
++extern float gTourHudSafeBottom;  // ... and at the bottom
++}
++
++bool Interpreter::TourPortrait2D() const {
++    if (gTourHudMode == 0) {
++        return false;
++    }
++    if (mFbActive && mActiveFrameBuffer != mFrameBuffers.end() &&
++        (!mActiveFrameBuffer->second.resize || mActiveFrameBuffer->second.forceFixedAspect)) {
++        return false;
++    }
++    return (float)mCurDimensions.width * 3.0f < (float)mCurDimensions.height * 4.0f;
++}
++
++// Height of the original 4:3 screen once fitted to the window's width, in NDC
++// half-heights (1.0 would be the whole window).
++float Interpreter::TourBand() const {
++    return ((float)mCurDimensions.width / (float)mCurDimensions.height) * 0.75f;
++}
++
++void Interpreter::TourAnchor(LoadedVertex* out, LoadedVertex* const* in) const {
++    const float band = TourBand();
++    float top = -1e9f, bottom = 1e9f;
++    for (int i = 0; i < 3; i++) {
++        out[i] = *in[i];
++        out[i].clip_rej = 0;
++        const float y = out[i].y / (out[i].w != 0.0f ? out[i].w : 1.0f);
++        top = fmaxf(top, y);
++        bottom = fminf(bottom, y);
++    }
++    int stretch = 0;
++    // The whole primitive moves together (decided on its full y range), so a
++    // sprite never tears; the top part of the canvas meets the safe top edge.
++    const float shift = TourHudOffset(top, bottom, band, gTourHudMode, gTourHudSafeTop, gTourHudSafeBottom, &stretch);
++    if (stretch) {
++        // Full-height art: cover the whole window rather than a band.
++        for (int i = 0; i < 3; i++) {
++            out[i].y /= band;
++        }
++        return;
++    }
++    for (int i = 0; i < 3; i++) {
++        out[i].y += shift * out[i].w;
++    }
++}
++#endif
++
+ // Scale the width and height value based on the ratio of the viewport to the native size
+ void Interpreter::AdjustWidthHeightForScale(uint32_t& width, uint32_t& height, uint32_t nativeWidth,
+                                             uint32_t nativeHeight) const {
+@@ -1578,7 +1640,17 @@ void Interpreter::GfxSpVertex(size_t n_vertices, size_t dest_index, const F3DVtx
+             world_pos[2] = v->ob[0] * mtx[0][2] + v->ob[1] * mtx[1][2] + v->ob[2] * mtx[2][2] + mtx[3][2];
+         }
+ 
++#ifdef __ANDROID__
++        // Orthographic projection means 2D overlay (w does not depend on z).
++        d->tour2d = TourPortrait2D() && mRsp->P_matrix[2][3] == 0.0f;
++        if (d->tour2d) {
++            y *= TourBand(); // x keeps the full 320-wide canvas
++        } else {
++            x = AdjXForAspectRatio(x);
++        }
++#else
+         x = AdjXForAspectRatio(x);
++#endif
+ 
+         short U = v->tc[0] * mRsp->texture_scaling_factor.s >> 16;
+         short V = v->tc[1] * mRsp->texture_scaling_factor.t >> 16;
+@@ -1756,6 +1828,16 @@ void Interpreter::GfxSpTri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx
+     struct LoadedVertex* v3 = &mRsp->loaded_vertices[vtx3_idx];
+     struct LoadedVertex* v_arr[3] = { v1, v2, v3 };
+ 
++#ifdef __ANDROID__
++    LoadedVertex tour_vertices[3];
++    if (v1->tour2d && v2->tour2d && v3->tour2d) {
++        TourAnchor(tour_vertices, v_arr);
++        v1 = v_arr[0] = &tour_vertices[0];
++        v2 = v_arr[1] = &tour_vertices[1];
++        v3 = v_arr[2] = &tour_vertices[2];
++    }
++#endif
++
+     // if (rand()%2) return;
+ 
+     if (v1->clip_rej & v2->clip_rej & v3->clip_rej) {
+@@ -2806,13 +2888,27 @@ void Interpreter::GfxDrawRectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_
+     lrxf = lrxf / (4.0f * HALF_SCREEN_WIDTH(mActiveFrameBuffer)) - 1.0f;
+     lryf = -(lryf / (4.0f * HALF_SCREEN_HEIGHT(mActiveFrameBuffer))) + 1.0f;
+ 
++#ifdef __ANDROID__
++    const bool tour2d = TourPortrait2D();
++    if (tour2d) {
++        ulyf *= TourBand();
++        lryf *= TourBand();
++    } else {
++        ulxf = AdjXForAspectRatio(ulxf);
++        lrxf = AdjXForAspectRatio(lrxf);
++    }
++#else
+     ulxf = AdjXForAspectRatio(ulxf);
+     lrxf = AdjXForAspectRatio(lrxf);
++#endif
+ 
+     struct LoadedVertex* ul = &mRsp->loaded_vertices[MAX_VERTICES + 0];
+     struct LoadedVertex* ll = &mRsp->loaded_vertices[MAX_VERTICES + 1];
+     struct LoadedVertex* lr = &mRsp->loaded_vertices[MAX_VERTICES + 2];
+     struct LoadedVertex* ur = &mRsp->loaded_vertices[MAX_VERTICES + 3];
++#ifdef __ANDROID__
++    ul->tour2d = ll->tour2d = lr->tour2d = ur->tour2d = tour2d;
++#endif
+ 
+     ul->x = ulxf;
+     ul->y = ulyf;

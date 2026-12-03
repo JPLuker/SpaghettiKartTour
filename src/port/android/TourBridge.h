@@ -57,6 +57,7 @@ enum TourGoalKind {
     TOUR_GOAL_DRIVER = 5,  // value: grid slot 1..8; confirm picks the driver
     TOUR_GOAL_CUP = 6,     // value: cup index; confirm opens it
     TOUR_GOAL_COURSE = 7,  // value: position in cup; confirm accepts it
+    TOUR_GOAL_MAIN_BUTTON = 8, // value: L_TRIG (Option) or R_TRIG (Data) on Game Select
 };
 
 typedef struct TourFrame {

@@ -16,17 +16,21 @@
 #include <save_data.h>
 #include "port/Game.h"
 #include "audio/external.h"
+#include <sounds.h>
 #include "TourBridge.h"
 #include <string.h>
 
 extern int android_tour_cup_count(void);
 
 #define PAUSE_MENU_ITEM 0xC7
-// Each walk gives up after this many presses, so a goal the menu can never
-// reach (a locked option, a screen change) cannot keep pressing forever.
-#define WALK_PRESS_LIMIT 24
 
-static int sWalkPresses = 0;
+// Read by the libultraship portrait-2D patch and Engine.cpp's edge helpers.
+// Safe edges are fractions of the window, set from Android's insets.
+int gTourHudMode = 0;
+float gTourHudSafeTop = 0.0f;
+float gTourHudSafeBottom = 0.0f;
+float gTourHudSafeLeft = 0.0f;
+float gTourHudSafeRight = 0.0f;
 
 static int tour_screen(void) {
     if (gGamestate == RACING) {
@@ -40,7 +44,12 @@ static int tour_screen(void) {
         case START_MENU:
             return TOUR_SCREEN_TITLE;
         case MAIN_MENU:
-            return (gMainMenuSelection >= MAIN_MENU_PLAYER_SELECT) ? TOUR_SCREEN_MODE : TOUR_SCREEN_OTHER;
+            // Only the Option and Data screens are stock screens; every other
+            // step (including the first frames after a fade) stays on the touch
+            // Game Select so the original one never flashes up underneath.
+            return (gMainMenuSelection == MAIN_MENU_OPTION || gMainMenuSelection == MAIN_MENU_DATA)
+                       ? TOUR_SCREEN_OTHER
+                       : TOUR_SCREEN_MODE;
         case CHARACTER_SELECT_MENU:
             return TOUR_SCREEN_DRIVER;
         case COURSE_SELECT_MENU:
@@ -97,182 +106,135 @@ static void fill_snapshot(int* s, int screen) {
     }
 }
 
-// One step toward the goal: queue a press, or report it reached/impossible.
-// Returns 1 when the goal is finished.
-static int walk_step(int kind, int value, int confirm) {
+extern void android_tour_select_cup(int index); // TourNames.cpp
+
+static void mode_sound(int mode) {
+    switch (mode) {
+        case GRAND_PRIX: play_sound2(SOUND_MENU_GP); break;
+        case TIME_TRIALS: play_sound2(SOUND_MENU_TIME_TRIALS); break;
+        case VERSUS: play_sound2(SOUND_MENU_VERSUS); break;
+        default: play_sound2(SOUND_MENU_BATTLE); break;
+    }
+}
+
+// Applies a touch-menu choice by setting the stock menu's own state directly,
+// exactly as if its cursor were already there. Only the confirmation is a
+// press (A), so the original confirm steps, sounds and transitions still run.
+// Nothing is walked through intermediate entries.
+static void apply_goal(int kind, int value, int confirm) {
     int p = players_index();
     switch (kind) {
         case TOUR_GOAL_PRESS:
             android_tour_press((uint16_t) value);
-            return 1;
+            return;
 
         case TOUR_GOAL_PLAYERS:
-            if (gMenuSelection != MAIN_MENU) return 1;
-            if (gMainMenuSelection == MAIN_MENU_PLAYER_SELECT) {
-                if (gPlayerCount < value) android_tour_press(R_JPAD);
-                else if (gPlayerCount > value) android_tour_press(L_JPAD);
-                else return 1;
-                return 0;
+            // Touch-only Android plays single-player.
+            if (gMenuSelection == MAIN_MENU && gPlayerCount != 1) {
+                gPlayerCount = 1;
+                gPlayerCountSelection1 = 1;
+                gScreenModeSelection = SCREEN_MODE_1P;
+                gMainMenuSelection = MAIN_MENU_MODE_SELECT;
+                reset_cycle_flash_menu();
             }
-            if (gMainMenuSelection > MAIN_MENU_PLAYER_SELECT) {
-                android_tour_press(B_BUTTON);
-                return 0;
-            }
-            return 1;
+            return;
 
         case TOUR_GOAL_MODE: {
-            if (gMenuSelection != MAIN_MENU) return 1;
-            int column = gGameModeMenuColumn[p];
-            if (value < 0 || value > gPlayerModeSelection[p]) return 1;
-            switch (gMainMenuSelection) {
-                case MAIN_MENU_PLAYER_SELECT:
-                    android_tour_press(A_BUTTON);
-                    return 0;
-                case MAIN_MENU_MODE_SELECT:
-                    if (column < value) android_tour_press(D_JPAD);
-                    else if (column > value) android_tour_press(U_JPAD);
-                    else if (confirm) {
-                        android_tour_press(A_BUTTON);
-                        return 1;
-                    } else return 1;
-                    return 0;
-                case MAIN_MENU_MODE_SUB_SELECT:
-                case MAIN_MENU_MODE_SUB_SELECT_GO_BACK:
-                case MAIN_MENU_OK_SELECT:
-                case MAIN_MENU_OK_SELECT_GO_BACK:
-                    if (column == value && gMainMenuSelection != MAIN_MENU_OK_SELECT &&
-                        gMainMenuSelection != MAIN_MENU_OK_SELECT_GO_BACK) {
-                        return 1;
-                    }
-                    android_tour_press(B_BUTTON);
-                    return 0;
-                default:
-                    return 1;
-            }
+            if (gMenuSelection != MAIN_MENU || gMainMenuSelection < MAIN_MENU_PLAYER_SELECT) return;
+            if (value < 0 || value > gPlayerModeSelection[p]) return;
+            int mode = gGameModePlayerSelection[p][value];
+            gGameModeMenuColumn[p] = value;
+            gModeSelection = mode;
+            gMainMenuSelection = (mode == BATTLE) ? MAIN_MENU_OK_SELECT : MAIN_MENU_MODE_SUB_SELECT;
+            gMenuTimingCounter = 0;
+            reset_cycle_flash_menu();
+            mode_sound(mode);
+            return;
         }
 
         case TOUR_GOAL_SUB: {
-            if (gMenuSelection != MAIN_MENU) return 1;
+            if (gMenuSelection != MAIN_MENU || gMainMenuSelection < MAIN_MENU_MODE_SUB_SELECT) return;
             int column = gGameModeMenuColumn[p];
-            int sub = gGameModeSubMenuColumn[p][column];
-            if (value < 0 || value > sub_limit(column)) return 1;
-            switch (gMainMenuSelection) {
-                case MAIN_MENU_MODE_SUB_SELECT:
-                case MAIN_MENU_MODE_SUB_SELECT_GO_BACK:
-                    if (sub < value) android_tour_press(D_JPAD);
-                    else if (sub > value) android_tour_press(U_JPAD);
-                    else {
-                        if (confirm) android_tour_press(A_BUTTON);
-                        return 1;
-                    }
-                    return 0;
-                case MAIN_MENU_OK_SELECT:
-                case MAIN_MENU_OK_SELECT_GO_BACK:
-                    // Battle has no class step; its OK goes straight back to modes.
-                    if (gModeSelection == BATTLE) return 1;
-                    android_tour_press(B_BUTTON);
-                    return 0;
-                default:
-                    return 1;
+            int mode = gGameModePlayerSelection[p][column];
+            if (mode == BATTLE || value < 0 || value > sub_limit(column)) return;
+            gGameModeSubMenuColumn[p][column] = value;
+            reset_cycle_flash_menu();
+            if (mode == TIME_TRIALS && value == 1) {
+                // Records: the stock A handler opens the data screen from here.
+                gMainMenuSelection = MAIN_MENU_MODE_SUB_SELECT;
+                android_tour_press(A_BUTTON);
+                return;
             }
+            gMainMenuSelection = MAIN_MENU_OK_SELECT;
+            gMenuTimingCounter = 0;
+            play_sound2(SOUND_MENU_SELECT);
+            return;
         }
 
         case TOUR_GOAL_DRIVER: {
-            if (gMenuSelection != CHARACTER_SELECT_MENU || value < 1 || value > 8) return 1;
-            int cursor = gCharacterGridSelections[0];
-            if (cursor == 0) return 1;
+            if (gMenuSelection != CHARACTER_SELECT_MENU || value < 1 || value > 8) return;
             if (gPlayerSelectMenuSelection != PLAYER_SELECT_MENU_MAIN) {
-                // OK step: keep it for the same driver, step back for another.
-                if (cursor == value) return 1;
-                android_tour_press(B_BUTTON);
-                return 0;
+                gPlayerSelectMenuSelection = PLAYER_SELECT_MENU_MAIN;
+                gCharacterGridIsSelected[0] = false;
             }
-            if (gCharacterGridIsSelected[0]) {
-                if (cursor == value) return 1;
-                android_tour_press(B_BUTTON);
-                return 0;
+            if (gCharacterGridSelections[0] != value) {
+                gCharacterGridIsSelected[0] = false;
+                if (!is_character_spot_free(value)) return;
+                gCharacterGridSelections[0] = value;
+                gCharacterSelections[0] = sCharacterGridOrder[value - 1];
+                play_sound2(SOUND_MENU_CURSOR_MOVE);
             }
-            int row = (cursor - 1) / 4, col = (cursor - 1) % 4;
-            int targetRow = (value - 1) / 4, targetCol = (value - 1) % 4;
-            if (row != targetRow) android_tour_press(targetRow > row ? D_JPAD : U_JPAD);
-            else if (col != targetCol) android_tour_press(targetCol > col ? R_JPAD : L_JPAD);
-            else {
-                if (confirm) android_tour_press(A_BUTTON);
-                return 1;
-            }
-            return 0;
+            if (confirm && !gCharacterGridIsSelected[0]) android_tour_press(A_BUTTON);
+            return;
         }
 
         case TOUR_GOAL_CUP: {
-            if (gMenuSelection != COURSE_SELECT_MENU) return 1;
-            int cup = (int) GetCupIndex();
-            switch (gSubMenuSelection) {
-                case SUB_MENU_MAP_SELECT_CUP:
-                    if (value < 0 || value >= android_tour_cup_count()) return 1;
-                    if (cup < value) android_tour_press(R_JPAD);
-                    else if (cup > value) android_tour_press(L_JPAD);
-                    else {
-                        if (confirm) android_tour_press(A_BUTTON);
-                        return 1;
-                    }
-                    return 0;
-                case SUB_MENU_MAP_SELECT_COURSE:
-                    if (cup == value) return 1;
-                    android_tour_press(B_BUTTON);
-                    return 0;
-                case SUB_MENU_MAP_SELECT_OK:
-                    if (cup == value && gModeSelection == GRAND_PRIX) return 1;
-                    android_tour_press(B_BUTTON);
-                    return 0;
-                default:
-                    return 1;
+            if (gMenuSelection != COURSE_SELECT_MENU) return;
+            if (value < 0 || value >= android_tour_cup_count()) return;
+            gSubMenuSelection = SUB_MENU_MAP_SELECT_CUP;
+            if ((int) GetCupIndex() != value) {
+                android_tour_select_cup(value);
+                play_sound2(SOUND_MENU_CURSOR_MOVE);
             }
+            reset_cycle_flash_menu();
+            if (confirm) android_tour_press(A_BUTTON);
+            return;
         }
 
         case TOUR_GOAL_COURSE: {
-            if (gMenuSelection != COURSE_SELECT_MENU || gModeSelection == GRAND_PRIX) return 1;
-            int position = (int) GetCupCursorPosition();
-            switch (gSubMenuSelection) {
-                case SUB_MENU_MAP_SELECT_CUP:
-                    android_tour_press(A_BUTTON);
-                    return 0;
-                case SUB_MENU_MAP_SELECT_COURSE:
-                case SUB_MENU_MAP_SELECT_BATTLE_COURSE:
-                    if (value < 0 || value >= (int) GetCupSize()) return 1;
-                    if (position < value) android_tour_press(D_JPAD);
-                    else if (position > value) android_tour_press(U_JPAD);
-                    else {
-                        if (confirm) android_tour_press(A_BUTTON);
-                        return 1;
-                    }
-                    return 0;
-                case SUB_MENU_MAP_SELECT_OK:
-                    if (position == value) return 1;
-                    android_tour_press(B_BUTTON);
-                    return 0;
-                default:
-                    return 1;
+            if (gMenuSelection != COURSE_SELECT_MENU || gModeSelection == GRAND_PRIX) return;
+            if (value < 0 || value >= (int) GetCupSize()) return;
+            if (gSubMenuSelection != SUB_MENU_MAP_SELECT_BATTLE_COURSE) gSubMenuSelection = SUB_MENU_MAP_SELECT_COURSE;
+            if ((int) GetCupCursorPosition() != value) {
+                SetCupCursorPosition(value);
+                gCourseIndexInCup = value;
+                play_sound2(SOUND_MENU_CURSOR_MOVE);
             }
+            reset_cycle_flash_menu();
+            if (confirm) android_tour_press(A_BUTTON);
+            return;
         }
 
+        case TOUR_GOAL_MAIN_BUTTON:
+            // The stock menu takes L/R only on its first step.
+            if (gMenuSelection != MAIN_MENU || (value != L_TRIG && value != R_TRIG)) return;
+            gMainMenuSelection = MAIN_MENU_PLAYER_SELECT;
+            android_tour_press((uint16_t) value);
+            return;
+
         default:
-            return 1;
+            return;
     }
 }
 
 static void walk_menus(void) {
     int value = 0, confirm = 0;
     int kind = android_tour_goal(&value, &confirm);
-    if (kind == TOUR_GOAL_NONE) {
-        sWalkPresses = 0;
-        return;
-    }
-    // Let each press land and the menu react before deciding the next one.
+    if (kind == TOUR_GOAL_NONE) return;
+    // Let a previous confirm land, and never act mid-fade.
     if (android_tour_pressing() || is_screen_being_faded()) return;
-    if (sWalkPresses++ >= WALK_PRESS_LIMIT || walk_step(kind, value, confirm)) {
-        android_tour_goal_done();
-        sWalkPresses = 0;
-    }
+    apply_goal(kind, value, confirm);
+    android_tour_goal_done();
 }
 
 // Settings screen hooks (game thread). Sound mode lives in the save file, the
@@ -308,6 +270,9 @@ void android_tour_frame(void) {
     frame.started = frame.racing && gRaceState == RACE_IN_PROGRESS && !(gPlayerOne->type & PLAYER_START_SEQUENCE);
     frame.pauseReady = pause != NULL && pause->state >= first && pause->state <= last && !is_screen_being_faded();
     fill_snapshot(frame.snapshot, screen);
+    // Races (grid, countdown, racing, paused) anchor the HUD to the screen's
+    // safe edges; every other screen keeps the original layout, fitted.
+    gTourHudMode = (screen == TOUR_SCREEN_RACE || screen == TOUR_SCREEN_PAUSED) ? 2 : 1;
     frame.snapshot[TOUR_SLOT_STARTED] = frame.started;
 
     // Touch-only on Android, solo and multiplayer alike: drop everything the

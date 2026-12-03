@@ -35,6 +35,7 @@ internal class TourState(private val slots: IntArray) {
         // Goals the game thread walks the stock menus toward.
         const val GOAL_PRESS = 1; const val GOAL_PLAYERS = 2; const val GOAL_MODE = 3; const val GOAL_SUB = 4
         const val GOAL_DRIVER = 5; const val GOAL_CUP = 6; const val GOAL_COURSE = 7
+        const val GOAL_MAIN_BUTTON = 8 // Option (L) / Data (R) from Game Select
 
         // gMainMenuSelection
         const val MAIN_PLAYERS = 3; const val MAIN_MODE = 4; const val MAIN_SUB = 5

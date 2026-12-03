@@ -792,7 +792,31 @@ extern "C" float OTRGetAspectRatio() {
     return GetInterpreter()->mCurDimensions.aspect_ratio;
 }
 
+#ifdef __ANDROID__
+// SpaghettiKartTour: see TourMenu.c and the libultraship portrait-2D patch.
+extern "C" int gTourHudMode;
+extern "C" float gTourHudSafeLeft;
+extern "C" float gTourHudSafeRight;
+
+// In portrait the 2D overlay is fitted to the window's width, so the canvas's
+// own edges (0 and 320) are the screen's edges.
+static bool TourFitsWidth() {
+    return gTourHudMode != 0 && OTRGetAspectRatio() < 4.0f / 3.0f;
+}
+
+// In landscape, races keep edge-anchored HUD clear of a side cutout.
+static float TourInset(float fraction) {
+    return gTourHudMode == 2 ? fraction * SCREEN_HEIGHT * OTRGetAspectRatio() : 0.0f;
+}
+#endif
+
 extern "C" float OTRGetDimensionFromLeftEdge(float v) {
+#ifdef __ANDROID__
+    if (TourFitsWidth()) {
+        return v;
+    }
+    return (SCREEN_WIDTH / 2 - SCREEN_HEIGHT / 2 * OTRGetAspectRatio() + TourInset(gTourHudSafeLeft) + (v));
+#endif
     return (SCREEN_WIDTH / 2 - SCREEN_HEIGHT / 2 * OTRGetAspectRatio() + (v));
 }
 
@@ -801,6 +825,13 @@ extern "C" int16_t OTRGetRectDimensionFromLeftEdge(float v) {
 }
 
 extern "C" float OTRGetDimensionFromRightEdge(float v) {
+#ifdef __ANDROID__
+    if (TourFitsWidth()) {
+        return v;
+    }
+    return (SCREEN_WIDTH / 2 + SCREEN_HEIGHT / 2 * OTRGetAspectRatio() - TourInset(gTourHudSafeRight) -
+            (SCREEN_WIDTH - v));
+#endif
     return (SCREEN_WIDTH / 2 + SCREEN_HEIGHT / 2 * OTRGetAspectRatio() - (SCREEN_WIDTH - v));
 }
 

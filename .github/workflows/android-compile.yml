@@ -98,10 +98,16 @@ jobs:
       with:
         submodules: true
 
-    - name: Test Tour controller samples
+    - name: Test Tour input, road guide and portrait HUD
       run: |
+        git -C libultraship apply --reverse --check ../android/patches/libultraship-tour-portrait-2d.patch 2>/dev/null \
+          || git -C libultraship apply ../android/patches/libultraship-tour-portrait-2d.patch
         g++ -std=c++17 -Ilibultraship/include -Ilibultraship/include/libultraship android/tests/tour_pad_test.cpp -o "$RUNNER_TEMP/tour-pad-test"
         "$RUNNER_TEMP/tour-pad-test"
+        gcc -std=c11 android/tests/tour_guide_test.c -lm -o "$RUNNER_TEMP/tour-guide-test"
+        "$RUNNER_TEMP/tour-guide-test"
+        gcc -std=c11 android/tests/tour_hud_test.c -lm -o "$RUNNER_TEMP/tour-hud-test"
+        "$RUNNER_TEMP/tour-hud-test"
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4

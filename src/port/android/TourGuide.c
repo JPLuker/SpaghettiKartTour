@@ -20,11 +20,10 @@
 // Set from the Android settings (Driving guide). On by default.
 int gTourDrivingGuide = 1;
 
-#define GUIDE_SECTIONS 6
-#define GUIDE_START 12.0f      // just past the kart's nose
-#define GUIDE_LENGTH 78.0f     // a few kart lengths ahead
-#define GUIDE_HALF_WIDTH 11.0f // about the kart's width at the base
-#define GUIDE_LIFT 1.5f        // clear of the road surface, like the kart shadow
+#include "TourGuideMath.h"
+
+#define GUIDE_SECTIONS TOUR_GUIDE_SECTIONS
+#define GUIDE_LIFT 1.5f // clear of the road surface, like the kart shadow
 
 static Vtx sGuideVertices[GUIDE_SECTIONS * 2];
 
@@ -62,20 +61,13 @@ void tour_draw_guide(s32 screenId) {
     const f32 forwardZ = coss(player->rotation[1]);
 
     for (s32 i = 0; i < GUIDE_SECTIONS; i++) {
-        f32 t = (f32) i / (GUIDE_SECTIONS - 1);
-        f32 distance = GUIDE_START + t * GUIDE_LENGTH;
-        // Broad near the kart, narrowing to a point at the far end.
-        f32 half = GUIDE_HALF_WIDTH * (1.0f - t);
-        f32 x = player->pos[0] + forwardX * distance;
-        f32 z = player->pos[2] + forwardZ * distance;
+        TourGuideSection section = tour_guide_section(i, player->pos[0], player->pos[2], forwardX, forwardZ);
         // Follow the road up and down; fall back to the kart's own ground.
-        f32 ground = spawn_actor_on_surface(x, player->pos[1] + 40.0f, z);
+        f32 ground = spawn_actor_on_surface(section.x, player->pos[1] + 40.0f, section.z);
         if (ground < base - 60.0f || ground > base + 60.0f) ground = base;
         f32 y = ground - base + GUIDE_LIFT;
-        // Faint at the base, clearer toward the tip, fading right at the point.
-        u8 alpha = (u8) (i == GUIDE_SECTIONS - 1 ? 70 : 38 + 52 * t);
-        set_vertex(&sGuideVertices[i * 2], -half, y, distance, alpha);
-        set_vertex(&sGuideVertices[i * 2 + 1], half, y, distance, alpha);
+        set_vertex(&sGuideVertices[i * 2], -section.half, y, section.distance, section.alpha);
+        set_vertex(&sGuideVertices[i * 2 + 1], section.half, y, section.distance, section.alpha);
     }
 
     Mat4 mtx;

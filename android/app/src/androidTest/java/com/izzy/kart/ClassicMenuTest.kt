@@ -1,0 +1,111 @@
+package com.izzy.kart
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.os.SystemClock
+import android.view.MotionEvent
+import android.view.View
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import com.izzy.kart.TourState.Companion as S
+
+/** Touch menus pick targets directly, and the pause screen is a single layer. */
+@RunWith(AndroidJUnit4::class)
+class ClassicMenuTest {
+    private val goals = mutableListOf<Triple<Int, Int, Boolean>>()
+    private val pauses = mutableListOf<Int>()
+    private val host = object : TourUi.Host {
+        override fun goal(kind: Int, value: Int, confirm: Boolean) { goals += Triple(kind, value, confirm) }
+        override fun choosePause(option: Int) { pauses += option }
+        override fun names(kind: Int) = if (kind == 0) arrayOf("Mushroom Cup", "Flower Cup") else arrayOf("Luigi Raceway")
+        override fun openSettings() {}
+        override fun manualDrift(held: Boolean) {}
+        override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int) {}
+        override val driftButton = true
+    }
+
+    private fun state(vararg slots: Pair<Int, Int>) = TourState(IntArray(19).apply { slots.forEach { (k, v) -> this[k] = v } })
+
+    private fun tap(view: View, x: Float, y: Float) {
+        val now = SystemClock.uptimeMillis()
+        listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach { action ->
+            val e = MotionEvent.obtain(now, now, action, x, y, 0)
+            view.dispatchTouchEvent(e)
+            e.recycle()
+        }
+    }
+
+    private fun layout(view: ClassicMenuView, width: Int, height: Int) {
+        view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        view.layout(0, 0, width, height)
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        bitmap.recycle()
+    }
+
+    @Test fun tappingANonAdjacentDriverSelectsOnlyThatDriverOnce() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            for ((width, height) in listOf(1080 to 2400, 2400 to 1080)) {
+                goals.clear()
+                val view = ClassicMenuView(context, host)
+                view.show(state(TourState.SCREEN to S.DRIVER, TourState.STEP to S.DRIVER_GRID,
+                    TourState.GRID_CURSOR to 1), emptyArray(), emptyArray(), Rect())
+                layout(view, width, height)
+                // Draw order: Back, Settings, then the eight drivers (slot 1..8), then OK.
+                val wario = view.hitTargets()[2 + 6]
+                tap(view, wario.centerX(), wario.centerY())
+                assertEquals(listOf(Triple(S.GOAL_DRIVER, 7, false)), goals)
+            }
+        }
+    }
+
+    @Test fun tappingAModeOrCupChoosesItDirectly() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val view = ClassicMenuView(context, host)
+            view.show(state(TourState.SCREEN to S.MODE_MENU, TourState.STEP to S.MAIN_PLAYERS,
+                TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, TourState.MODE_ID1 to S.TIME_TRIALS),
+                emptyArray(), emptyArray(), Rect())
+            layout(view, 1080, 2400)
+            val timeTrials = view.hitTargets()[3] // Back, Settings, Grand Prix, Time Trials
+            tap(view, timeTrials.centerX(), timeTrials.centerY())
+            assertEquals(listOf(Triple(S.GOAL_MODE, 1, true)), goals)
+
+            goals.clear()
+            view.show(state(TourState.SCREEN to S.COURSE_MENU, TourState.STEP to S.COURSE_CUP,
+                TourState.CUP_COUNT to 2), arrayOf("Mushroom Cup", "Flower Cup"), arrayOf("Luigi Raceway"), Rect())
+            layout(view, 1080, 2400)
+            val flower = view.hitTargets()[3] // Back, Settings, Mushroom, Flower
+            tap(view, flower.centerX(), flower.centerY())
+            assertEquals(listOf(Triple(S.GOAL_CUP, 1, true)), goals)
+        }
+    }
+
+    @Test fun pauseIsOneLayerWithDirectOptions() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val ui = TourUi(context, host)
+            ui.attach(GestureSurface(context, TourGesture(), { false }, {}, {}))
+            ui.root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY))
+            ui.root.layout(0, 0, 1080, 2400)
+            ui.update(state(TourState.SCREEN to S.PAUSED, TourState.MODE to S.GRAND_PRIX), driving = false)
+            // Only the game-art pause screen is showing: no sheet, no race controls, no steering layer.
+            val shown = (0 until ui.root.childCount).map { ui.root.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+            assertEquals(1, shown.size)
+            val pause = shown.single() as ClassicMenuView
+            layout(pause, 1080, 2400)
+            // Grand Prix: CONTINUE GAME, QUIT, SETTINGS.
+            assertEquals(3, pause.hitTargets().size)
+            val resume = pause.hitTargets()[0]
+            tap(pause, resume.centerX(), resume.centerY())
+            assertEquals(listOf(0), pauses)
+        }
+    }
+}

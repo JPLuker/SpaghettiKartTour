@@ -56,6 +56,17 @@ internal object GameSettings {
 
     val sections: List<Section> = listOf(
         Section("Controls", listOf(
+            Link("How to play", "Steering, drifting, items and pausing.") {
+                android.app.AlertDialog.Builder(it).setTitle("How to play").setMessage(
+                    "Drag left or right anywhere on the screen to steer. Dragging only steers.\n\n" +
+                        "Your kart accelerates on its own from GO.\n\n" +
+                        "Hold the Drift button to hop and drift through corners.\n\n" +
+                        "Tap to use an item. Flick up to throw it forward, or down to drop or fire it behind you. " +
+                        "A second finger can use items while the first steers.\n\n" +
+                        "The faint arrow on the road points where your kart is heading.\n\n" +
+                        "Tap II to pause. Back also pauses, and backs out of menus."
+                ).setPositiveButton("OK", null).show()
+            },
             Option("driftButton", "Drifting", Store.PREF_BOOL, Kind.CHOICE, 1f,
                 choices = listOf(1 to "Drift button", 0 to "Off"),
                 help = "Hold the Drift button to hop and drift. Dragging only ever steers."),

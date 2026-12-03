@@ -1,0 +1,201 @@
+package com.izzy.kart
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.zip.ZipFile
+
+/**
+ * The game's own menu art, read from the mk64.o2r this device built from the
+ * player's ROM. Nothing here is bundled: if the archive or an entry is missing,
+ * callers get null and fall back to the game's font or plain shapes.
+ *
+ * Resources use libultraship's binary layout: a 64-byte header (byte 0 is the
+ * header's byte order, bytes 8-11 the resource version), then for textures
+ * type, width, height[, flags, two scales], size and the raw N64 pixel data,
+ * which is always big-endian.
+ */
+internal class MenuArt private constructor(private val zip: ZipFile?) {
+    private val cache = HashMap<String, Bitmap?>()
+
+    /** A texture by its archive path, e.g. "textures/texture_tkmk00/texture_game_select". */
+    fun texture(path: String): Bitmap? = synchronized(cache) {
+        cache.getOrPut(path) { runCatching { decode(read(path)) }.getOrNull() }
+    }
+
+    fun tkmk(name: String) = texture("textures/texture_tkmk00/$name")
+    fun selection(name: String) = texture("textures/player_selection/$name")
+
+    private fun read(path: String): ByteArray? {
+        val entry = zip?.getEntry(path) ?: return null
+        return zip.getInputStream(entry).use { it.readBytes() }
+    }
+
+    // ---- The game's menu font (print_text_mode_1) -------------------------
+
+    /** Draws text in the game's menu font. Returns the width drawn, in game pixels. */
+    fun drawText(canvas: Canvas, text: String, x: Float, y: Float, scale: Float, color: Int, paint: Paint): Float {
+        var cursor = 0f
+        for (ch in text) {
+            val glyph = glyphIndex(ch)
+            if (glyph < 0) {
+                cursor += 7f
+                continue
+            }
+            val bitmap = glyph(glyph, color)
+            if (bitmap != null) {
+                val left = x + cursor * scale
+                canvas.drawBitmap(bitmap, null, RectF(left, y, left + bitmap.width * scale, y + bitmap.height * scale), paint)
+            }
+            cursor += GLYPH_WIDTHS[glyph]
+        }
+        return cursor
+    }
+
+    fun textWidth(text: String): Float = text.sumOf { ch ->
+        val glyph = glyphIndex(ch)
+        (if (glyph < 0) 7 else GLYPH_WIDTHS[glyph]).toInt()
+    }.toFloat()
+
+    private val glyphCache = HashMap<Long, Bitmap?>()
+
+    private fun glyph(index: Int, color: Int): Bitmap? = synchronized(glyphCache) {
+        glyphCache.getOrPut((index.toLong() shl 32) or (color.toLong() and 0xffffffffL)) {
+            val base = texture("textures/texture_data_2/${GLYPH_NAMES[index]}") ?: return@getOrPut null
+            tint(base, color)
+        }
+    }
+
+    private fun glyphIndex(ch: Char): Int = when (ch) {
+        in 'a'..'z' -> ch - 'a'
+        in 'A'..'Z' -> ch - 'A'
+        in '0'..'9' -> 32 + (ch - '0')
+        '!' -> 26
+        '-' -> 27
+        '?' -> 28
+        '\'' -> 29
+        '.' -> 31
+        else -> -1
+    }
+
+    companion object {
+        /** gGlyphDisplayWidth for the letters, punctuation and digits the touch screens use. */
+        private val GLYPH_WIDTHS = floatArrayOf(
+            12f, 13f, 11f, 11f, 10f, 11f, 11f, 13f, 7f, 10f, 12f, 10f, 18f, 13f, 12f, 12f, 12f, 12f, 11f, 13f,
+            12f, 12f, 18f, 13f, 12f, 12f, 10f, 10f, 10f, 6f, 30f, 6f, 10f, 8f, 11f, 12f, 12f, 13f, 10f, 11f,
+            10f, 10f)
+        private val GLYPH_NAMES: List<String> = ('A'..'Z').map { "font_letter_$it" } + listOf(
+            "font_exclamation_mark", "font_minus", "font_question_mark", "font_apostrophe", "font_empty", "font_dot") +
+            listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine").map { "font_number_$it" }
+
+        @Volatile private var shared: MenuArt? = null
+        private var sharedFile: File? = null
+
+        fun get(context: Context): MenuArt = synchronized(this) {
+            val archive = GameAssets.gameArchive(context)
+            val current = shared
+            if (current != null && sharedFile == archive && archive.isFile) return current
+            val art = MenuArt(runCatching { if (archive.isFile) ZipFile(archive) else null }.getOrNull())
+            shared = art
+            sharedFile = archive
+            art
+        }
+
+        /** Pixel-art scaling: no filtering, so the original pixels stay crisp. */
+        fun crisp() = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
+
+        fun decode(bytes: ByteArray?): Bitmap? {
+            if (bytes == null || bytes.size < 64 + 16) return null
+            val order = if (bytes[0].toInt() == 1) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN
+            val header = ByteBuffer.wrap(bytes).order(order)
+            val version = header.getInt(8)
+            val body = ByteBuffer.wrap(bytes, 64, bytes.size - 64).order(order)
+            val type = body.int
+            val width = body.int
+            val height = body.int
+            if (version >= 1) {
+                body.int // flags
+                body.float
+                body.float
+            }
+            val size = body.int
+            if (width <= 0 || height <= 0 || width > 1024 || height > 1024) return null
+            val start = body.position()
+            if (start + size > bytes.size) return null
+            val pixels = IntArray(width * height)
+            val data = ByteBuffer.wrap(bytes, start, size).order(ByteOrder.BIG_ENDIAN)
+            fun u8(i: Int) = bytes[start + i].toInt() and 0xff
+            when (type) {
+                1 -> for (i in pixels.indices) { // RGBA32
+                    if (i * 4 + 3 >= size) break
+                    pixels[i] = Color.argb(u8(i * 4 + 3), u8(i * 4), u8(i * 4 + 1), u8(i * 4 + 2))
+                }
+                2 -> for (i in pixels.indices) { // RGBA16 5551
+                    if (i * 2 + 1 >= size) break
+                    val c = data.getShort(start + i * 2).toInt() and 0xffff
+                    val r = (c shr 11 and 31) * 255 / 31
+                    val g = (c shr 6 and 31) * 255 / 31
+                    val b = (c shr 1 and 31) * 255 / 31
+                    pixels[i] = Color.argb(if (c and 1 != 0) 255 else 0, r, g, b)
+                }
+                5 -> for (i in pixels.indices) { // I4: intensity is also alpha
+                    if (i / 2 >= size) break
+                    val v = (u8(i / 2) shr (if (i % 2 == 0) 4 else 0) and 15) * 17
+                    pixels[i] = Color.argb(v, v, v, v)
+                }
+                6 -> for (i in pixels.indices) { // I8
+                    if (i >= size) break
+                    val v = u8(i)
+                    pixels[i] = Color.argb(v, v, v, v)
+                }
+                7 -> for (i in pixels.indices) { // IA4
+                    if (i / 2 >= size) break
+                    val n = u8(i / 2) shr (if (i % 2 == 0) 4 else 0) and 15
+                    val v = (n shr 1) * 255 / 7
+                    pixels[i] = Color.argb(if (n and 1 != 0) 255 else 0, v, v, v)
+                }
+                8 -> for (i in pixels.indices) { // IA8
+                    if (i >= size) break
+                    val v = (u8(i) shr 4) * 17
+                    pixels[i] = Color.argb((u8(i) and 15) * 17, v, v, v)
+                }
+                9 -> for (i in pixels.indices) { // IA16
+                    if (i * 2 + 1 >= size) break
+                    pixels[i] = Color.argb(u8(i * 2 + 1), u8(i * 2), u8(i * 2), u8(i * 2))
+                }
+                else -> return null // palette textures need their TLUT; the menus don't use them
+            }
+            return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        }
+
+        /** The game colours its i4 font with a primitive colour: texel × colour, texel as alpha. */
+        fun tint(base: Bitmap, color: Int): Bitmap {
+            val pixels = IntArray(base.width * base.height)
+            base.getPixels(pixels, 0, base.width, 0, 0, base.width, base.height)
+            for (i in pixels.indices) {
+                val p = pixels[i]
+                val v = Color.red(p)
+                pixels[i] = Color.argb(Color.alpha(p), Color.red(color) * v / 255, Color.green(color) * v / 255,
+                    Color.blue(color) * v / 255)
+            }
+            return Bitmap.createBitmap(pixels, base.width, base.height, Bitmap.Config.ARGB_8888)
+        }
+
+        /** Draws [bitmap] to fill [dst] without distortion, cropping the overflow (backgrounds). */
+        fun drawCover(canvas: Canvas, bitmap: Bitmap, dst: Rect, paint: Paint) {
+            val scale = maxOf(dst.width().toFloat() / bitmap.width, dst.height().toFloat() / bitmap.height)
+            val w = (dst.width() / scale).toInt().coerceAtMost(bitmap.width)
+            val h = (dst.height() / scale).toInt().coerceAtMost(bitmap.height)
+            val left = (bitmap.width - w) / 2
+            val top = (bitmap.height - h) / 2
+            canvas.drawBitmap(bitmap, Rect(left, top, left + w, top + h), dst, paint)
+        }
+    }
+}

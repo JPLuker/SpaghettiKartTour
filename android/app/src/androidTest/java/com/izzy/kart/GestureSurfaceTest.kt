@@ -11,7 +11,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class GestureSurfaceTest {
-    @Test fun rightSideDragPaintsTheIndicatorAndChangesSteering() {
+    @Test fun rightSideDragSteersWithoutDrawingAnyMarker() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val gesture = TourGesture()
@@ -25,23 +25,24 @@ class GestureSurfaceTest {
                 val event = MotionEvent.obtain(0, 10, action, x, y, 0)
                 try { assertTrue(surface.dispatchTouchEvent(event)) } finally { event.recycle() }
             }
-            fun indicatorVisible(): Boolean {
+            // The old floating drag dot is gone: the surface paints nothing at all.
+            fun anythingDrawn(): Boolean {
                 val bitmap = Bitmap.createBitmap(1000, 600, Bitmap.Config.ARGB_8888)
                 surface.draw(Canvas(bitmap))
                 val pixels = IntArray(600000)
                 bitmap.getPixels(pixels, 0, 1000, 0, 0, 1000, 600)
                 bitmap.recycle()
-                return pixels.any { it == 0xffffd548.toInt() }
+                return pixels.any { it != 0 }
             }
             touch(MotionEvent.ACTION_DOWN, 740f, 320f)
             touch(MotionEvent.ACTION_MOVE, 600f, 320f)
             assertTrue(steering < 0)
-            assertTrue(indicatorVisible())
+            assertFalse(anythingDrawn())
             touch(MotionEvent.ACTION_MOVE, 900f, 320f)
             assertTrue(steering > 0)
             touch(MotionEvent.ACTION_UP, 900f, 320f)
             assertEquals(0, steering)
-            assertFalse(indicatorVisible())
+            assertFalse(anythingDrawn())
             racing = false
             touch(MotionEvent.ACTION_DOWN, 300f, 120f)
             touch(MotionEvent.ACTION_UP, 300f, 350f)

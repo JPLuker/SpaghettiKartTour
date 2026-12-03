@@ -8202,6 +8202,11 @@ void render_menu_item_announce_ghost(MenuItem* arg0) {
 }
 
 void render_pause_menu(MenuItem* arg0) {
+#ifdef __ANDROID__
+    // Android draws one touch pause screen with the game's own font
+    // (ClassicMenuView); drawing this one too would show two pause menus.
+    return;
+#endif
     if (gIsGamePaused != 0) {
         switch (gModeSelection) {
             case TIME_TRIALS:
@@ -8453,6 +8458,9 @@ void func_800A54EC(void) {
     if (gIsGamePaused == 0) {
         return;
     }
+#ifdef __ANDROID__
+    return; // The pause cursor belongs to the touch pause screen on Android.
+#endif
 
     why = gModeSelection;
     sp48 = find_menu_items(MENU_ITEM_PAUSE);

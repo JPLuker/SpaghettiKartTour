@@ -74,6 +74,7 @@ jobjectArray ToJavaStrings(JNIEnv* env, const std::vector<std::string>& values) 
 extern "C" {
 
 extern int gTourDrivingGuide; // TourGuide.c
+extern float gTourHudSafeTop, gTourHudSafeBottom, gTourHudSafeLeft, gTourHudSafeRight; // TourMenu.c
 void android_tour_set_sound_mode(int mode); // TourMenu.c
 int android_tour_get_sound_mode(void);
 void android_tour_apply_volumes(void);
@@ -202,6 +203,14 @@ JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_tourGoal(JNIEnv*, jobject
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_nativeChoosePause(JNIEnv*, jobject, jint option) {
     std::lock_guard lock(tourMutex);
     tourPad.choosePause(option);
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setHudSafeArea(JNIEnv*, jobject, jfloat top, jfloat bottom,
+                                                                      jfloat left, jfloat right) {
+    gTourHudSafeTop = top;
+    gTourHudSafeBottom = bottom;
+    gTourHudSafeLeft = left;
+    gTourHudSafeRight = right;
 }
 
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setDrivingGuide(JNIEnv*, jobject, jboolean enabled) {
