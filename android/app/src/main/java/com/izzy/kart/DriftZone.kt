@@ -51,6 +51,11 @@ internal class DriftZone(context: Context, private val onSwipe: () -> Unit) : Vi
     var registered = false
         set(value) { if (field != value) { field = value; invalidate() } }
 
+    private var finger = -1
+    private var startX = 0f
+    private var startY = 0f
+    private var fired = false
+
     init {
         contentDescription = "Swipe down to drift"
     }
