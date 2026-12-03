@@ -11,6 +11,23 @@ The goal is for a community track pack to feel like an expansion, not a collecti
 - **Quick Race.** Let a player pick any installed course, stock or expansion, and start one race without entering a cup. Show which pack a course is from; unavailable content should not appear playable.
 - **Start with one proven pack.** Verify one authorized SpaghettiKart-native custom course on Android, then build one small downloadable cup around known-good courses. Reuse [SpaghettiKart's mod formats and metadata](https://github.com/HarbourMasters/SpaghettiKart/blob/main/docs/modding.md); add the catalog and cup metadata separately. Don't assume ROM hacks are compatible. Give packs, cups, and courses stable IDs. Verify package integrity, stage installs so partial downloads never register, and keep the previous working version if an update fails. Removing a pack must not wipe stock saves or earned achievements.
 
+## Post-alpha quality of life
+
+Start with stock-track **Quick Race** and **Race Again**: pick one course, reuse the last driver and engine class, and offer Race Again and Change Track in the results screen. Keep Quick Race independent of downloadable packs and Grand Prix progress. Next consider autosaved Time Trial ghosts and live splits, left/right touch layouts and sensitivity, short DS-style practice missions, and optional Quick Race item presets. Keep Smart Steering and rewind out of this first batch.
+
+## Guest drivers and alternate outfits
+
+- **Keep the original eight intact.** Add guest drivers as independent roster entries with stable IDs, not texture replacements for a stock driver. First prove a ninth selectable driver with original placeholder art on Android. Verify selection, an actual race, HUD and standings, results, and restarting with the chosen driver. Start with an existing weight class instead of rewriting the physics. Then support multiple guests in the same roster.
+- **Treat outfits as cosmetics.** Reuse the [Alt Assets approach](https://github.com/HarbourMasters/SpaghettiKart#configuration), adapting it to a per-driver outfit picker rather than a global switch. Outfits can swap portraits, in-race sprites and kart paint without changing the slot, stats or handling. Save selections locally and fall back to the base look if a cosmetic pack is removed. Keep manually installed mods working.
+- **Make unlocks visible and permanent.** The garage should show what earns each outfit or guest, such as completing a cup challenge or earning gold. Reuse Local Achievements for the unlock flags. No account, loot boxes, or timed availability. Installing a pack makes its cup and unlock goals available offline.
+- **Research before porting.** [Upstream SpaghettiKart](https://github.com/HarbourMasters/SpaghettiKart/blob/main/docs/modding.md) documents current custom drivers as replacements. [Mario Kart 64 PC Ultimate](https://github.com/Ricky69Gameplays69Caballo/Mario-Kart-64-PC-Ultimate) is a source-level lead; confirm that extra drivers can coexist with the stock eight rather than just switching sets. [Hooting Time](https://github.com/HootHootN64/HootingTime/blob/main/ChangeLog) documents 16 playable characters in an N64 ROM hack. Use it as a reference, not a drop-in mod. Verify code and asset permissions before adopting anything.
+
+## Themed expansions: Sonic Prix (working title)
+
+An optional expansion can pair a themed Grand Prix with a guest-driver roster, individual Quick Race tracks, and local challenges and rewards. **Sonic Prix** is the first candidate: Sonic first, then Tails, Knuckles, Amy, Shadow and Eggman, with room for more Sonic characters as compatible, cleared assets become available. These should all be distinct drivers, not skins over the stock roster. Start with one playable guest and one verified themed track; grow that into a four-course cup. Green Hill, Chemical Plant, Casino Night and Sky Sanctuary are design candidates, not confirmed ports. Consider a cup badge and a bonus outfit as rewards.
+
+No Android-compatible, drop-in Sonic Prix pack has been verified. Check existing mods for source, compatibility and redistribution permission for code, sprites, music, and tracks. Don't bundle ripped assets, ROMs, or content we don't have permission to distribute. Keep the pack optional; removing it must leave stock cups, drivers and saves intact.
+
 ## Local achievements
 
 Add an in-game Achievements screen and unlock notifications. An account or internet connection must not be required, and unlocks should persist across app restarts and normal updates. Start with a small set of game-native goals (for example, finishing a cup or earning gold) and leave room for achievements tied to particular expansion cups. Test that canceled races don't unlock finish goals and that replaying a milestone doesn't award it twice.
@@ -36,9 +53,9 @@ Support friends in different households as part of SpaghettiKartTour. The target
 
 ## Suggested order
 
-1. Verify the touch-first Android APK in an actual race.
-2. Prove one custom course on Android and expose it in Quick Race.
-3. Add a downloadable pack and play its Grand Prix cup end to end.
-4. Add and verify local achievements. The achievement UI and save format need not depend on expansion downloads.
-5. Prototype nearby two-phone VS after the first touch build is stable; expand the player count only after device tests pass.
+1. Finish the touch-first playable alpha and verify it in an actual Android race.
+2. Ship stock Quick Race and Race Again; prove one custom course on Android.
+3. Add a small downloadable pack and play its Grand Prix end to end. Add local achievements independently of downloads.
+4. Prove a true ninth driver and per-driver alternate outfits. After both the roster and cup paths work, pilot Sonic Prix with one guest and one track before expanding the set.
+5. Prototype nearby two-phone VS on stock tracks; expand the player count only after device tests pass.
 6. Test a private two-player relay across separate networks, then validate larger rooms and simplify joining.
