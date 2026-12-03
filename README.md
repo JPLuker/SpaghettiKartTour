@@ -10,10 +10,10 @@ This is a native port, not an emulator or a recreation of Mario Kart Tour. Tour 
 
 ## What the touch-first update is built around
 
-- **Steering:** Drag horizontally from either side of the screen. A yellow marker shows your steering input, and the kart accelerates automatically.
-- **Drifting and items:** Choose assisted or manual drift. Tap to use an item or flick vertically to aim a compatible item. A second finger can use items while you steer.
-- **Touch menus:** Swipe to move, tap to select, and use on-screen Back and Start/Pause. The old virtual N64 controller overlay is removed in this update; physical controller input is still supported.
-- **Orientation:** Landscape is the default. Portrait mode gives you a full-screen gesture area below and around the game view.
+- **Steering:** Drag horizontally to steer. The on-track guide shows your heading, and auto-acceleration starts at GO.
+- **Drifting and items:** Drift is a deliberate touch action, separate from steering. Tap to use an item or flick vertically to aim a compatible item.
+- **Touch menus:** Direct-tap selection and contextual pause, resume and back actions. The Android release is touch-only by design, with no physical gamepad racing. Older test APKs may still accept gamepad input until the launch requirement is implemented and verified.
+- **Orientation:** The touch-first update defaults to Follow device and keeps explicit portrait and landscape overrides.
 - **First-run setup:** Pick your own ROM and watch extraction progress. The app reaches 100% after it saves the game archive on-device.
 - **Compatibility:** The project keeps SpaghettiKart's saves and mod support. Save reload, mod loading, and upgrades are part of release testing.
 

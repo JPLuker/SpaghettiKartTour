@@ -1,6 +1,6 @@
 # SpaghettiKartTour roadmap
 
-These are planned features, not features in a released APK. Finish and verify the touch-first Android build before starting expansions: normal installation, ROM import, steering in a real race, touch menus, and both orientations. Keep the original MK64 controls available through physical controllers and preserve the original cups, racing physics, saves, and manually installed mods.
+These are planned features, not features in a released APK. Finish and verify the touch-first Android build before starting expansions: normal installation, ROM import, steering in a real race, touch menus, and both orientations. SpaghettiKartTour on Android is touch-only by design. Preserve the original cups, racing physics, saves, and manually installed mods.
 
 ## Downloadable expansions
 
@@ -10,6 +10,10 @@ The goal is for a community track pack to feel like an expansion, not a collecti
 - **Grand Prix.** Installing a pack adds its named cups alongside the stock cups. A cup specifies an ordered course list and plays end to end with the normal Grand Prix standings. Don't replace stock courses. Test CPU pathing, lap counts, results, and progression across every course in a cup.
 - **Quick Race.** Let a player pick any installed course, stock or expansion, and start one race without entering a cup. Show which pack a course is from; unavailable content should not appear playable.
 - **Start with one proven pack.** Verify one authorized SpaghettiKart-native custom course on Android, then build one small downloadable cup around known-good courses. Reuse [SpaghettiKart's mod formats and metadata](https://github.com/HarbourMasters/SpaghettiKart/blob/main/docs/modding.md); add the catalog and cup metadata separately. Don't assume ROM hacks are compatible. Give packs, cups, and courses stable IDs. Verify package integrity, stage installs so partial downloads never register, and keep the previous working version if an update fails. Removing a pack must not wipe stock saves or earned achievements.
+
+## Touch-only launch requirement
+
+Physical controllers must not provide a racing input path in the Android fork. Block USB and Bluetooth gamepad driving at the Android input boundary, including both axes and buttons, and remove gamepad control options from the app. Do not change upstream desktop or Switch behavior or interfere with Android's system navigation. Before launch, verify on-device that connected gamepads cannot steer, accelerate, brake, drift, or use items, and that touch controls still work normally with a gamepad connected. This applies to solo play as well as future multiplayer.
 
 ## Post-alpha quality of life
 
