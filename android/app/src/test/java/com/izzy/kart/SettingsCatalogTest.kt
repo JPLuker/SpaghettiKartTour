@@ -23,13 +23,13 @@ class SettingsCatalogTest {
         "gVsyncEnabled" to 1f, "gTextureFilter" to 0f,
         "gMultiplayerNoFeatureCuts" to 0f, "gBetterResultPortraits" to 0f, "gDisableLod" to 0f, "gNoCulling" to 0f,
         "gDisableRubberbanding" to 0f, "gFarFrustrum" to 10000f, "gEnableCustomCC" to 0f, "gCustomCC" to 150f,
-        "gEnableDigitalSpeedometer" to 0f, "gHarderCPU" to 0f, "gShowSpaghettiVersion" to 1f, "gLookBehind" to 0f,
+        "gEnableDigitalSpeedometer" to 0f, "gHarderCPU" to 0f, "gShowSpaghettiVersion" to 1f,
         "gFixVisuals" to 0f, "gEnableMoonJump" to 0f, "gNoWallColision" to 0f, "gMinHeight" to 0f,
         "gUniqueCharacterSelections" to 1f, "gDisableItemboxes" to 0f, "gAllThwompsAreMarty" to 0f,
         "gAllBombKartsChase" to 0f, "gGoFish" to 0f, "gShellsShootStraight" to 0f, "gNumTrains" to 2f,
         "gNumCarriages" to 5f, "gHasTender" to 1f, "gNumTrucks" to 7f, "gNumBuses" to 7f, "gNumTankerTrucks" to 7f,
         "gNumCars" to 7f, "gEnableDebugMode" to 0f, "gModifyInterpolationTargetFPS" to 0f,
-        "gInterpolationTargetFPS" to 60f, "gRenderCollisionMesh" to 0f, "gFreecam" to 0f, "gDrawSky" to 1f,
+        "gInterpolationTargetFPS" to 60f, "gRenderCollisionMesh" to 0f, "gDrawSky" to 1f,
         "gDrawSkyActors" to 1f, "gDrawTrackGeometry" to 1f, "gDrawTransparentTrack" to 1f, "gDrawPlayers" to 1f,
         "gDrawItemBoxes" to 1f, "gDrawCActors" to 1f, "gDrawCPPActors" to 1f, "gDrawStaticMeshActors" to 1f,
         "gDrawObjects" to 1f, "gDrawParticles" to 1f, "gDrawHUD" to 1f,
@@ -42,6 +42,8 @@ class SettingsCatalogTest {
         "gEnhancements.Mods.AlternateAssetsHotkey", "gExtraLatencyThreshold", "gSdlWindowedFullscreen",
         "gEnableMultiViewports", "gControllerConfigurationEnabled", "gSwitchPerfMode", "gSettings.Menu.Popout",
         "gGfxDebuggerEnabled", "gStatsEnabled", "gConsoleEnabled",
+        // Controller-only features; Android is touch-only.
+        "gLookBehind", "gFreecam",
     )
 
     @Test fun everyLegacySettingIsMigratedWithItsGameDefault() {
@@ -52,6 +54,7 @@ class SettingsCatalogTest {
             assertTrue("$key must drive the game's own value", option.native)
         }
         assertTrue(legacy.keys.none { it in notMigrated })
+        assertTrue("controller-only options must not be offered", options.none { it.key in notMigrated })
     }
 
     @Test fun entriesAreUniqueAndInRange() {
@@ -69,7 +72,8 @@ class SettingsCatalogTest {
 
     @Test fun androidOptionsKeepTheirPreferencesAndFreshOrientationFollowsTheDevice() {
         val prefs = options.filter { it.store == Store.PREF_BOOL || it.store == Store.PREF_INT }.associateBy { it.key }
-        assertEquals(setOf("touchRacing", "driftButton", "drivingGuide", "touchMenus", "orientation"), prefs.keys)
+        // No controller/touch toggles: Android is touch-only.
+        assertEquals(setOf("driftButton", "drivingGuide", "orientation"), prefs.keys)
         assertEquals(TourSettings.FOLLOW_DEVICE.toFloat(), prefs.getValue("orientation").default)
         assertEquals(1f, prefs.getValue("driftButton").default)
     }

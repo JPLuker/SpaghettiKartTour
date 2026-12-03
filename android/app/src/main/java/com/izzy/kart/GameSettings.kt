@@ -56,17 +56,11 @@ internal object GameSettings {
 
     val sections: List<Section> = listOf(
         Section("Controls", listOf(
-            Option("touchRacing", "Race input", Store.PREF_BOOL, Kind.CHOICE, 1f,
-                choices = listOf(1 to "Touch", 0 to "Controller"),
-                help = "Touch: drag to steer, tap or flick for items. Controller: a connected gamepad only."),
             Option("driftButton", "Drifting", Store.PREF_BOOL, Kind.CHOICE, 1f,
                 choices = listOf(1 to "Drift button", 0 to "Off"),
                 help = "Hold the Drift button to hop and drift. Dragging only ever steers."),
             toggle("drivingGuide", "Driving guide", true, store = Store.PREF_BOOL,
                 help = "A faint arrow on the road ahead of your kart."),
-            toggle("touchMenus", "Touch menus", true, store = Store.PREF_BOOL,
-                help = "Off shows the original menus for controller navigation."),
-            toggle("gLookBehind", "Look-behind camera", false, help = "Controller C-Left looks behind you."),
         )),
         Section("Display", listOf(
             Option("orientation", "Screen orientation", Store.PREF_INT, Kind.CHOICE, TourSettings.FOLLOW_DEVICE.toFloat(),
@@ -151,7 +145,6 @@ internal object GameSettings {
         )),
         Section("Developer", listOf(
             toggle("gEnableDebugMode", "Debug mode", false),
-            toggle("gFreecam", "Free camera", false, help = "Controller-driven camera for exploring tracks."),
             toggle("gRenderCollisionMesh", "Show collision mesh", false),
             toggle("gModifyInterpolationTargetFPS", "Override interpolation target", false),
             Option("gInterpolationTargetFPS", "Interpolation target", Store.CVAR_INT, Kind.SLIDER, 60f,

@@ -37,7 +37,7 @@ Built on the [SpaghettiKart Android port](https://github.com/izzy2lost/Spaghetti
 
 ## Tour build details
 
-**Controls.** Drag horizontally anywhere during a race to steer; the yellow marker above your finger shows what the game is reading. Assisted drift engages on a sharp turn. **Settings → Drifting → Manual drift** shows a **Drift** button to hold instead. Swipe through game menus, tap to confirm, and use **Back** and **Start/Pause**. **Settings** also has screen orientation, touch or physical-controller input, mods, saves and the port's own menu.
+**Controls.** The Android build is touch-only; gamepads and keyboards are ignored. Drag horizontally anywhere during a race to steer; the yellow marker above your finger shows what the game is reading. Dragging only steers. Hold the **Drift** button to hop and drift. Tap to use an item, or flick up or down to throw it forward or back. The kart starts accelerating on its own at GO. The menus are touch screens: tap a mode, driver, cup or course, then continue. **II** pauses a race, and the pause sheet has Resume, Restart where the mode allows it, and Quit. The gear opens **Settings** for touch, display, audio, gameplay, mods and saves. [docs/ANDROID_SETTINGS.md](docs/ANDROID_SETTINGS.md) lists where each option from the old port menu went.
 
 **Getting the APK.** Open the latest successful [Android Build](https://github.com/JPLuker/SpaghettiKartTour/actions/workflows/android-compile.yml) run for `tour-controls` and download the `spaghetti-kart-debug-apk` artifact. The run summary lists the commit and SHA-256 of the APK. Unzip it and open `spaghettikart-debug.apk` on the phone; no `adb` flags are needed.
 

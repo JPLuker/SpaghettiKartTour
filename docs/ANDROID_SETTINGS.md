@@ -7,6 +7,11 @@ and from the launcher (where only touch and display options can change, because
 the game's settings store doesn't exist until the game starts). The old menu is
 closed every frame if anything tries to open it, so there is no second route.
 
+SpaghettiKartTour on Android is touch-only, in solo play and future
+multiplayer: gamepad, keyboard and mouse input is discarded before the game
+reads it (`TourPad::poll`, `android_tour_frame`), and there are no
+controller options to turn it back on.
+
 Game options keep their console-variable names and defaults, so values set
 before this change carry over. `SettingsCatalogTest` fails if a migrated entry
 goes missing or its default drifts from the game code.
@@ -25,10 +30,9 @@ goes missing or its default drifts from the game code.
 | | Match Refresh Rate (`gMatchRefreshRate`) | Display |
 | | Enable Vsync (`gVsyncEnabled`) | Display |
 | | Texture Filter (`gTextureFilter`) | Display (restart to apply) |
-| Enhancements › General | No multiplayer feature cuts, Widescreen portrait spacing, No LOD, Disable Culling, Far Frustrum, Disable Rubberbanding, Enable Custom CC, Custom CC, Digital Speedometer, Harder CPU, Show Spaghetti version, Look Behind Camera, Fix Visuals | Display / Gameplay / Controls |
+| Enhancements › General | No multiplayer feature cuts, Widescreen portrait spacing, No LOD, Disable Culling, Far Frustrum, Disable Rubberbanding, Enable Custom CC, Custom CC, Digital Speedometer, Harder CPU, Show Spaghetti version, Fix Visuals | Display / Gameplay |
 | Enhancements › Rulesets | Unique Character Selections, No Itemboxes, All Thwomps are Marty, All Bomb Karts in Chase Mode, Get the trophies!, Shells Shoot Straight, Trains, Carriages, Train has a tender, Trucks, Buses, Tanker Trucks, Cars | Gameplay / Rules |
 | Enhancements › Cheats | Moon Jump, Disable Wall Collision, Min Height | Cheats |
-| Enhancements › Freecam | Enable Freecam (`gFreecam`) | Developer › Free camera |
 | Developer › General | Debug Mode, Modify Interpolation Target FPS, Interpolation Target FPS, Render Collision | Developer |
 | Developer › Scene Visibility | All twelve Draw toggles | Developer |
 | (Android) | Mods, Saves | Data |
@@ -43,8 +47,9 @@ goes missing or its default drifts from the game code.
 | Open App Files Folder | Replaced by Data › Mods and Saves. |
 | Audio API, Renderer API | Android has one audio and one graphics backend. |
 | Match Refresh Rate button, Jitter fix | DirectX-only on desktop. |
-| Controls › Bindings window | **Not migrated yet.** Physical controllers use the standard SDL mapping; remapping buttons needs a touch-friendly binding editor that isn't built. |
-| Freecam damping, speed, multiplier, rotator damping, follow factor, target player | **Not migrated yet.** Session-only values with no saved setting; Free camera itself can be toggled. |
+| Controls › Bindings window | Removed. SpaghettiKartTour on Android is touch-only, so there is nothing to bind. |
+| Look Behind Camera (`gLookBehind`) | Removed. It is a controller C-Left action, and Android is touch-only. |
+| Enhancements › Freecam (all entries) | Removed. Free camera is driven by keyboard or controller, and Android is touch-only. |
 | Track X/Y/Z Stretch | **Not migrated yet.** Session-only experiment that only applies when a track loads. |
 | Switch CPU Profile | Nintendo Switch only. |
 | Gfx Debugger, Stats, Console windows | Desktop developer windows. |

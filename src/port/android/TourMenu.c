@@ -17,6 +17,7 @@
 #include "port/Game.h"
 #include "audio/external.h"
 #include "TourBridge.h"
+#include <string.h>
 
 extern int android_tour_cup_count(void);
 
@@ -308,6 +309,11 @@ void android_tour_frame(void) {
     frame.pauseReady = pause != NULL && pause->state >= first && pause->state <= last && !is_screen_being_faded();
     fill_snapshot(frame.snapshot, screen);
     frame.snapshot[TOUR_SLOT_STARTED] = frame.started;
+
+    // Touch-only on Android, solo and multiplayer alike: drop everything the
+    // physical controllers, keyboard and mouse reported this frame. Pad 1 is
+    // then filled from touch; the other pads stay empty.
+    memset(gControllerPads, 0, sizeof(OSContPad) * 4); // OSContPad gControllerPads[4] in main.c
 
     int choice = android_tour_poll(&frame, &gControllerPads[0].button, &gControllerPads[0].stick_x,
                                    &gControllerPads[0].stick_y);

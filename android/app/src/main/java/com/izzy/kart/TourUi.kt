@@ -33,7 +33,6 @@ internal class TourUi(context: Context, private val host: Host) {
         fun names(kind: Int): Array<String>
         fun openSettings()
         fun manualDrift(held: Boolean)
-        val touchMenus: Boolean
         val driftButton: Boolean
     }
 
@@ -128,7 +127,7 @@ internal class TourUi(context: Context, private val host: Host) {
     /** Called on the UI thread every refresh with the game's latest snapshot. */
     fun update(next: TourState, driving: Boolean) {
         state = next
-        val menus = host.touchMenus
+        val menus = true // Android is touch-only; the touch menus are always on.
         val screen = next.screen
         val race = screen == S.RACE
         surface.visibility = visible(driving || (menus && (screen == S.OTHER || screen == S.RESULTS)))
@@ -268,16 +267,13 @@ internal class TourUi(context: Context, private val host: Host) {
         val list = LinearLayout(scroll.context).apply { orientation = LinearLayout.VERTICAL }
         scroll.addView(list)
 
-        // Players: the base game's VS and Battle need two or more.
-        list.addView(text("Players", 13f, muted, bold = true).apply { setPadding(0, dp(14), 0, dp(6)) })
-        val players = LinearLayout(list.context)
-        for (n in 1..4) {
-            val option = tile(players.context, "${n}P", null, null)
-            option.setOnClickListener { host.goal(S.GOAL_PLAYERS, n) }
-            highlight += { mark(option, state.players == n, false) }
-            players.addView(option, LinearLayout.LayoutParams(0, dp(52), 1f).apply { marginEnd = if (n < 4) dp(8) else 0 })
+        // Android is touch-only, so local multiplayer (VS and Battle need two or
+        // more players, each on a controller) isn't offered; the game stays 1P.
+        if (s.players != 1) {
+            val single = flat("Back to one player")
+            single.setOnClickListener { host.goal(S.GOAL_PLAYERS, 1) }
+            list.addView(single, LinearLayout.LayoutParams(-1, dp(48)))
         }
-        list.addView(players)
 
         list.addView(text("Mode", 13f, muted, bold = true).apply { setPadding(0, dp(16), 0, dp(6)) })
         val modes = LinearLayout(list.context).apply {

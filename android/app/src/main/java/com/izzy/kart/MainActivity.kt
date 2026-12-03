@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.RelativeLayout
@@ -75,7 +76,8 @@ class MainActivity : SDLActivity() {
         }
         val previous = state.screen
         state = TourState(tourState())
-        val touchRace = state.screen == S.RACE && isTourRace() && settings.touchRacing
+        // Touch is the only way to race on Android (TourPad drops controller input).
+        val touchRace = state.screen == S.RACE && isTourRace()
         if (touchRace != driving) {
             gesture.reset()
             manualHeld = false
@@ -112,17 +114,25 @@ class MainActivity : SDLActivity() {
             send()
         }
 
-        override val touchMenus get() = settings.touchMenus
         override val driftButton get() = settings.driftButton
     }
 
     // ---- Back --------------------------------------------------------------
 
-    /** Back behaves like the screen's own back action instead of leaving the game. */
+    /**
+     * Android is touch-only. Gamepad and joystick input is swallowed here as
+     * well as discarded natively, so a connected controller can't steer, pedal,
+     * drift, use items or drive the menus. Back from the system navigation (or
+     * a controller's own Back key) keeps its normal meaning; on our screens it
+     * acts as that screen's back action instead of leaving the game.
+     */
+    private fun fromController(source: Int) =
+        source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
+            source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK ||
+            source and InputDevice.SOURCE_DPAD == InputDevice.SOURCE_DPAD
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val gamepad = event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
-            event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
-        if (event.keyCode == KeyEvent.KEYCODE_BACK && !gamepad && settings.touchMenus) {
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
                 when (state.screen) {
                     S.RACE -> menuAction(S.START)
@@ -132,7 +142,13 @@ class MainActivity : SDLActivity() {
             }
             return true
         }
+        if (fromController(event.source)) return true
         return super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (fromController(event.source)) return true
+        return super.dispatchGenericMotionEvent(event)
     }
 
     override fun onResume() {

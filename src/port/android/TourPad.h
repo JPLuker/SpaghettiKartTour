@@ -50,7 +50,13 @@ class TourPad {
     // accelerator: holding A through the countdown trips MK64's false start.
     //
     // Returns the pause option the caller must select on this frame, or -1.
+    //
+    // Android is touch-only: whatever a gamepad or keyboard put in the pad is
+    // discarded here, so only touch (and the touch menus' presses) reach the game.
     int poll(bool inRace, bool started, bool pauseReady, uint16_t& buttons, int8_t& x, int8_t& y) {
+        buttons = 0;
+        x = 0;
+        y = 0;
         if (racing != inRace) menuAction(0);
         racing = inRace;
         int chosen = -1;

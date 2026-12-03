@@ -14,13 +14,13 @@ int main() {
     uint16_t buttons = START_BUTTON;
     int8_t x = 17, y = 3;
     pad.poll(true, true, false, buttons, x, y);
-    assert(buttons == START_BUTTON && x == 17 && y == 3);  // Tour off: real input untouched.
+    assert(!buttons && !x && !y);  // Touch-only: a controller's input never reaches the game.
     pad.update(true, 65, true, -1);
     for (int frame = 0; frame < 5; ++frame) {
         buttons = B_BUTTON;
         x = y = 0;
         pad.poll(true, true, false, buttons, x, y);
-        assert(buttons == (B_BUTTON | A_BUTTON | R_TRIG | (frame < 3 ? Z_TRIG : 0)));
+        assert(buttons == (A_BUTTON | R_TRIG | (frame < 3 ? Z_TRIG : 0)));  // the gamepad B is dropped
         assert(y == (frame < 4 ? -80 : 0));
         assert(x == (frame < 4 ? 0 : 65));
     }
@@ -61,8 +61,8 @@ int main() {
     }
     // GO: accelerates on the very first started frame without a tap.
     assert(sample(grid, true, true) & A_BUTTON);
-    // A player holding a real A button through the countdown keeps it.
-    assert(sample(grid, true, false, A_BUTTON) & A_BUTTON);
+    // A gamepad holding A through the countdown is ignored too.
+    assert(!(sample(grid, true, false, A_BUTTON) & A_BUTTON));
     // Pause and resume: nothing while paused, accelerating again after.
     assert(!(sample(grid, false, false) & A_BUTTON));
     grid.update(true, 0, false, 2);
@@ -110,7 +110,34 @@ int main() {
     assert(sample(steerOnly, true, true) & R_TRIG);  // deliberate Drift button
     steerOnly.update(true, 80, false, 2);
     assert(!(sample(steerOnly, true, true) & R_TRIG)); // released
-    // A real controller's R passes straight through.
+    // A controller's R is discarded, with touch on or off.
     steerOnly.update(false, 0, false, 2);
-    assert(sample(steerOnly, true, true, R_TRIG) == R_TRIG);
+    assert(sample(steerOnly, true, true, R_TRIG) == 0);
+
+    // Gamepad racing input of every kind is dropped while touch keeps working.
+    TourPad mixed;
+    mixed.update(true, -55, true, 0);
+    const uint16_t everything = A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | L_TRIG | START_BUTTON |
+                                U_JPAD | D_JPAD | L_JPAD | R_JPAD | U_CBUTTONS | D_CBUTTONS | L_CBUTTONS | R_CBUTTONS;
+    for (int frame = 0; frame < 6; ++frame) {
+        buttons = everything;
+        int8_t mx = 80, my = -80;
+        mixed.poll(true, true, false, buttons, mx, my);
+        // Only touch's own accelerator, drift and item presses remain.
+        assert(!(buttons & (B_BUTTON | L_TRIG | START_BUTTON | U_JPAD | D_JPAD | L_JPAD | R_JPAD |
+                            U_CBUTTONS | D_CBUTTONS | L_CBUTTONS | R_CBUTTONS)));
+        assert(buttons & A_BUTTON);
+        assert(buttons & R_TRIG);
+        assert(mx == -55 || (frame < 4 && mx == 0));
+    }
+    // Menus: a gamepad's presses are dropped, touch menu presses still go out.
+    TourPad menus;
+    buttons = A_BUTTON | D_JPAD;
+    int8_t qx = 0, qy = 0;
+    menus.poll(false, false, false, buttons, qx, qy);
+    assert(!buttons);
+    menus.menuAction(D_JPAD);
+    buttons = A_BUTTON;
+    menus.poll(false, false, false, buttons, qx, qy);
+    assert(buttons == D_JPAD);
 }
