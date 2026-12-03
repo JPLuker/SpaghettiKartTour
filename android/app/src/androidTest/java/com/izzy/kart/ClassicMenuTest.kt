@@ -70,7 +70,7 @@ class ClassicMenuTest {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val view = ClassicMenuView(context, host)
             view.show(state(TourState.SCREEN to S.MODE_MENU, TourState.STEP to S.MAIN_PLAYERS,
-                TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, TourState.MODE_ID1 to S.TIME_TRIALS),
+                TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
                 emptyArray(), emptyArray(), Rect())
             layout(view, 1080, 2400)
             val timeTrials = view.hitTargets()[3] // Back, Settings, Grand Prix, Time Trials
