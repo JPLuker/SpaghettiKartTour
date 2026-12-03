@@ -235,6 +235,20 @@ jobs:
 
     # Rendered on the emulator without a ROM: layout and type are real, MK64
     # scenery and faces show their fallbacks.
+    # Small JPEG copies in the log too, for reviewers who can read logs but
+    # not download artifacts.
+    - name: Print UI screenshot previews
+      if: always() && (github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == '')
+      run: |
+        [ -d ui-screenshots ] || exit 0
+        for f in ui-screenshots/*.png; do
+          convert "$f" -resize 40% -quality 72 /tmp/preview.jpg || continue
+          echo "SHOT-BEGIN $(basename "$f" .png)"
+          base64 -w 0 /tmp/preview.jpg
+          echo
+          echo "SHOT-END"
+        done
+
     - name: Upload UI screenshots
       if: always() && (github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == '')
       uses: actions/upload-artifact@v4
