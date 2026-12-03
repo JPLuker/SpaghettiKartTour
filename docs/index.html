@@ -29,6 +29,20 @@ html.has-scroll-nav header{position:fixed;inset:0 0 auto;z-index:15;visibility:h
 .launch-badge{padding:.15rem .38rem;border-radius:.3rem;font-size:.7rem;font-weight:850;white-space:nowrap}
 .launch-done{background:#274744;color:#d4ffec}.launch-now{background:#ffdb49;color:#121b3b}
 @media(max-width:25rem){.launch-steps li{grid-template-columns:1.5rem minmax(0,1fr);column-gap:.45rem;row-gap:.24rem}.launch-badge{grid-column:2;justify-self:start}}
+
+/* A full-bleed track ribbon inspired by racing-program layouts. */
+.course-showcase{position:relative;isolation:isolate;overflow:hidden;padding:clamp(2.7rem,6vw,5rem) 0 clamp(2.1rem,5vw,4.5rem);background:#fbfcff}
+.course-showcase::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-conic-gradient(#0755bf09 0 25%,transparent 0 50%) 0 0/3.5rem 3.5rem;mask-image:linear-gradient(110deg,#000,transparent 90%);pointer-events:none}
+.course-showcase h2{text-align:center;color:var(--blue);font-weight:950;font-style:italic;margin:0 0 clamp(1.25rem,3vw,2.5rem)}
+.course-lead{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(1rem,3vw,2.75rem)}
+.course-banner{clip-path:polygon(0 0,100% 0,calc(100% - 1.65rem) 100%,0 100%);background:repeating-conic-gradient(#0755bf 0 25%,#174b9c 0 50%) 0 0/2.45rem 2.45rem;color:#fff;padding:.78em 2rem .78em 1rem;text-align:right;font-size:clamp(1.25rem,3.35vw,2.7rem);font-weight:950;font-style:italic;letter-spacing:-.045em;line-height:1.05}
+.course-lead p{max-width:29ch;margin:0;padding-inline-end:1.2rem;font-size:clamp(1rem,1.9vw,1.3rem);font-weight:800;line-height:1.3}
+.course-ribbon{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:104%;margin:clamp(2.8rem,8vw,8.75rem) -2%;transform:skewY(-5deg);border-block:.3rem solid white;box-shadow:0 .55rem 0 #101f4c14}
+.course-ribbon figure{position:relative;isolation:isolate;overflow:hidden;margin:0;min-width:0;height:clamp(12rem,28vw,27rem);background:#162d55}
+.course-ribbon figure+figure{border-inline-start:.18rem solid white}
+.course-ribbon img{display:block;position:absolute;inset:-20% 0;height:140%;width:100%;object-fit:cover;object-position:var(--crop,50% 50%);transform:skewY(5deg)}
+.course-ribbon figcaption{position:absolute;bottom:.8rem;left:clamp(.8rem,4vw,3.5rem);padding:.27rem .65rem;background:#101e40;color:white;font-size:clamp(.76rem,2.5vw,1rem);font-weight:900;transform:skewY(5deg)}
+@media(max-width:36rem){.course-lead{grid-template-columns:1fr;gap:.75rem}.course-banner{width:calc(100% - 1.2rem);text-align:left;padding-inline-start:max(1rem,calc((100vw - 72rem)/2))}.course-lead p{padding-inline:1rem}.course-ribbon{margin-block:2.5rem 1.5rem}}
 </style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
@@ -48,6 +62,18 @@ html.has-scroll-nav header{position:fixed;inset:0 0 auto;z-index:15;visibility:h
 <p>SpaghettiKartTour brings Mario Kart 64’s courses and handling to Android, with touch-first racing and menus sized for a phone. It’s built on SpaghettiKart and plays directly on Android without a separate emulator.</p>
 <p>You’ll need a ROM dump from your own legally acquired copy of Mario Kart 64. This is an unofficial fan project, not a Nintendo release.</p>
 <a href="https://github.com/JPLuker/SpaghettiKartTour">View the source on GitHub ↗</a></div><div class="section-track jungle-track" aria-hidden="true"><img src="assets/classic/dk-jungle-parkway.jpg" alt="" width="904" height="672" loading="lazy" decoding="async"></div></div></section>
+
+<section id="courses" class="course-showcase" aria-labelledby="courses-title">
+ <h2 id="courses-title" class="wrap">The courses</h2>
+ <div class="course-lead">
+  <div class="course-banner">Race the classics</div>
+  <p>From jungle bends to rush-hour traffic, revisit the original Mario Kart 64 courses on Android.</p>
+ </div>
+ <div class="course-ribbon">
+  <figure style="--crop:53% 58%"><img src="assets/classic/dk-jungle-parkway.jpg" alt="" width="904" height="672" loading="lazy" decoding="async"><figcaption>D.K. Jungle Parkway</figcaption></figure>
+  <figure style="--crop:50% 48%"><img src="assets/classic/toads-turnpike-pixel-finish.png" alt="" width="918" height="2048" loading="lazy" decoding="async"><figcaption>Toad’s Turnpike</figcaption></figure>
+ </div>
+</section>
 <section id="roadmap" aria-labelledby="roadmap-title"><div class="wrap"><div class="section-track night-track" aria-hidden="true"><img src="assets/classic/toads-turnpike-pixel-finish.png" alt="" width="918" height="2048" loading="lazy" decoding="async"></div><div class="roadmap-copy"><h2 id="roadmap-title">Road to launch</h2>
 <p class="launch-status">Core racing is playable in testing. No public release date yet.</p>
 <ol class="launch-steps" aria-label="Launch milestones">
