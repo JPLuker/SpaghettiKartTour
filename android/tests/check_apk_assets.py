@@ -5,6 +5,9 @@ from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[2]
 with ZipFile(sys.argv[1]) as apk:
+    for name in apk.namelist():
+        if name.endswith(("/touchcontrol_overlay.xml", "/ic_stick.xml", "/ic_trigger_button_left.xml")):
+            raise ValueError(f"Legacy touch controller packaged: {name}")
     recipes = [root / "config.yml"]
     for folder in ("yamls", "meta"):
         recipes.extend(path for path in (root / folder).rglob("*") if path.is_file())

@@ -398,9 +398,9 @@ void read_controllers(void) {
     // osRecvMesg(&gSIEventMesgQueue, &msg, OS_MESG_BLOCK);
     osContGetReadData(gControllerPads);
 #ifdef __ANDROID__
-    android_tour_poll(gGamestate == RACING && gRaceState == RACE_IN_PROGRESS && !gIsGamePaused &&
-                      gDemoMode == DEMO_MODE_INACTIVE && (gPlayerOne->type & PLAYER_HUMAN) &&
-                      !(gPlayerOne->type & (PLAYER_CPU | PLAYER_CINEMATIC_MODE)),
+    android_tour_poll(gGamestate == RACING && !gIsGamePaused && gDemoMode == DEMO_MODE_INACTIVE &&
+                      (gRaceState == RACE_SETUP || gRaceState == RACE_STAGING ||
+                       gRaceState == RACE_IN_PROGRESS),
                       &gControllerPads[0].button, &gControllerPads[0].stick_x, &gControllerPads[0].stick_y);
 #endif
     update_controller(0);

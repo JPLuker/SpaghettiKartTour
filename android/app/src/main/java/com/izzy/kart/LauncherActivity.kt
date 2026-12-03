@@ -1,6 +1,9 @@
 package com.izzy.kart
 
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
@@ -30,6 +33,8 @@ class LauncherActivity : ComponentActivity() {
 
     private lateinit var status: TextView
     private lateinit var chooseButton: Button
+    private lateinit var percent: TextView
+    private lateinit var heading: TextView
     private lateinit var progress: ProgressBar
 
     private val pickRom =
@@ -39,6 +44,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TourSettings(this).orient()
         buildUi()
         prepare()
     }
@@ -73,38 +79,77 @@ class LauncherActivity : ComponentActivity() {
     }
 
     private fun buildUi() {
-        val padding = (24 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply {
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (density * value).toInt()
+        val yellow = Color.rgb(255, 213, 61)
+        fun label(value: String, size: Float, color: Int) = TextView(this).apply {
+            text = value
+            textSize = size
+            setTextColor(color)
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(15, 35, 48), Color.rgb(7, 14, 23)))
+        }
+        val center = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+        }
+        val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(padding, padding, padding, padding)
-            setBackgroundColor(Color.rgb(8, 16, 28))
+            setPadding(dp(24), dp(18), dp(24), dp(18))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.rgb(24, 39, 51))
+                setStroke(dp(1), Color.rgb(57, 77, 89))
+            }
         }
-
-        status = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 16f
-            gravity = Gravity.CENTER
+        val brand = label("SPAGHETTI KART  /  TOUR", 13f, yellow).apply {
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = .12f
         }
+        card.addView(brand)
+        heading = label("Prepare your game", 31f, Color.WHITE).apply {
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            setPadding(0, dp(10), 0, dp(4))
+        }
+        card.addView(heading)
+        status = label("", 16f, Color.rgb(215, 227, 230))
+        card.addView(status)
+        percent = label("", 19f, yellow).apply {
+            typeface = Typeface.MONOSPACE
+            setPadding(0, dp(10), 0, 0)
+        }
+        card.addView(percent)
+        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progressTintList = ColorStateList.valueOf(yellow)
+            indeterminateTintList = ColorStateList.valueOf(yellow)
+        }
+        card.addView(progress, LinearLayout.LayoutParams(-1, dp(10)))
         chooseButton = Button(this).apply {
-            text = getString(R.string.launcher_choose_rom)
+            text = "Choose ROM"
+            setTextColor(Color.BLACK)
+            backgroundTintList = ColorStateList.valueOf(yellow)
             setOnClickListener { pickRom.launch(arrayOf("*/*")) }
         }
-        progress = ProgressBar(this).apply { visibility = View.GONE }
-
-        // The failure messages can run long, and the launcher is fixed to
-        // landscape, so let the text scroll rather than push the button away.
-        val scroller = ScrollView(this).apply {
-            addView(
-                status,
-                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            )
+        val actions = LinearLayout(this).apply { gravity = Gravity.END }
+        actions.addView(Button(this).apply {
+            text = "Settings"
+            setOnClickListener { TourSettings(this@LauncherActivity).show() }
+        })
+        actions.addView(chooseButton)
+        card.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        center.addView(card, LinearLayout.LayoutParams(minOf(dp(560), resources.displayMetrics.widthPixels - dp(40)), -2))
+        scroll.addView(center)
+        scroll.addOnLayoutChangeListener { _, l, _, r, _, _, _, _, _ ->
+            val width = minOf(dp(560), r - l - dp(40))
+            if (width > 0 && card.layoutParams.width != width) {
+                card.layoutParams = card.layoutParams.apply { this.width = width }
+            }
         }
-
-        root.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(chooseButton)
-        root.addView(progress)
-        setContentView(root)
+        setContentView(scroll)
     }
 
     private fun importRom(uri: Uri) {
@@ -153,12 +198,30 @@ class LauncherActivity : ComponentActivity() {
     private fun extractRom() {
         setBusy(true, getString(R.string.launcher_extracting))
 
+        heading.text = "Build game archive"
+        progress.isIndeterminate = false
+        percent.visibility = View.VISIBLE
+        percent.text = "0%"
+        progress.progress = 0
         thread(name = "mk64-extract") {
-            val error = GameAssets.generateGameArchive(this)
+            val error = runCatching {
+                GameAssets.generateGameArchive(this) { value ->
+                    runOnUiThread {
+                        if (progress.progress < value && percent.visibility == View.VISIBLE) {
+                            progress.progress = value
+                            percent.text = if (value == 99) "99%" else "$value% · recipes read"
+                            if (value == 99) status.text = "Finishing the game archive…"
+                        }
+                    }
+                }
+            }.getOrElse { it.message ?: "Extraction failed." }
 
             runOnUiThread {
                 if (error == null) {
-                    startGame()
+                    progress.progress = 100
+                    percent.text = "100%"
+                    status.text = "Ready to race."
+                    progress.postDelayed({ if (!isFinishing && !isDestroyed) startGame() }, 450)
                 } else {
                     setBusy(false, "$error\n\n$romInstructions")
                 }
@@ -166,12 +229,10 @@ class LauncherActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Both long-running steps keep the screen awake: the extraction has no
-     * progress to report and can outlast the display timeout, and being killed
-     * part-way through leaves a truncated archive behind.
-     */
     private fun setBusy(busy: Boolean, message: String) {
+        heading.text = if (busy) "Prepare your game" else "Import your ROM"
+        percent.visibility = View.GONE
+        progress.isIndeterminate = true
         status.text = message
         chooseButton.isEnabled = !busy
         progress.visibility = if (busy) View.VISIBLE else View.GONE
@@ -189,10 +250,7 @@ class LauncherActivity : ComponentActivity() {
 
     /** Spelled out from the real path so debug builds don't point at the release one. */
     private val romInstructions: String
-        get() = "Select your own Mario Kart 64 (USA) .z64 ROM. It is verified, kept in this app's " +
-            "private storage and converted into the game's asset archive on this device — no " +
-            "game data ships with the app.\n\n" +
-            "Mods go in ${GameAssets.modsDir(this)}."
+        get() = "Choose your Mario Kart 64 (USA) .z64 file. The game assets are extracted once, on this device."
 
     private companion object {
         const val COPY_BUFFER_BYTES = 1 shl 17

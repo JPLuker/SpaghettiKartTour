@@ -105,9 +105,23 @@ object GameAssets {
      * a minute or more on older hardware. Returns an error message, or null on
      * success.
      */
-    fun generateGameArchive(context: Context): String? {
+    fun generateGameArchive(context: Context, progress: (Int) -> Unit): String? {
         val dir = gameDir(context)
-        return nativeGenerateGameArchive(romFile(context).absolutePath, dir.absolutePath, dir.absolutePath)
+        val tracker = ExtractionProgress(File(dir, "yamls/us"), progress)
+        if (!tracker.hasRecipes) return "No extraction recipes found."
+        val staging = File(dir, ".tour-extraction")
+        return try {
+            if (staging.exists() && !staging.deleteRecursively()) return "Could not clear the incomplete extraction."
+            if (!staging.mkdir()) return "Could not create the extraction folder."
+            tracker.start()
+            val error = nativeGenerateGameArchive(romFile(context).absolutePath, dir.absolutePath, staging.absolutePath)
+            if (error != null) error
+            else if (!File(staging, GAME_ARCHIVE).renameTo(gameArchive(context))) "Could not save the game archive."
+            else null
+        } finally {
+            tracker.stop()
+            staging.deleteRecursively()
+        }
     }
 
     fun sha1Of(file: File): String {

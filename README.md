@@ -111,13 +111,15 @@ Maintainers: [MegaMech](https://www.github.com/MegaMech), [Coco](https://www.git
 
 ## Android Tour controls
 
-In a race, drag horizontally on the left half of the landscape screen to steer.
-The kart accelerates automatically. Assisted drift engages on a sharp turn and
-releases when you straighten the stick or lift your finger. Tap the right half
-to use an item normally, or swipe up or down there to aim compatible items.
-You can steer and use an item with different fingers.
+Drag horizontally anywhere during a race to steer. The yellow marker above your
+finger shows steering input. The kart accelerates automatically. A sharp turn
+engages assisted drift. Choose **Settings → Drifting → Manual drift** to hold
+the **Drift** button yourself. Tap to use an item or flick vertically to aim.
+A second finger can use items while the first steers.
 
-Open **Menu → Controls** to switch between assisted drift, manual drift, and
-the traditional controller. In manual mode, hold **Drift** with your right
-thumb while steering, then release it to finish the drift. **Start** still
-pauses the race. Menus use the traditional controls in all three modes.
+Swipe through the game menus, tap to confirm, and use **Back** to go up a level.
+**Start** and **Pause** are available at the top. **Settings** includes touch
+navigation, physical controller input, mods, saves, and screen orientation.
+Landscape is the default. Portrait centers the game above a full-screen gesture
+surface. The first-run importer accepts a Mario Kart 64 (USA) .z64 ROM and shows
+recipe-reading progress through 99%, then 100% after the archive is saved.

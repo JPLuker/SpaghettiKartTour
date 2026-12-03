@@ -1,391 +1,114 @@
 package com.izzy.kart
 
-import android.app.AlertDialog
-import android.annotation.SuppressLint
-import android.content.Intent
-import android.content.SharedPreferences
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.KeyEvent
-import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.FrameLayout
-import android.widget.ImageView
+import android.widget.*
 import org.libsdl.app.SDLActivity
-import kotlin.math.sqrt
 
-/**
- * The game itself, plus the on-screen controller drawn over the SDL surface.
- *
- * The overlay drives a virtual SDL joystick (see src/port/android/AndroidBridge.cpp)
- * rather than synthesising input events, so it goes through libultraship's normal
- * controller mapping and can be remapped in-game like any other pad.
- *
- * [LauncherActivity] guarantees mk64.o2r exists before this activity starts.
- */
 class MainActivity : SDLActivity() {
-
-    private lateinit var preferences: SharedPreferences
-    private lateinit var modsButton: Button
-
-    private lateinit var group: ViewGroup
-    private val gesture = TourGesture()
-    private var mode = 1
-    private var manualDrift = false
-    private var tourActive = false
+    private lateinit var settings: TourSettings
+    private lateinit var surface: GestureSurface
+    private lateinit var drift: Button
+    private lateinit var back: Button
+    private lateinit var start: Button
+    private var driving = false
+    private var manualHeld = false
     private var resumed = false
-
-    private external fun isTourRace(): Boolean
-    private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int)
-
-    private var controlsEnabled = true
-    private var menuOpen = false
-    private var controlsHidden = false
-
+    private val gesture = TourGesture()
     private val handler = Handler(Looper.getMainLooper())
-    private val menuWatcher = object : Runnable {
-        override fun run() {
-            syncMenuState()
-            handler.postDelayed(this, MENU_POLL_MS)
-        }
+    private val watcher = object : Runnable {
+        override fun run() { refresh(); handler.postDelayed(this, 60) }
     }
-
-    // org/libsdl/app is kept byte-identical to the SDL release libultraship
-    // pins, so the game library is named here rather than patched in there.
-    // SDLActivity refuses to start if the Java glue and libSDL2.so disagree on
-    // their version, so both have to move together.
-    override fun getLibraries(): Array<String> = arrayOf("SDL2", "Spaghettify")
-
-    private external fun attachController()
-    private external fun detachController()
-    private external fun setButton(button: Int, value: Boolean)
-    private external fun setAxis(axis: Int, value: Short)
+    private external fun isTourRace(): Boolean
     private external fun isMenuOpen(): Boolean
+    private external fun menuAction(button: Int)
+    private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int)
+    override fun getLibraries() = arrayOf("SDL2", "Spaghettify")
+    override fun setOrientationBis(w: Int, h: Int, resizable: Boolean, hint: String?) = settings.orient()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        preferences = getSharedPreferences(PREFS, MODE_PRIVATE)
+        settings = TourSettings(this)
         super.onCreate(savedInstanceState)
-        mode = preferences.getInt("tourMode", 1)
-        setupControllerOverlay()
-        attachController()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        resumed = true
-        // Re-sync immediately as well as on the timer, so coming back from the
-        // mods manager never leaves the overlay showing a stale menu state.
-        syncMenuState()
-        handler.removeCallbacks(menuWatcher)
-        handler.postDelayed(menuWatcher, MENU_POLL_MS)
-    }
-
-    override fun onPause() {
-        handler.removeCallbacks(menuWatcher)
-        resumed = false
-        syncTour()
-        releaseAllInputs()
-        super.onPause()
-    }
-
-    override fun onDestroy() {
-        handler.removeCallbacks(menuWatcher)
-        detachController()
-        super.onDestroy()
-    }
-
-    /**
-     * Mirrors the engine's menu state onto the overlay.
-     *
-     * The menu is not only driven by the on-screen Menu button: a physical
-     * keyboard, a gamepad, or the menu dismissing itself all change it without
-     * the overlay hearing about it. Tracking it with a local flag drifted out
-     * of sync and left the controls dead with the Mods button stuck on screen,
-     * so the engine is asked instead.
-     */
-    private fun syncMenuState() {
-        val open = runCatching { isMenuOpen() }.getOrDefault(false)
-        if (open == menuOpen) {
-            syncTour()
-            return
+        settings.orient()
+        val overlay = FrameLayout(this)
+        surface = GestureSurface(this, gesture, { driving }, ::send, ::menuAction)
+        overlay.addView(surface, FrameLayout.LayoutParams(-1, -1))
+        fun action(label: String, gravity: Int, onTap: () -> Unit): Button {
+            return Button(this).apply {
+                text = label
+                isAllCaps = false
+                isFocusable = false
+                alpha = .84f
+                setOnClickListener { onTap() }
+                overlay.addView(this, FrameLayout.LayoutParams(-2, -2, gravity))
+            }
         }
-
-        menuOpen = open
-        controlsEnabled = !open
-        // Managing mods is a settings action, so it stays out of reach until
-        // the menu is up.
-        modsButton.visibility = if (open) View.VISIBLE else View.GONE
-
-        group.findViewById<View>(R.id.tourMode).visibility = modsButton.visibility
-        syncTour()
-        if (open) {
-            releaseAllInputs()
+        action("Settings", Gravity.TOP or Gravity.END) {
+            settings.show {
+                onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE)
+                handler.postDelayed({ onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE) }, 120)
+            }
         }
-    }
-
-    /**
-     * Clears anything the overlay was holding down. Without this, opening the
-     * menu mid-input leaves that button or stick stuck on in the virtual pad,
-     * because the touch listeners stop reporting once controls are disabled.
-     */
-    private fun releaseAllInputs() {
-        for (button in intArrayOf(
-            ControllerButtons.BUTTON_A, ControllerButtons.BUTTON_B,
-            ControllerButtons.BUTTON_X, ControllerButtons.BUTTON_Y,
-            ControllerButtons.BUTTON_LB, ControllerButtons.BUTTON_RB,
-            ControllerButtons.BUTTON_START, ControllerButtons.BUTTON_BACK,
-            ControllerButtons.AXIS_RT
-        )) {
-            setButton(button, false)
-        }
-        for (axis in intArrayOf(
-            ControllerButtons.AXIS_LX, ControllerButtons.AXIS_LY,
-            ControllerButtons.AXIS_RX, ControllerButtons.AXIS_RY
-        )) {
-            setAxis(axis, 0)
-        }
-    }
-
-    private fun setupControllerOverlay() {
-        val inflater = getSystemService(LAYOUT_INFLATER_SERVICE) as LayoutInflater
-        val overlay = inflater.inflate(R.layout.touchcontrol_overlay, null).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
+        start = action("Start", Gravity.TOP or Gravity.START) { menuAction(0x1000) }
+        back = action("Back", Gravity.BOTTOM or Gravity.START) { menuAction(0x4000) }
+        drift = action("Drift", Gravity.BOTTOM or Gravity.END) {}
+        drift.setOnTouchListener { view, e ->
+            manualHeld = e.actionMasked != MotionEvent.ACTION_UP && e.actionMasked != MotionEvent.ACTION_CANCEL
+            view.isPressed = manualHeld
+            send()
+            true
         }
         findViewById<ViewGroup>(android.R.id.content).addView(overlay)
-
-        val buttonGroup = overlay.findViewById<ViewGroup>(R.id.button_group)
-
-        group = buttonGroup
-        setupTour()
-        overlay.bindButton(R.id.buttonA, ControllerButtons.BUTTON_A)
-        overlay.bindButton(R.id.buttonB, ControllerButtons.BUTTON_B)
-        overlay.bindButton(R.id.buttonX, ControllerButtons.BUTTON_X)
-        overlay.bindButton(R.id.buttonY, ControllerButtons.BUTTON_Y)
-        overlay.bindButton(R.id.buttonLB, ControllerButtons.BUTTON_LB)
-        overlay.bindButton(R.id.buttonRB, ControllerButtons.BUTTON_RB)
-        overlay.bindButton(R.id.buttonZ, ControllerButtons.AXIS_RT)
-        overlay.bindButton(R.id.buttonStart, ControllerButtons.BUTTON_START)
-        overlay.bindButton(R.id.buttonBack, ControllerButtons.BUTTON_BACK)
-
-        // The C buttons sit on the right stick, which is how the N64 pad is
-        // mapped, so the d-pad cluster drives that axis rather than the d-pad.
-        overlay.bindAxisButton(R.id.buttonDpadUp, ControllerButtons.AXIS_RY, positive = false)
-        overlay.bindAxisButton(R.id.buttonDpadDown, ControllerButtons.AXIS_RY, positive = true)
-        overlay.bindAxisButton(R.id.buttonDpadLeft, ControllerButtons.AXIS_RX, positive = false)
-        overlay.bindAxisButton(R.id.buttonDpadRight, ControllerButtons.AXIS_RX, positive = true)
-
-        modsButton = overlay.findViewById(R.id.buttonMods)
-        modsButton.setOnClickListener { startActivity(Intent(this, ModsActivity::class.java)) }
-
-        setupMenuButton(overlay.findViewById(R.id.buttonMenu))
-        setupJoystick(overlay.findViewById(R.id.left_joystick), overlay.findViewById(R.id.left_joystick_knob))
-        setupToggleButton(overlay.findViewById(R.id.buttonToggle), buttonGroup)
-    }
-
-    private fun syncTour() {
-        if (!::group.isInitialized) return
-        val active = resumed && hasWindowFocus() && !menuOpen && !controlsHidden && mode != 0 && isTourRace()
-        if (tourActive == active) return
-        tourActive = active
-        gesture.reset()
-        manualDrift = false
-        releaseAllInputs()
-        for (id in intArrayOf(R.id.imageView, R.id.left_joystick, R.id.buttonA, R.id.buttonB, R.id.buttonX, R.id.buttonY,
-            R.id.buttonLB, R.id.buttonRB, R.id.buttonZ, R.id.buttonBack, R.id.buttonDpadUp,
-            R.id.buttonDpadDown, R.id.buttonDpadLeft, R.id.buttonDpadRight)) {
-            group.findViewById<View>(id).visibility = if (active) View.GONE else View.VISIBLE
-        }
-        group.findViewById<View>(R.id.tourSurface).visibility = if (active) View.VISIBLE else View.GONE
-        group.findViewById<View>(R.id.tourDrift).visibility = if (active && mode == 2) View.VISIBLE else View.GONE
-        sendTour()
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        syncTour()
-    }
-
-    private fun sendTour(item: Int = TourGesture.NONE) {
-        updateTour(tourActive, gesture.steer, if (mode == 1) gesture.assistedDrift else manualDrift, item)
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun setupTour() {
-        group.findViewById<Button>(R.id.tourMode).setOnClickListener {
-            AlertDialog.Builder(this).setTitle(R.string.tour_controls)
-                .setSingleChoiceItems(R.array.tour_modes, mode) { dialog, choice ->
-                    mode = choice
-                    preferences.edit().putInt("tourMode", mode).apply()
-                    dialog.dismiss()
-                }.show()
-        }
-        group.findViewById<View>(R.id.tourDrift).setOnTouchListener { view, event ->
-            if (!tourActive) return@setOnTouchListener false
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> manualDrift = true
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> manualDrift = false
-            }
-            view.isPressed = manualDrift
-            sendTour()
-            true
-        }
-        group.findViewById<View>(R.id.tourSurface).setOnTouchListener { view, event ->
-            if (!tourActive) return@setOnTouchListener false
-            val scale = minOf(view.width, view.height).coerceAtLeast(1).toFloat()
-            val index = event.actionIndex
-            val id = event.getPointerId(index)
-            var item = TourGesture.NONE
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> gesture.down(id,
-                    event.getX(index) / scale, event.getY(index) / scale, event.getX(index) >= view.width / 2f)
-                MotionEvent.ACTION_MOVE -> for (i in 0 until event.pointerCount) {
-                    gesture.move(event.getPointerId(i), event.getX(i) / scale)
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> item = gesture.up(id, event.getY(index) / scale)
-                MotionEvent.ACTION_CANCEL -> gesture.reset()
-            }
-            sendTour(item)
-            true
-        }
-    }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun View.bindButton(id: Int, button: Int) {
-        val view = findViewById<Button>(id)
-        view.setOnTouchListener { _, event ->
-            if (!controlsEnabled) return@setOnTouchListener false
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    setButton(button, true)
-                    view.isPressed = true
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    setButton(button, false)
-                    view.isPressed = false
-                    true
-                }
-                else -> false
+        mLayout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val height = if (mLayout.height > mLayout.width) mLayout.width * 3 / 4 else -1
+            val params = mSurface.layoutParams as RelativeLayout.LayoutParams
+            if (params.height != height) {
+                params.width = -1
+                params.height = height
+                params.addRule(RelativeLayout.CENTER_IN_PARENT)
+                mSurface.layoutParams = params
             }
         }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun View.bindAxisButton(id: Int, axis: Int, positive: Boolean) {
-        val view = findViewById<Button>(id)
-        val pressed = if (positive) Short.MAX_VALUE else Short.MIN_VALUE
-        view.setOnTouchListener { _, event ->
-            if (!controlsEnabled) return@setOnTouchListener false
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    setAxis(axis, pressed)
-                    view.isPressed = true
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    setAxis(axis, 0)
-                    view.isPressed = false
-                    true
-                }
-                else -> false
-            }
+    private fun refresh() {
+        if (!::surface.isInitialized) return
+        val active = resumed && hasWindowFocus()
+        val port = active && isMenuOpen()
+        val race = active && !port && isTourRace()
+        val touchRace = race && settings.touchRacing
+        if (touchRace != driving || !active) {
+            gesture.reset()
+            manualHeld = false
+            surface.clear()
         }
+        driving = touchRace
+        surface.visibility = if (active && !port && (touchRace || (!race && settings.touchMenus))) View.VISIBLE else View.GONE
+        drift.visibility = if (touchRace && settings.manual) View.VISIBLE else View.GONE
+        back.visibility = if (active && !race && !port && settings.touchMenus) View.VISIBLE else View.GONE
+        start.visibility = if (active && !port && (touchRace || (!race && settings.touchMenus))) View.VISIBLE else View.GONE
+        val label = if (race) "Pause" else "Start"
+        if (start.text != label) start.text = label
+        send()
     }
 
-    /**
-     * Escape opens libultraship's menu. While it is up the overlay stops
-     * feeding the virtual pad so taps land on the menu instead of the game.
-     */
-    @SuppressLint("ClickableViewAccessibility")
-    private fun setupMenuButton(button: Button) {
-        button.setOnTouchListener { _, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE)
-                    button.isPressed = true
-                    // Don't assume this opened or closed the menu — syncMenuState
-                    // picks up whatever the engine actually did.
-                    true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE)
-                    button.isPressed = false
-                    true
-                }
-                else -> false
-            }
-        }
+    private fun send(item: Int = TourGesture.NONE) {
+        updateTour(driving, gesture.steer, if (settings.manual) manualHeld else gesture.assistedDrift, item)
     }
 
-    private fun setupToggleButton(button: Button, group: ViewGroup) {
-        controlsHidden = preferences.getBoolean(KEY_CONTROLS_HIDDEN, false)
-        group.visibility = if (controlsHidden) View.INVISIBLE else View.VISIBLE
-
-        button.setOnClickListener {
-            releaseAllInputs()
-            controlsHidden = !controlsHidden
-            syncTour()
-            group.visibility = if (controlsHidden) View.INVISIBLE else View.VISIBLE
-            preferences.edit().putBoolean(KEY_CONTROLS_HIDDEN, controlsHidden).apply()
-        }
+    override fun onResume() { super.onResume(); resumed = true; handler.post(watcher) }
+    override fun onPause() {
+        resumed = false
+        handler.removeCallbacks(watcher)
+        menuAction(0)
+        refresh()
+        super.onPause()
     }
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun setupJoystick(joystick: FrameLayout, knob: ImageView) {
-        joystick.post {
-            val centerX = joystick.width / 2f
-            val centerY = joystick.height / 2f
-            val maxRadius = joystick.width / 2f - knob.width / 2f
-
-            fun recenter() {
-                knob.x = centerX - knob.width / 2f
-                knob.y = centerY - knob.height / 2f
-            }
-
-            joystick.setOnTouchListener { _, event ->
-                if (!controlsEnabled) return@setOnTouchListener false
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
-                        var deltaX = event.x - centerX
-                        var deltaY = event.y - centerY
-                        val distance = sqrt(deltaX * deltaX + deltaY * deltaY)
-                        if (distance > maxRadius) {
-                            val scale = maxRadius / distance
-                            deltaX *= scale
-                            deltaY *= scale
-                        }
-
-                        knob.x = centerX + deltaX - knob.width / 2f
-                        knob.y = centerY + deltaY - knob.height / 2f
-
-                        setAxis(ControllerButtons.AXIS_LX, (deltaX / maxRadius * Short.MAX_VALUE).toInt().toShort())
-                        setAxis(ControllerButtons.AXIS_LY, (deltaY / maxRadius * Short.MAX_VALUE).toInt().toShort())
-                        true
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        recenter()
-                        setAxis(ControllerButtons.AXIS_LX, 0)
-                        setAxis(ControllerButtons.AXIS_LY, 0)
-                        true
-                    }
-                    else -> false
-                }
-            }
-        }
-    }
-
-    private companion object {
-        const val PREFS = "com.izzy.kart.prefs"
-        const val KEY_CONTROLS_HIDDEN = "controlsHidden"
-
-        /** Fast enough to feel immediate on a menu toggle, cheap enough to ignore. */
-        const val MENU_POLL_MS = 150L
-    }
+    override fun onWindowFocusChanged(focus: Boolean) { super.onWindowFocusChanged(focus); refresh() }
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <deque>
 #include <libultra/os.h>
 
 // Accessed under the JNI bridge's mutex. The game consumes one sample per
@@ -21,8 +22,25 @@ class TourPad {
         }
     }
 
+    void menuAction(uint16_t button) {
+        if (!button) {
+            pending.clear();
+            release = false;
+        } else if (pending.size() < 8) {
+            pending.push_back(button);
+        }
+    }
+
     void poll(bool inRace, uint16_t& buttons, int8_t& x, int8_t& y) {
+        if (racing != inRace) menuAction(0);
         racing = inRace;
+        if (release) {
+            release = false;
+        } else if (!pending.empty()) {
+            buttons |= pending.front();
+            pending.pop_front();
+            release = true;
+        }
         if (!racing || !enabled) {
             steer = itemFrames = 0;
             drift = false;
@@ -43,6 +61,8 @@ class TourPad {
     }
 
   private:
+    std::deque<uint16_t> pending;
+    bool release = false;
     bool enabled = false;
     bool drift = false;
     int steer = 0;

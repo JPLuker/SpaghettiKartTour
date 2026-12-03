@@ -46,6 +46,7 @@ android {
         applicationId = "com.izzy.kart"
         minSdk = 24
         targetSdk = 36
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 7
         versionName = "2.0.0"
 
@@ -92,7 +93,7 @@ android {
     buildTypes {
         debug {
             isJniDebuggable = true
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".tour.debug"
         }
         release {
             // The APK is almost entirely native code and assets, so shrinking
@@ -134,6 +135,8 @@ kotlin {
 }
 
 dependencies {
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("junit:junit:4.13.2")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.3")
