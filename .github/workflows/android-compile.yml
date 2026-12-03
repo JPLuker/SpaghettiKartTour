@@ -109,8 +109,20 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
+    # The action's default package list still asks for the legacy `tools`
+    # package, which current sdkmanager no longer offers, so it exits 1 before
+    # Gradle runs. Name what the build actually uses instead; keep these in
+    # step with compileSdk, ndkVersion and the CMake version in
+    # android/app/build.gradle.kts.
     - name: Setup Android SDK
       uses: android-actions/setup-android@v3
+      with:
+        packages: >-
+          platform-tools
+          platforms;android-36
+          build-tools;36.0.0
+          ndk;30.0.15729638
+          cmake;3.30.3
 
     - name: Install dependencies
       run: sudo apt-get update && sudo apt-get install -y ninja-build
