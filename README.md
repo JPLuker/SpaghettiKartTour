@@ -10,12 +10,16 @@ This is a native port, not an emulator or a recreation of Mario Kart Tour. Tour 
 
 ## What the touch-first update is built around
 
-- **Steering:** Drag horizontally from either side of the screen. A yellow marker shows your steering input, and the kart accelerates automatically.
-- **Drifting and items:** Hold the Drift button, or swipe down on the arrow beside it for a drift that ends when you straighten out. Tap to use an item or flick vertically to aim a compatible item. A second finger can use items while you steer.
-- **Touch menus:** The game opens straight on the SpaghettiKartTour title (no boot movies or demo races); tap **Play**. Tap a mode, driver, cup or course to pick it, and use on-screen Back and Pause. The old virtual N64 controller overlay is gone, and the Android build is touch-only.
-- **Orientation:** Landscape is the default. Portrait mode gives you a full-screen gesture area below and around the game view.
+- **Steering:** Drag horizontally to steer. The on-track guide shows your heading, and auto-acceleration starts at GO.
+- **Drifting and items:** Hold the Drift button, or swipe down on the arrow beside it for a drift that ends when you straighten out. Steering never hops. Tap to use an item or flick vertically to aim a compatible item; a second finger can use items while you steer.
+- **Touch menus:** The game opens straight on the SpaghettiKartTour title (no boot movies or demo races); tap **Play**. Menus use direct-tap selection with contextual pause, resume and back. The Android release is touch-only by design, with no physical gamepad racing.
+- **Orientation:** Defaults to Follow device and keeps explicit portrait and landscape overrides.
 - **First-run setup:** Pick your own ROM and watch extraction progress. The app reaches 100% after it saves the game archive on-device.
 - **Compatibility:** The project keeps SpaghettiKart's saves and mod support. Save reload, mod loading, and upgrades are part of release testing.
+
+## Planned expansions and achievements
+
+Download community track packs in-game, race them as new Grand Prix cups or pick any installed course for a single Quick Race. Local achievements are planned to work offline without an account. See the [Tour roadmap](docs/TOUR_ROADMAP.md) for scope and testing priorities.
 
 ## Try an Android build
 
