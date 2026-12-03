@@ -106,7 +106,7 @@ final class TourGesture {
         steering.add(x, y, t);
         float lock = FULL_LOCK / Math.max(0.25f, sensitivity);
         float distance = x - steering.downX;
-        steer = Math.round(Math.max(-1f, Math.min(1f, distance / lock)) * 80);
+        steer = stick(distance / lock);
     }
 
     int up(int id, float x, float y, long t) {
@@ -118,6 +118,17 @@ final class TourGesture {
         if (id != itemFinger) return NONE;
         itemFinger = -1;
         return item.release(x, y, t);
+    }
+
+    /**
+     * Drag (as a fraction of full lock) to stick value. Slightly finer near
+     * the middle, so small thumb moves trim a drift's line without jerking it,
+     * and still full lock at the same drag.
+     */
+    static int stick(float t) {
+        float a = Math.min(1f, Math.abs(t));
+        float shaped = 0.6f * a + 0.4f * a * a;
+        return Math.round(Math.signum(t) * shaped * 80);
     }
 
     void reset() {

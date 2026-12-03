@@ -143,6 +143,15 @@ internal object GameSettings {
                 it.startActivity(android.content.Intent(it, SavesActivity::class.java))
                 false
             },
+            Link("Licenses", "Fonts the app ships, and where its scenery comes from.") {
+                val ofl = runCatching { it.assets.open("licenses/Barlow-OFL.txt").bufferedReader().readText() }.getOrDefault("")
+                android.app.AlertDialog.Builder(it).setTitle("Licenses").setMessage(
+                    "Course scenery, driver faces and other Mario Kart 64 art are read from your own game data on " +
+                        "this phone; none of it ships with the app. Icons and buttons are original.\n\n" +
+                        "Barlow fonts: SIL Open Font License 1.1.\n\n$ofl"
+                ).setPositiveButton("OK", null).show()
+                false
+            },
         )),
         Section("Advanced", listOf(
             Header("Rendering"),

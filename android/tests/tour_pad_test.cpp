@@ -116,6 +116,8 @@ int main() {
 
     // Gamepad racing input of every kind is dropped while touch keeps working.
     TourPad mixed;
+    mixed.update(true, -55, false, 2);
+    sample(mixed, true, true);        // already steering when the drift starts
     mixed.update(true, -55, true, 0);
     const uint16_t everything = A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | L_TRIG | START_BUTTON |
                                 U_JPAD | D_JPAD | L_JPAD | R_JPAD | U_CBUTTONS | D_CBUTTONS | L_CBUTTONS | R_CBUTTONS;
@@ -145,26 +147,48 @@ int main() {
     // until the kart straightens out.
     {
         TourPad swipe;
+        int8_t lastX = 0;
         auto r = [&](int steer) {
             swipe.update(true, steer, false, 2);
-            return (sample(swipe, true, true) & R_TRIG) != 0;
+            buttons = 0;
+            int8_t sx = 0, sy = 0;
+            swipe.poll(true, true, false, buttons, sx, sy);
+            lastX = sx;
+            return (buttons & R_TRIG) != 0;
         };
         assert(!r(0));
+        // Swiped while already turning: hops at once, so MK64 starts a drift.
+        r(50);
         swipe.latchDrift();
-        assert(r(0) && r(10));                     // the hop, before turning in
-        for (int frame = 0; frame < 60; ++frame) assert(r(frame % 2 ? 70 : 45)); // drifting
+        assert(r(50));
+        for (int frame = 0; frame < 60; ++frame) assert(r(frame % 2 ? 70 : 45)); // drifting, wiggling
         assert(r(30));                             // easing off is not straight yet
+        // A brief pass through the middle (tight line to wide) keeps the drift.
+        for (int frame = 0; frame < TourPad::CENTERED_FRAMES - 2; ++frame) assert(r(0));
+        assert(r(-30) && r(-40));                  // widening the line: still drifting
         for (int frame = 0; frame < TourPad::CENTERED_FRAMES - 1; ++frame) assert(r(4));
         assert(!r(4));                             // straightened out: released
         assert(!swipe.driftLatched() && !r(70));   // and it stays released
 
-        // A swipe that never turns is only a hop.
+        // Swiped while straight: armed, no hop until the player turns, then hops.
+        r(0);
         swipe.latchDrift();
-        int held = 0;
-        while (r(0) && held < 100) ++held;
-        assert(held == TourPad::UNTURNED_FRAMES);
+        assert(swipe.driftArmed());
+        for (int frame = 0; frame < 5; ++frame) assert(!r(5));
+        assert(r(40));                             // turning: the hop goes out with the stick turned
+        assert(!swipe.driftArmed() && swipe.driftLatched());
+        for (int frame = 0; frame < 20; ++frame) r(60);
+        for (int frame = 0; frame <= TourPad::CENTERED_FRAMES; ++frame) r(0);
+        assert(!swipe.driftLatched());
+
+        // Swiped and never turned: a short plain hop for feedback, then nothing.
+        swipe.latchDrift();
+        int held = 0, polls = 0;
+        while (polls < 60) { if (r(0)) ++held; ++polls; }
+        assert(held == TourPad::HOP_FRAMES && !swipe.driftLatched());
 
         // Holding the button takes over; letting go releases R.
+        r(60);
         swipe.latchDrift();
         assert(r(60));
         swipe.update(true, 60, true, 2);
@@ -221,6 +245,81 @@ int main() {
             sharp.update(true, frame % 2 ? 80 : -80, false, 2);
             assert(!(sample(sharp, true, true) & R_TRIG));
         }
+        // ...and ordinary steering is passed straight through, unsmoothed.
+        TourPad direct;
+        for (int target : { 0, 80, -80, 10, -60 }) {
+            direct.update(true, target, false, 2);
+            int8_t dx = 0, dy = 0;
+            buttons = 0;
+            direct.poll(true, true, false, buttons, dx, dy);
+            assert(dx == target);
+        }
+    }
+
+    // Drift feel: while R is held the stick never jumps more than MAX_STEP a
+    // poll, it still reaches the full range both ways (tighten and widen), and
+    // letting go eases back into ordinary steering over BLEND_FRAMES.
+    {
+        TourPad feel;
+        auto out = [&](int steer, bool held) {
+            feel.update(true, steer, held, 2);
+            buttons = 0;
+            int8_t fx = 0, fy = 0;
+            feel.poll(true, true, false, buttons, fx, fy);
+            return (int) fx;
+        };
+        out(40, false);
+        int prev = out(40, true);
+        assert(prev == 40);                        // no jump on entry
+        int x = prev;
+        for (int frame = 0; frame < 6; ++frame) {  // thumb jumps to full lock
+            x = out(80, true);
+            assert(x - prev <= TourPad::MAX_STEP && x >= prev);
+            prev = x;
+        }
+        assert(x == 80);                           // tightest line reachable
+        for (int frame = 0; frame < 8; ++frame) prev = out(-80, true);
+        assert(prev == -80);                       // widest line reachable
+        // Release with the thumb back at 20: eased, not snapped.
+        int first = out(20, false);
+        assert(first == -80 + TourPad::MAX_STEP);
+        for (int frame = 0; frame < TourPad::BLEND_FRAMES; ++frame) prev = out(20, false);
+        assert(prev == 20);
+        assert(out(-70, false) == -70);            // ordinary steering again: direct
+    }
+
+    // Hold to reverse: B with the stick pulled back, steering live, no
+    // accelerator, no R, and never before GO.
+    {
+        TourPad back;
+        back.update(true, -50, false, 2, true);
+        int8_t bx = 0, by = 0;
+        buttons = 0;
+        back.poll(true, false, false, buttons, bx, by);
+        assert(!(buttons & (A_BUTTON | B_BUTTON)));  // grid: nothing
+        for (int frame = 0; frame < 10; ++frame) {
+            back.update(true, -50, false, 2, true);
+            buttons = 0;
+            back.poll(true, true, false, buttons, bx, by);
+            assert(buttons == B_BUTTON && bx == -50 && by == -80);
+        }
+        back.latchDrift();
+        assert(!back.driftLatched());               // no drifting while reversing
+        back.update(true, 30, false, 2, false);     // release: accelerating again
+        buttons = 0;
+        back.poll(true, true, false, buttons, bx, by);
+        assert(buttons == A_BUTTON && bx == 30 && by == 0);
+        // Cleared by pause, restart and backgrounding.
+        back.update(true, 0, false, 2, true);
+        sample(back, false, false);
+        buttons = 0;
+        back.poll(true, true, false, buttons, bx, by);
+        assert(!(buttons & B_BUTTON));
+        back.update(true, 0, false, 2, true);
+        back.backgroundPause();
+        buttons = 0;
+        back.poll(true, true, false, buttons, bx, by);
+        assert(!(buttons & B_BUTTON));
     }
 
     // Going to the background mid-race: held inputs drop and START goes out,

@@ -736,9 +736,12 @@ void func_80058F78(void) {
             TOUR_HUD_BEGIN(TOUR_HUD_TOP);
             draw_item_window(PLAYER_ONE);
             if (gHUDModes != 2) {
+#ifndef __ANDROID__
                 render_hud_timer(PLAYER_ONE);
                 draw_simplified_lap_count(PLAYER_ONE);
                 func_8004EB38(0);
+#endif
+                // Android draws lap and time itself, in one row with Pause (TourUi).
                 TOUR_HUD_END();
                 if (D_801657E6 != false) {
                     TOUR_HUD_BEGIN(TOUR_HUD_BOTTOM);

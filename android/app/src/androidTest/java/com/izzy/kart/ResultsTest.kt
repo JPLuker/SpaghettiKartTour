@@ -30,10 +30,12 @@ class ResultsTest {
     private fun state(vararg slots: Pair<Int, Int>) =
         TourState(IntArray(TourState.SLOT_COUNT).apply { slots.forEach { (k, v) -> this[k] = v } })
 
-    // Buttons whose whole chain up to the root is visible.
-    private fun buttons(view: View): List<Button> = when {
+    // Labels of the buttons whose whole chain up to the root is visible.
+    private class Shown(val text: String, val view: View) { fun performClick() = view.performClick() }
+    private fun buttons(view: View): List<Shown> = when {
         view.visibility != View.VISIBLE -> emptyList()
-        view is Button -> listOf(view)
+        view is AngledButtonView -> listOf(Shown(view.label, view))
+        view is Button -> listOf(Shown(view.text.toString(), view))
         view is ViewGroup -> (0 until view.childCount).flatMap { buttons(view.getChildAt(it)) }
         else -> emptyList()
     }
@@ -52,13 +54,13 @@ class ResultsTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val ui = ui()
             ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1), false)
-            val next = buttons(ui.root).single { it.text == "Next Race" }
+            val next = buttons(ui.root).single { it.text == "NEXT RACE" }
             next.performClick()
             assertEquals(listOf(S.GOAL_PRESS to S.A), goals)
             assertTrue(buttons(ui.root).any { it.text == "Back" })
 
             ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 3), false)
-            assertTrue(buttons(ui.root).any { it.text == "Continue" })
+            assertTrue(buttons(ui.root).any { it.text == "CONTINUE" })
         }
     }
 
@@ -69,10 +71,10 @@ class ResultsTest {
             val mask = 0b101111
             ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.TIME_TRIALS,
                 TourState.RESULT_OPTIONS to mask, TourState.RESULT_CURSOR to 0), false)
-            val labels = buttons(ui.root).map { it.text.toString() }
-            assertTrue(labels.containsAll(listOf("Retry", "Change course", "Change driver", "Quit", "Save ghost")))
-            assertTrue("Replay" !in labels && "Next Race" !in labels)
-            buttons(ui.root).single { it.text == "Change driver" }.performClick()
+            val labels = buttons(ui.root).map { it.text }
+            assertTrue(labels.toString(), labels.containsAll(listOf("RETRY", "CHANGE COURSE", "CHANGE DRIVER", "QUIT", "SAVE GHOST")))
+            assertTrue("REPLAY" !in labels && "NEXT RACE" !in labels)
+            buttons(ui.root).single { it.text == "CHANGE DRIVER" }.performClick()
             assertEquals(listOf(S.GOAL_RESULT_OPTION to 2), goals)
             goals.clear()
             ui.back()

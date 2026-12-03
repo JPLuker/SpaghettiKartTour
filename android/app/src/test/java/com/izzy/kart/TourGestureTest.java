@@ -21,7 +21,7 @@ public class TourGestureTest {
             for (float end : ends) {
                 gesture.down(7, 0.5f, 0.5f, 0);
                 long t = drag(7, 0.5f, 0.5f, 0.5f + sign * end, 0.5f, 0, 10);
-                int expected = Math.round(Math.min(1f, end / 0.25f) * 80) * sign;
+                int expected = TourGesture.stick(sign * end / 0.25f);
                 assertEquals(expected, gesture.steer);
                 // Holding at the end, then lifting: never an item.
                 int item = gesture.up(7, 0.5f + sign * end, 0.5f, t + 400);
@@ -91,7 +91,21 @@ public class TourGestureTest {
         gesture.sensitivity = 0.5f;
         gesture.down(1, 0.5f, 0.5f, 100);
         gesture.move(1, 0.75f, 0.5f, 116);
-        assertEquals(40, gesture.steer);
+        assertEquals(TourGesture.stick(0.5f), gesture.steer);
+        assertTrue(gesture.steer < 40);            // finer near the middle
+    }
+
+    @Test public void stickCurveIsSmoothMonotonicAndReachesFullLock() {
+        int prev = 0;
+        for (int i = 0; i <= 100; i++) {
+            int v = TourGesture.stick(i / 100f);
+            assertTrue(v >= prev);
+            assertTrue("no jumps", v - prev <= 2);
+            prev = v;
+        }
+        assertEquals(80, TourGesture.stick(1f));
+        assertEquals(-80, TourGesture.stick(-1.5f));
+        assertEquals(0, TourGesture.stick(0f));
     }
 
     @Test public void cancelledAndUnownedFingersCannotFireOrSteer() {

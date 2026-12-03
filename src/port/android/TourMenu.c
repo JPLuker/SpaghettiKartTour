@@ -23,6 +23,7 @@
 #include "code_80057C60.h"
 #include "update_objects.h"
 #include "engine/TrackBrowser.h"
+#include "engine/tracks/Track.h"
 #include <string.h>
 
 extern int android_tour_cup_count(void);
@@ -97,19 +98,50 @@ static int sub_limit(int column) {
     return has_unlocked_extra_mode() ? sGameModePlayerColumnExtra[p][column] : sGameModePlayerColumnDefault[p][column];
 }
 
+const char* android_tour_course_name(void) {
+    Properties* props = CM_GetProps();
+    return (props != NULL) ? props->Name : "";
+}
+
+const char* android_tour_cup_name(void) {
+    const char* name = GetCupName();
+    return name != NULL ? name : "";
+}
+
 // Practice Drive: a Time Trials run on Luigi Raceway (wide and forgiving)
 // with Mario, started straight from the menus. It never reaches the finish:
 // the drive ends after two of the three laps, so no time, record or ghost is
 // saved.
 int gTourPractice = 0;
 
+static int mode_column(int mode) {
+    for (int c = 0; c <= gPlayerModeSelection[0]; c++) {
+        if (gGameModePlayerSelection[0][c] == mode) return c;
+    }
+    return -1;
+}
+
+// One player, the mode and its class (or Time Trials' Begin), set up exactly
+// as the stock Game Select's OK does (setup_game_mode_selected).
+static int start_mode(int mode, int sub, int sounds) {
+    gPlayerCount = 1;
+    gPlayerCountSelection1 = 1;
+    gScreenModeSelection = SCREEN_MODE_1P;
+    int column = mode_column(mode);
+    if (column < 0) return 0;
+    if (mode == GRAND_PRIX && (sub < 0 || sub > sub_limit(column))) return 0;
+    gGameModeMenuColumn[0] = column;
+    gGameModeSubMenuColumn[0][column] = (mode == TIME_TRIALS) ? 0 : sub;
+    gModeSelection = mode;
+    gMainMenuSelection = MAIN_MENU_OK_SELECT;
+    setup_game_mode_selected();
+    if (sounds) play_sound2(SOUND_MENU_OK_CLICKED);
+    return 1;
+}
+
 static void start_practice(void) {
     if (gMenuSelection != START_MENU && gMenuSelection != MAIN_MENU) return;
-    gModeSelection = TIME_TRIALS;
-    gCCSelection = CC_150;
-    gScreenModeSelection = SCREEN_MODE_1P;
-    gPlayerCountSelection1 = 1;
-    gPlayerCount = 1;
+    if (!start_mode(TIME_TRIALS, 0, 0)) return;
     gCharacterSelections[0] = MARIO;
     SelectLuigiRaceway();
     CM_SetCup(GetMushroomCup());
@@ -162,6 +194,19 @@ static void fill_snapshot(int* s, int screen) {
     s[TOUR_SLOT_PRACTICE] = (gTourPractice && gGamestate == RACING) ? 1 : 0;
     s[TOUR_SLOT_HELD_ITEM] = (gGamestate == RACING) ? gPlayerOne->currentItemCopy : 0;
     s[TOUR_SLOT_DRIFTING] = (gGamestate == RACING && (gPlayerOne->effects & DRIFTING_EFFECT)) ? 1 : 0;
+    s[TOUR_SLOT_RACE_STATE] = (gGamestate == RACING) ? gRaceState : 0;
+    if (gGamestate == RACING) {
+        hud_player* hud = &playerHUD[PLAYER_ONE];
+        s[TOUR_SLOT_LAP] = (hud->lapCount >= 3) ? 4 : hud->alsoLapCount + 1;
+        s[TOUR_SLOT_TIME] = (int) hud->someTimer;
+        s[TOUR_SLOT_LAP_TIME] = (hud->blinkTimer != 0) ? (int) hud->someTimer1 : -1;
+        s[TOUR_SLOT_SPEED] = (int) ((gPlayerOne->speed / 18.0f) * 216.0f + 0.5f);
+    } else {
+        s[TOUR_SLOT_SPEED] = 0;
+        s[TOUR_SLOT_LAP] = 0;
+        s[TOUR_SLOT_TIME] = 0;
+        s[TOUR_SLOT_LAP_TIME] = -1;
+    }
     {
         MenuItem* results = NULL;
         s[TOUR_SLOT_RESULT_OPTIONS] = (screen == TOUR_SCREEN_RESULTS) ? result_options(&results) : 0;
@@ -326,6 +371,63 @@ static void apply_goal(int kind, int value, int confirm) {
                 func_8007ABFC(PLAYER_ONE, value);
             }
             return;
+
+        case TOUR_GOAL_START: {
+            if (gMenuSelection != MAIN_MENU) return;
+            int mode = value >> 4, sub = value & 15;
+            if (mode == TIME_TRIALS && sub == 1) {
+                // Records: the stock Data screen, as Time Trials' Data entry opens it.
+                int column = mode_column(TIME_TRIALS);
+                if (column < 0) return;
+                gPlayerCount = 1;
+                gPlayerCountSelection1 = 1;
+                gGameModeMenuColumn[0] = column;
+                gGameModeSubMenuColumn[0][column] = 1;
+                gModeSelection = TIME_TRIALS;
+                gMainMenuSelection = MAIN_MENU_MODE_SUB_SELECT;
+                func_8009E258();
+                play_sound2(SOUND_MENU_DATA);
+                return;
+            }
+            if (start_mode(mode, sub, 1)) func_8009E1C0();
+            return;
+        }
+
+        case TOUR_GOAL_DRIVER_START: {
+            // The stock grid's pick and OK in one: voice, then on to the course screen.
+            if (gMenuSelection != CHARACTER_SELECT_MENU || value < 1 || value > 8) return;
+            if (!is_character_spot_free(value) && gCharacterGridSelections[0] != value) return;
+            gCharacterGridSelections[0] = value;
+            gCharacterSelections[0] = sCharacterGridOrder[value - 1];
+            gCharacterGridIsSelected[0] = true;
+            func_800C90F4(0, 0x2900800e + (gCharacterSelections[0] << 4));
+            gPlayerSelectMenuSelection = PLAYER_SELECT_MENU_OK;
+            func_8009E1C0();
+            play_sound2(0x49008016);
+            return;
+        }
+
+        case TOUR_GOAL_COURSE_START: {
+            // The stock course screen's OK: the cup (and course outside Grand
+            // Prix) set, then the fade into the race.
+            if (gMenuSelection != COURSE_SELECT_MENU) return;
+            int cup = value >> 4, course = (gModeSelection == GRAND_PRIX) ? TRACK_ONE : (value & 15);
+            if (cup < 0 || cup >= android_tour_cup_count()) return;
+            if ((int) GetCupIndex() != cup) android_tour_select_cup(cup);
+            if (course < 0 || course >= (int) GetCupSize()) return;
+            SetCupCursorPosition(course);
+            gCourseIndexInCup = course;
+            D_800DC540 = GetCupIndex();
+            TrackBrowser_SetTrackFromCup();
+            if (gCupSelection >= 0 && gCupSelection < NUM_CUPS) {
+                gCurrentCourseId = gCupCourseOrder[gCupSelection][course];
+            }
+            gSubMenuSelection = SUB_MENU_MAP_SELECT_OK;
+            func_8009E1C0();
+            func_800CA330(0x19);
+            play_sound2(SOUND_MENU_OK_CLICKED);
+            return;
+        }
 
         case TOUR_GOAL_MAIN_BUTTON:
             // The stock menu takes L/R only on its first step.

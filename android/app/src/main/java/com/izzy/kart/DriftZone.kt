@@ -36,41 +36,46 @@ internal class DriftZone(context: Context, private val onSwipe: () -> Unit) : Vi
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textAlign = Paint.Align.CENTER
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        typeface = UiKit.get(context).textBold
         textSize = 12 * density
         setShadowLayer(2 * density, 0f, density, Color.BLACK)
     }
 
-    /** "SWIPE" beside the Drift button, "DRIFT" when it stands alone. */
-    var label = "SWIPE"
+    /**
+     * Need for Speed mobile style: in a race the area draws nothing. Practice
+     * Drive reveals it ([reveal]) with "Swipe ↓ to drift", and lights it
+     * ([registered]) the moment the game reports the drift.
+     */
+    var reveal = false
         set(value) { if (field != value) { field = value; invalidate() } }
-    private var finger = -1
-    private var startX = 0f
-    private var startY = 0f
-    private var fired = false
+    var registered = false
+        set(value) { if (field != value) { field = value; invalidate() } }
 
     init {
         contentDescription = "Swipe down to drift"
     }
 
     override fun onDraw(canvas: Canvas) {
-        // A dashed panel with its label and a double down-chevron: a control,
-        // and nothing like the road guide's arrow on the track.
+        if (!reveal) return
         val inset = 2 * density
         val r = 14 * density
+        fill.color = if (registered) 0xcc2f9e44.toInt() else 0x8817202a.toInt()
         canvas.drawRoundRect(inset, inset, width - inset, height - inset, r, r, fill)
         canvas.drawRoundRect(inset, inset, width - inset, height - inset, r, r, outline)
-        canvas.drawText(label, width / 2f, height * 0.34f, text)
+        text.textSize = 12 * density
+        canvas.drawText(if (registered) "DRIFTING" else "Swipe ↓", width / 2f, height * 0.3f, text)
+        if (!registered) canvas.drawText("to drift", width / 2f, height * 0.48f, text)
         val cx = width / 2f
-        val s = minOf(width, height) * 0.13f
+        val s = minOf(width, height) * 0.11f
         for (k in 0..1) {
-            val cy = height * 0.56f + k * s * 0.9f
+            val cy = height * 0.64f + k * s * 0.9f
             canvas.drawPath(Path().apply {
                 moveTo(cx - s, cy - s * 0.4f)
                 lineTo(cx, cy + s * 0.4f)
                 lineTo(cx + s, cy - s * 0.4f)
             }, chevron)
         }
+        postInvalidateDelayed(100)
     }
 
     override fun performClick(): Boolean { super.performClick(); return true }

@@ -50,6 +50,11 @@ enum TourSlot {
     TOUR_SLOT_PRACTICE,       // 1 while a Practice Drive race is running
     TOUR_SLOT_HELD_ITEM,      // player one's held item (ITEM_* id), 0 for none
     TOUR_SLOT_DRIFTING,       // player one is drifting (DRIFTING_EFFECT)
+    TOUR_SLOT_RACE_STATE,     // gRaceState
+    TOUR_SLOT_LAP,            // player one's lap, 1..3; 4 once finished
+    TOUR_SLOT_TIME,           // race time in hundredths
+    TOUR_SLOT_LAP_TIME,       // the lap just completed, in hundredths, while the game flashes it; -1 otherwise
+    TOUR_SLOT_SPEED,          // player one's speed on the speedometer's scale (speed / 18 * 216), rounded
     TOUR_SLOT_COUNT
 };
 
@@ -70,7 +75,16 @@ enum TourGoalKind {
     TOUR_GOAL_QUIT = 10,         // leave the race or results for Game Select, as the pause menu's Quit does
     TOUR_GOAL_PRACTICE = 11,     // start a Practice Drive from the title or menus
     TOUR_GOAL_PRACTICE_ITEM = 12, // value: ITEM_* id to hand the player during a Practice Drive
+    // Direct game actions from SpaghettiKartTour's own screens: each does what
+    // the stock menu's confirm does, in one step, without moving its cursor.
+    TOUR_GOAL_START = 13,        // value: mode * 16 + sub (GP: class 0..3; TT: 0 Begin, 1 Records) -> driver select
+    TOUR_GOAL_DRIVER_START = 14, // value: grid slot 1..8 -> course select
+    TOUR_GOAL_COURSE_START = 15, // value: cup * 16 + course (course ignored in Grand Prix) -> race
 };
+
+// Course and cup names for the race intro banner (game thread fills them).
+const char* android_tour_course_name(void);
+const char* android_tour_cup_name(void);
 
 typedef struct TourFrame {
     int racing;  // grid, countdown or race, unpaused, player in control

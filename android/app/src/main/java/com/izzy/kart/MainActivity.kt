@@ -17,6 +17,7 @@ class MainActivity : SDLActivity() {
     private val gesture = TourGesture()
     private var driving = false
     private var manualHeld = false
+    private var reverseHeld = false
     private var resumed = false
     private var state = TourState(IntArray(0))
     private val handler = Handler(Looper.getMainLooper())
@@ -28,7 +29,7 @@ class MainActivity : SDLActivity() {
     private external fun menuAction(button: Int)
     private external fun latchDrift()
     private external fun backgroundPause()
-    private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int)
+    private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int, reverse: Boolean)
     private external fun tourState(): IntArray
     private external fun tourGoal(kind: Int, value: Int, confirm: Boolean)
     private external fun nativeChoosePause(option: Int)
@@ -61,6 +62,8 @@ class MainActivity : SDLActivity() {
             if (driving) gesture.reset()
             driving = false
             manualHeld = false
+            reverseHeld = false
+            ui.releaseHeld()
             send()
             return
         }
@@ -70,6 +73,8 @@ class MainActivity : SDLActivity() {
         if (touchRace != driving) {
             gesture.reset()
             manualHeld = false
+            reverseHeld = false
+            ui.releaseHeld()
             ui.surface.clear()
         }
         driving = touchRace
@@ -82,7 +87,7 @@ class MainActivity : SDLActivity() {
         if (item != TourGesture.NONE && driving) ui.itemGesture(item)
         // R (hop/drift) only comes from the Drift button or a swipe in the
         // drift area beside it (latched natively, see swipeDrift); never from steering.
-        updateTour(driving, gesture.steer, settings.driftButton && manualHeld, item)
+        updateTour(driving, gesture.steer, settings.driftButton && manualHeld && !reverseHeld, item, driving && reverseHeld)
     }
 
     // ---- What the touch UI can ask of the game -------------------------------
@@ -127,6 +132,11 @@ class MainActivity : SDLActivity() {
 
         override fun swipeDrift() {
             if (driving && settings.driftSwipe) latchDrift()
+        }
+
+        override fun reverse(held: Boolean) {
+            reverseHeld = held && driving
+            send()
         }
 
         override val driftButton get() = settings.driftButton

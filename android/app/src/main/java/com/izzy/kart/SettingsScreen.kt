@@ -35,6 +35,7 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
     private val line = Color.rgb(0xcf, 0xda, 0xeb)
     private val muted = Color.rgb(0x3b, 0x52, 0x75)
     private val warn = Color.rgb(0x8e, 0x14, 0x28)
+    private val kit = UiKit.get(activity)
     private val gameRunning = runCatching { NativeSettings.available() }.getOrDefault(false)
     // Native writes land a frame later, so the screen keeps its own copy.
     private val values = mutableMapOf<String, Float>()
@@ -63,8 +64,8 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
         header.addView(done)
         header.addView(TextView(activity).apply {
             text = "Settings"
-            textSize = 22f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
+            textSize = 26f
+            typeface = kit.display
             setTextColor(Brand.NAVY)
             setPadding(dp(14), 0, 0, 0)
         })
@@ -154,7 +155,8 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
             when (entry) {
                 is GameSettings.Option -> if (entry.shownIf?.invoke(reader) != false) list.addView(row(entry))
                 is GameSettings.Link -> list.addView(link(entry))
-                is GameSettings.Header -> list.addView(text(entry.label.uppercase(), 13f, Brand.RED, bold = true).apply {
+                is GameSettings.Header -> list.addView(text(entry.label.uppercase(), 15f, Brand.RED).apply {
+                    typeface = kit.display
                     letterSpacing = 0.08f
                     setPadding(dp(4), dp(14), 0, dp(6))
                 })
@@ -294,7 +296,7 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
         text = value
         textSize = size
         setTextColor(color)
-        if (bold) typeface = Typeface.DEFAULT_BOLD
+        typeface = if (bold) kit.textBold else kit.text
     }
 
     private fun rounded(fill: Int, radius: Int, stroke: Int?) = GradientDrawable().apply {
@@ -307,7 +309,7 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
         text = label
         isAllCaps = false
         textSize = 15f
-        typeface = Typeface.DEFAULT_BOLD
+        typeface = kit.textBold
         minHeight = dp(44)
         minimumHeight = dp(44)
         setPadding(dp(14), 0, dp(14), 0)

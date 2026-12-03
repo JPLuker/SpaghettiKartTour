@@ -27,6 +27,15 @@ internal class TourState(private val slots: IntArray) {
     val practice get() = at(PRACTICE) != 0
     val heldItem get() = at(HELD_ITEM)
     val drifting get() = at(DRIFTING) != 0
+    val raceState get() = at(RACE_STATE)
+    /** 1..3 while racing, 4 once finished, 0 outside a race. */
+    val lap get() = at(LAP)
+    /** Race time in hundredths of a second. */
+    val time get() = at(TIME)
+    /** The lap just completed (hundredths) while the game flashes it, else -1. */
+    val lapTime get() = at(LAP_TIME)
+    /** Speed on the speedometer's scale. */
+    val speed get() = at(SPEED)
 
     private fun at(slot: Int) = slots.getOrElse(slot) { 0 }
 
@@ -38,7 +47,9 @@ internal class TourState(private val slots: IntArray) {
         const val COURSE = 15; const val COURSE_COUNT = 16; const val STARTED = 17; const val BUSY = 18
         const val EXTRA = 19; const val CUP_RACE = 20; const val RESULT_OPTIONS = 21; const val RESULT_CURSOR = 22
         const val PRACTICE = 23; const val HELD_ITEM = 24; const val DRIFTING = 25
-        const val SLOT_COUNT = 26
+        const val RACE_STATE = 26; const val LAP = 27; const val TIME = 28; const val LAP_TIME = 29; const val SPEED = 30
+        const val SLOT_COUNT = 31
+        const val RACE_SETUP = 1; const val RACE_STAGING = 2; const val RACE_IN_PROGRESS = 3
         const val ITEM_GREEN_SHELL = 3
 
         const val OTHER = 0; const val RACE = 1; const val PAUSED = 2; const val TITLE = 3
@@ -51,6 +62,8 @@ internal class TourState(private val slots: IntArray) {
         const val GOAL_MAIN_BUTTON = 8 // Option (L) / Data (R) from Game Select
         const val GOAL_RESULT_OPTION = 9; const val GOAL_QUIT = 10
         const val GOAL_PRACTICE = 11; const val GOAL_PRACTICE_ITEM = 12
+        // Direct game actions (TOUR_GOAL_START etc.): no stock cursor walking.
+        const val GOAL_START = 13; const val GOAL_DRIVER_START = 14; const val GOAL_COURSE_START = 15
 
         /** Time Trials end-menu options, in the game's order (TOUR_SLOT_RESULT_OPTIONS bits). */
         val RESULT_OPTION_NAMES = listOf("Retry", "Change course", "Change driver", "Quit", "Replay", "Save ghost")

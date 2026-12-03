@@ -169,9 +169,10 @@ JNIEXPORT jboolean JNICALL Java_com_izzy_kart_MainActivity_isTourRace(JNIEnv*, j
 }
 
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_updateTour(JNIEnv*, jobject, jboolean enabled,
-                                                                  jint steer, jboolean drift, jint item) {
+                                                                  jint steer, jboolean drift, jint item,
+                                                                  jboolean reverse) {
     std::lock_guard lock(tourMutex);
-    tourPad.update(enabled, steer, drift, item);
+    tourPad.update(enabled, steer, drift, item, reverse);
 }
 
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_backgroundPause(JNIEnv*, jobject) {
@@ -256,7 +257,12 @@ JNIEXPORT jobjectArray JNICALL Java_com_izzy_kart_MainActivity_tourNames(JNIEnv*
     std::vector<std::string> names;
     {
         std::lock_guard lock(tourMutex);
-        names = kind == 0 ? cupNames : trackNames;
+        if (kind == 2) {
+            // This race's course and cup, for the intro banner.
+            names = { android_tour_course_name(), android_tour_cup_name() };
+        } else {
+            names = kind == 0 ? cupNames : trackNames;
+        }
     }
     return ToJavaStrings(env, names);
 }

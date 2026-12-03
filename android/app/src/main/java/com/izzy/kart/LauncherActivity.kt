@@ -116,7 +116,7 @@ class LauncherActivity : ComponentActivity() {
             text = value
             isAllCaps = false
             textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = UiKit.get(this@LauncherActivity).textBold
             setTextColor(ink)
             minHeight = dp(48)
             stateListAnimator = null
@@ -134,12 +134,12 @@ class LauncherActivity : ComponentActivity() {
             setBackgroundColor(PAPER)
         }
         heading = label("", 28f, Brand.NAVY).apply {
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
-            letterSpacing = -0.02f
+            typeface = UiKit.get(this@LauncherActivity).display
+            textSize = 32f
             setPadding(0, 0, 0, dp(6))
         }
         card.addView(heading)
-        status = label("", 16f, Brand.INK)
+        status = label("", 16f, Brand.INK).apply { typeface = UiKit.get(this@LauncherActivity).text }
         card.addView(status)
         percent = label("", 20f, Brand.BLUE).apply {
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)

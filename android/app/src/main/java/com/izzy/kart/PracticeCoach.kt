@@ -40,12 +40,13 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
         }
     }
     private val title = TextView(context).apply {
-        textSize = 18f
-        typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
+        textSize = 22f
+        typeface = UiKit.get(context).display
         setTextColor(Brand.NAVY)
     }
     private val body = TextView(context).apply {
         textSize = 15f
+        typeface = UiKit.get(context).text
         setTextColor(Brand.INK)
     }
     private val skip = Button(context).apply {
@@ -191,9 +192,9 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
                     arrow(canvas, w / 2 + s * 0.05f, y, w / 2 + s * 0.3f, y)
                 }
                 Step.DRIFT -> {
-                    // A ring around the drift controls in the bottom-end corner.
-                    val r = 70 * density + 16 * density * pulse
-                    canvas.drawCircle(w - 70 * density, h - 70 * density, r, paint)
+                    // A ring around the Drift button; the swipe area lights itself (DriftZone).
+                    val r = 46 * density + 12 * density * pulse
+                    canvas.drawCircle(w - 48 * density, h - 48 * density, r, paint)
                 }
                 Step.FORWARD -> arrow(canvas, w * 0.72f, h * 0.62f, w * 0.72f, h * 0.62f - s * 0.22f)
                 Step.BACK -> arrow(canvas, w * 0.72f, h * 0.5f, w * 0.72f, h * 0.5f + s * 0.22f)

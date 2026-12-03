@@ -229,7 +229,19 @@ jobs:
         arch: x86_64
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-        script: cd android && ./gradlew -Parm64Only connectedDebugAndroidTest
+        script: |
+          cd android && ./gradlew -Parm64Only connectedDebugAndroidTest
+          cd android && ./gradlew -Parm64Only installDebug installDebugAndroidTest && adb shell am instrument -w -e class com.izzy.kart.ScreenshotTest com.izzy.kart.tour.debug.test/androidx.test.runner.AndroidJUnitRunner && mkdir -p ../ui-screenshots && adb pull /sdcard/Android/data/com.izzy.kart.tour.debug/files/screenshots/. ../ui-screenshots/ || true
+
+    # Rendered on the emulator without a ROM: layout and type are real, MK64
+    # scenery and faces show their fallbacks.
+    - name: Upload UI screenshots
+      if: always() && (github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == '')
+      uses: actions/upload-artifact@v4
+      with:
+        name: ui-screenshots
+        path: ui-screenshots/
+        if-no-files-found: ignore
 
     - name: Summarize instrumentation results
       if: always() && (github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == '')

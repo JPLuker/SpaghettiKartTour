@@ -9,6 +9,7 @@ import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import com.izzy.kart.TourState.Companion as S
@@ -79,15 +80,54 @@ class ClassicMenuTest {
             assertEquals(4, view.hitTargets().size)
             val timeTrials = view.hitTargets()[3] // Back, Settings, Grand Prix, Time Trials
             tap(view, timeTrials.centerX(), timeTrials.centerY())
-            assertEquals(listOf(Triple(S.GOAL_MODE, 1, true)), goals)
+            assertEquals(emptyList<Triple<Int, Int, Boolean>>(), goals) // shows Begin / Records first
+            layout(view, 1080, 2400)
+            assertEquals(4, view.hitTargets().size)                     // Back, Settings, Begin, Records
+            val begin = view.hitTargets()[2]
+            tap(view, begin.centerX(), begin.centerY())
+            // One direct action: Time Trials, Begin -> straight to driver select.
+            assertEquals(listOf(Triple(S.GOAL_START, S.TIME_TRIALS * 16 + 0, false)), goals)
 
             goals.clear()
-            view.show(state(TourState.SCREEN to S.COURSE_MENU, TourState.STEP to S.COURSE_CUP,
+            view.show(state(TourState.SCREEN to S.MODE_MENU, TourState.STEP to S.MAIN_PLAYERS,
+                TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
+                emptyArray(), emptyArray(), Rect())
+            layout(view, 2400, 1080)
+            val gp = view.hitTargets()[2]
+            assertTrue("landscape controls sit on the left", gp.centerX() < 2400 / 2)
+            tap(view, gp.centerX(), gp.centerY())
+            layout(view, 2400, 1080)
+            val cc150 = view.hitTargets()[2 + 2]                        // 50cc, 100cc, 150cc
+            tap(view, cc150.centerX(), cc150.centerY())
+            assertEquals(listOf(Triple(S.GOAL_START, S.GRAND_PRIX * 16 + 2, false)), goals)
+
+            goals.clear()
+            view.show(state(TourState.SCREEN to S.COURSE_MENU, TourState.STEP to S.COURSE_CUP, TourState.MODE to S.GRAND_PRIX,
                 TourState.CUP_COUNT to 2), arrayOf("Mushroom Cup", "Flower Cup"), arrayOf("Luigi Raceway"), Rect())
             layout(view, 1080, 2400)
-            val flower = view.hitTargets()[3] // Back, Settings, Mushroom, Flower
+            val flower = view.hitTargets()[3] // Back, Settings, Mushroom, Flower, Start
             tap(view, flower.centerX(), flower.centerY())
-            assertEquals(listOf(Triple(S.GOAL_CUP, 1, true)), goals)
+            assertEquals(listOf(Triple(S.GOAL_CUP, 1, false)), goals)
+            goals.clear()
+            val start = view.hitTargets().last()
+            tap(view, start.centerX(), start.centerY())
+            assertEquals(listOf(Triple(S.GOAL_COURSE_START, 0 * 16 + 0, false)), goals)
+        }
+    }
+
+    @Test fun driverGoStartsTheCourseScreenDirectly() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            for ((width, height) in listOf(1080 to 2400, 2400 to 1080)) {
+                goals.clear()
+                val view = ClassicMenuView(context, host)
+                view.show(state(TourState.SCREEN to S.DRIVER, TourState.STEP to S.DRIVER_GRID,
+                    TourState.GRID_CURSOR to 5), emptyArray(), emptyArray(), Rect())
+                layout(view, width, height)
+                val go = view.hitTargets().last()
+                tap(view, go.centerX(), go.centerY())
+                assertEquals(listOf(Triple(S.GOAL_DRIVER_START, 5, false)), goals)
+            }
         }
     }
 
