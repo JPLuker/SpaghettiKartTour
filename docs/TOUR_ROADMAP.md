@@ -15,6 +15,13 @@ The goal is for a community track pack to feel like an expansion, not a collecti
 
 Physical controllers must not provide a racing input path in the Android fork. Block USB and Bluetooth gamepad driving at the Android input boundary, including both axes and buttons, and remove gamepad control options from the app. Do not change upstream desktop or Switch behavior or interfere with Android's system navigation. Before launch, verify on-device that connected gamepads cannot steer, accelerate, brake, drift, or use items, and that touch controls still work normally with a gamepad connected. This applies to solo play as well as future multiplayer.
 
+## ROM compatibility
+
+The Android importer currently verifies the supported US `.z64` dump by its exact SHA-1 before extracting assets. Keep that baseline working. Players must supply a compatible dump from their own legally acquired copy of Mario Kart 64. Never distribute ROMs or game files.
+
+- **First: byte order, not region.** Recognize the raw N64 header rather than trusting the filename. Accept standard `.z64`, `.v64`, and `.n64` byte orders for the same supported US data only after normalizing a temporary copy to canonical big-endian and verifying the existing checksum. Do not modify the original or bypass validation. Test known-good variants plus misnamed, truncated, corrupt, and wrong-game inputs; verify extraction and a real race in each accepted format.
+- **Then: additional regions and revisions.** [The upstream decomp](https://github.com/n64decomp/mk64/blob/master/README.md) identifies European 1.0 and 1.1 ROMs, but upstream [SpaghettiKart's setup](https://github.com/HarbourMasters/SpaghettiKart/blob/main/README.md) is based on the supported USA dump. European and Japanese support needs separate verified extraction mappings, checksum allowlists, and compatibility tests. Verify import, menus/text, race behavior, and save/mod behavior for each revision before advertising it. Start with one European revision as the first region pilot; investigate Japanese and other known revisions separately. Keep regional expansion from delaying the playable base launch.
+
 ## Post-alpha quality of life
 
 Start with stock-track **Quick Race** and **Race Again**: pick one course, reuse the last driver and engine class, and offer Race Again and Change Track in the results screen. Keep Quick Race independent of downloadable packs and Grand Prix progress. Next consider autosaved Time Trial ghosts and live splits, left/right touch layouts and sensitivity, short DS-style practice missions, and optional Quick Race item presets. Keep Smart Steering and rewind out of this first batch.
