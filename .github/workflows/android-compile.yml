@@ -204,6 +204,27 @@ jobs:
         name: spaghetti-kart-release-apk
         path: spaghettikart-release.apk
 
+    # Runs after the upload so a flaky emulator never withholds the APK.
+    # Gradle reuses the native build from the APK step; the x86_64 image runs
+    # the arm64 library through Android's ARM translation if a test needs it.
+    - name: Enable KVM for the emulator
+      if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == ''
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+
+    - name: Run instrumentation tests on an emulator
+      if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == ''
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        target: google_apis
+        arch: x86_64
+        disable-animations: true
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+        script: cd android && ./gradlew -Parm64Only connectedDebugAndroidTest
+
     - name: Clean up keystore
       if: always()
       run: rm -f android/app/release.keystore
