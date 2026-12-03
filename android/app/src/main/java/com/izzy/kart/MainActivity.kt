@@ -3,32 +3,36 @@ package com.izzy.kart
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
+import android.view.InputDevice
 import android.view.KeyEvent
-import android.view.MotionEvent
-import android.view.View
 import android.view.ViewGroup
-import android.widget.*
+import android.widget.FrameLayout
+import android.widget.RelativeLayout
 import org.libsdl.app.SDLActivity
+import com.izzy.kart.TourState.Companion as S
 
 class MainActivity : SDLActivity() {
     private lateinit var settings: TourSettings
-    private lateinit var surface: GestureSurface
-    private lateinit var drift: Button
-    private lateinit var back: Button
-    private lateinit var start: Button
+    private lateinit var ui: TourUi
+    private val gesture = TourGesture()
     private var driving = false
     private var manualHeld = false
     private var resumed = false
-    private val gesture = TourGesture()
+    private var state = TourState(IntArray(0))
     private val handler = Handler(Looper.getMainLooper())
     private val watcher = object : Runnable {
-        override fun run() { refresh(); handler.postDelayed(this, 60) }
+        override fun run() { refresh(); handler.postDelayed(this, 50) }
     }
+
     private external fun isTourRace(): Boolean
     private external fun isMenuOpen(): Boolean
     private external fun menuAction(button: Int)
     private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int)
+    private external fun tourState(): IntArray
+    private external fun tourGoal(kind: Int, value: Int, confirm: Boolean)
+    private external fun nativeChoosePause(option: Int)
+    private external fun tourNames(kind: Int): Array<String>
+    private external fun setDrivingGuide(enabled: Boolean)
     override fun getLibraries() = arrayOf("SDL2", "Spaghettify")
     override fun setOrientationBis(w: Int, h: Int, resizable: Boolean, hint: String?) = settings.orient()
 
@@ -36,65 +40,51 @@ class MainActivity : SDLActivity() {
         settings = TourSettings(this)
         super.onCreate(savedInstanceState)
         settings.orient()
-        val overlay = FrameLayout(this)
-        surface = GestureSurface(this, gesture, { driving }, ::send, ::menuAction)
-        overlay.addView(surface, FrameLayout.LayoutParams(-1, -1))
-        fun action(label: String, gravity: Int, onTap: () -> Unit): Button {
-            return Button(this).apply {
-                text = label
-                isAllCaps = false
-                isFocusable = false
-                alpha = .84f
-                setOnClickListener { onTap() }
-                overlay.addView(this, FrameLayout.LayoutParams(-2, -2, gravity))
-            }
-        }
-        action("Settings", Gravity.TOP or Gravity.END) {
-            settings.show {
-                onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE)
-                handler.postDelayed({ onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE) }, 120)
-            }
-        }
-        start = action("Start", Gravity.TOP or Gravity.START) { menuAction(0x1000) }
-        back = action("Back", Gravity.BOTTOM or Gravity.START) { menuAction(0x4000) }
-        drift = action("Drift", Gravity.BOTTOM or Gravity.END) {}
-        drift.setOnTouchListener { view, e ->
-            manualHeld = e.actionMasked != MotionEvent.ACTION_UP && e.actionMasked != MotionEvent.ACTION_CANCEL
-            view.isPressed = manualHeld
-            send()
-            true
-        }
-        findViewById<ViewGroup>(android.R.id.content).addView(overlay)
-        mLayout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            val height = if (mLayout.height > mLayout.width) mLayout.width * 3 / 4 else -1
-            val params = mSurface.layoutParams as RelativeLayout.LayoutParams
-            if (params.height != height) {
-                params.width = -1
-                params.height = height
-                params.addRule(RelativeLayout.CENTER_IN_PARENT)
-                mSurface.layoutParams = params
-            }
+        ui = TourUi(this, host)
+        ui.attach(GestureSurface(this, gesture, { driving }, ::send, ::menuAction))
+        findViewById<ViewGroup>(android.R.id.content).addView(ui.root, FrameLayout.LayoutParams(-1, -1))
+        // Races fill the whole display in both orientations (the camera widens
+        // its view for portrait). Stock 2D screens that the touch menus don't
+        // replace (results, options, records) keep their 4:3 shape so nothing
+        // on them is cropped.
+        mLayout.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitGame() }
+    }
+
+    private fun fitGame() {
+        val full = state.screen == S.RACE || state.screen == S.PAUSED || mLayout.width >= mLayout.height
+        val width = if (full) -1 else mLayout.width
+        val height = if (full) -1 else mLayout.width * 3 / 4
+        val params = mSurface.layoutParams as RelativeLayout.LayoutParams
+        if (params.width != width || params.height != height) {
+            params.width = width
+            params.height = height
+            params.addRule(RelativeLayout.CENTER_IN_PARENT)
+            mSurface.layoutParams = params
         }
     }
 
     private fun refresh() {
-        if (!::surface.isInitialized) return
+        if (!::ui.isInitialized) return
         val active = resumed && hasWindowFocus()
-        val port = active && isMenuOpen()
-        val race = active && !port && isTourRace()
-        val touchRace = race && settings.touchRacing
-        if (touchRace != driving || !active) {
+        if (!active || isMenuOpen()) {
+            if (driving) gesture.reset()
+            driving = false
+            manualHeld = false
+            ui.hideAll()
+            send()
+            return
+        }
+        val previous = state.screen
+        state = TourState(tourState())
+        val touchRace = state.screen == S.RACE && isTourRace() && settings.touchRacing
+        if (touchRace != driving) {
             gesture.reset()
             manualHeld = false
-            surface.clear()
+            ui.surface.clear()
         }
         driving = touchRace
-        surface.visibility = if (active && !port && (touchRace || (!race && settings.touchMenus))) View.VISIBLE else View.GONE
-        drift.visibility = if (touchRace && settings.manual) View.VISIBLE else View.GONE
-        back.visibility = if (active && !race && !port && settings.touchMenus) View.VISIBLE else View.GONE
-        start.visibility = if (active && !port && (touchRace || (!race && settings.touchMenus))) View.VISIBLE else View.GONE
-        val label = if (race) "Pause" else "Start"
-        if (start.text != label) start.text = label
+        if (state.screen != previous) fitGame()
+        ui.update(state, driving)
         send()
     }
 
@@ -102,7 +92,61 @@ class MainActivity : SDLActivity() {
         updateTour(driving, gesture.steer, if (settings.manual) manualHeld else gesture.assistedDrift, item)
     }
 
-    override fun onResume() { super.onResume(); resumed = true; handler.post(watcher) }
+    // ---- What the touch UI can ask of the game -------------------------------
+
+    internal fun onSettingsChanged() = setDrivingGuide(settings.drivingGuide)
+
+    private val host = object : TourUi.Host {
+        override fun goal(kind: Int, value: Int, confirm: Boolean) {
+            if (kind == S.GOAL_PRESS) menuAction(value) else tourGoal(kind, value, confirm)
+        }
+
+        override fun choosePause(option: Int) = nativeChoosePause(option)
+
+        override fun names(kind: Int): Array<String> = tourNames(kind)
+
+        override fun openSettings() {
+            settings.show {
+                SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE)
+                handler.postDelayed({ SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE) }, 120)
+            }
+        }
+
+        override fun manualDrift(held: Boolean) {
+            manualHeld = held
+            send()
+        }
+
+        override val touchMenus get() = settings.touchMenus
+        override val manualDrifting get() = settings.manual
+    }
+
+    // ---- Back --------------------------------------------------------------
+
+    /** Back behaves like the screen's own back action instead of leaving the game. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val gamepad = event.source and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD ||
+            event.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && !gamepad && settings.touchMenus && !isMenuOpen()) {
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                when (state.screen) {
+                    S.RACE -> menuAction(S.START)
+                    S.PAUSED -> nativeChoosePause(0)
+                    else -> menuAction(S.B)
+                }
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        setDrivingGuide(settings.drivingGuide)
+        handler.post(watcher)
+    }
+
     override fun onPause() {
         resumed = false
         handler.removeCallbacks(watcher)
@@ -110,5 +154,10 @@ class MainActivity : SDLActivity() {
         refresh()
         super.onPause()
     }
-    override fun onWindowFocusChanged(focus: Boolean) { super.onWindowFocusChanged(focus); refresh() }
+
+    override fun onWindowFocusChanged(focus: Boolean) {
+        super.onWindowFocusChanged(focus)
+        if (focus && ::settings.isInitialized) setDrivingGuide(settings.drivingGuide)
+        refresh()
+    }
 }

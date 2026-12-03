@@ -1,0 +1,78 @@
+package com.izzy.kart
+
+/** Mirrors src/port/android/TourBridge.h. Keep the two in step. */
+internal class TourState(private val slots: IntArray) {
+    val screen get() = at(SCREEN)
+    val step get() = at(STEP)
+    val mode get() = at(MODE)
+    val players get() = at(PLAYERS)
+    val modeColumn get() = at(MODE_COLUMN)
+    val modeCount get() = at(MODE_COUNT).coerceIn(0, 3)
+    fun modeId(column: Int) = at(MODE_ID0 + column)
+    val subColumn get() = at(SUB_COLUMN)
+    val subCount get() = at(SUB_COUNT)
+    val gridCursor get() = at(GRID_CURSOR)
+    val gridSelected get() = at(GRID_SELECTED) != 0
+    val cup get() = at(CUP)
+    val cupCount get() = at(CUP_COUNT)
+    val course get() = at(COURSE)
+    val courseCount get() = at(COURSE_COUNT)
+    val started get() = at(STARTED) != 0
+    val busy get() = at(BUSY) != 0
+
+    private fun at(slot: Int) = slots.getOrElse(slot) { 0 }
+
+    companion object {
+        const val SCREEN = 0; const val STEP = 1; const val MODE = 2; const val PLAYERS = 3
+        const val MODE_COLUMN = 4; const val MODE_COUNT = 5; const val MODE_ID0 = 6
+        const val SUB_COLUMN = 9; const val SUB_COUNT = 10; const val GRID_CURSOR = 11
+        const val GRID_SELECTED = 12; const val CUP = 13; const val CUP_COUNT = 14
+        const val COURSE = 15; const val COURSE_COUNT = 16; const val STARTED = 17; const val BUSY = 18
+
+        const val OTHER = 0; const val RACE = 1; const val PAUSED = 2; const val TITLE = 3
+        const val MODE_MENU = 4; const val DRIVER = 5; const val COURSE_MENU = 6; const val RESULTS = 7
+
+        // Goals the game thread walks the stock menus toward.
+        const val GOAL_PRESS = 1; const val GOAL_PLAYERS = 2; const val GOAL_MODE = 3; const val GOAL_SUB = 4
+        const val GOAL_DRIVER = 5; const val GOAL_CUP = 6; const val GOAL_COURSE = 7
+
+        // gMainMenuSelection
+        const val MAIN_PLAYERS = 3; const val MAIN_MODE = 4; const val MAIN_SUB = 5
+        const val MAIN_OK = 6; const val MAIN_OK_BACK = 7; const val MAIN_SUB_BACK = 8
+        // gPlayerSelectMenuSelection
+        const val DRIVER_GRID = 1
+        // gSubMenuSelection on the course screen
+        const val COURSE_CUP = 1; const val COURSE_LIST = 2; const val COURSE_OK = 3; const val COURSE_BATTLE = 4
+
+        // Game modes (gModeSelection)
+        const val GRAND_PRIX = 0; const val TIME_TRIALS = 1; const val VERSUS = 2; const val BATTLE = 3
+
+        // N64 buttons
+        const val A = 0x8000; const val B = 0x4000; const val START = 0x1000
+        const val L = 0x0020; const val R = 0x0010
+
+        val MODE_NAMES = mapOf(GRAND_PRIX to "Grand Prix", TIME_TRIALS to "Time Trials", VERSUS to "VS", BATTLE to "Battle")
+        val MODE_BLURBS = mapOf(
+            GRAND_PRIX to "Four races, one cup", TIME_TRIALS to "Race the clock and your ghost",
+            VERSUS to "Head to head with friends", BATTLE to "Pop the other karts' balloons")
+
+        /** Grid slots 1-8, top row then bottom row, as the stock grid lays them out. */
+        val DRIVERS = listOf("Mario", "Luigi", "Peach", "Toad", "Yoshi", "Donkey Kong", "Wario", "Bowser")
+        val DRIVER_COLORS = intArrayOf(0xffe23b2e.toInt(), 0xff2fa84f.toInt(), 0xfff27bb2.toInt(), 0xfff4f1ea.toInt(),
+            0xff7ccf3f.toInt(), 0xff9a5a2c.toInt(), 0xfff2c230.toInt(), 0xffe08a1e.toInt())
+        val DRIVER_WEIGHT = listOf("Middleweight", "Middleweight", "Lightweight", "Lightweight",
+            "Lightweight", "Heavyweight", "Heavyweight", "Heavyweight")
+
+        /** Entries of the stock pause menu for each mode, in its own order. */
+        fun pauseOptions(mode: Int) = when (mode) {
+            GRAND_PRIX -> listOf("Resume", "Quit")
+            TIME_TRIALS -> listOf("Resume", "Restart", "Change course", "Change driver", "Quit")
+            else -> listOf("Resume", "Change course", "Change driver", "Quit")
+        }
+
+        fun classNames(mode: Int, count: Int) = when (mode) {
+            TIME_TRIALS -> listOf("Begin", "Records")
+            else -> listOf("50cc", "100cc", "150cc", "Mirror").take(count)
+        }
+    }
+}

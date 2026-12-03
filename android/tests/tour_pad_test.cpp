@@ -1,17 +1,25 @@
 #include "../../src/port/android/TourPad.h"
 #include <cassert>
 
+// poll(inRace, started, ...): inRace spans grid, countdown and the race;
+// started becomes true only once the engine reaches GO.
+static uint16_t sample(TourPad& pad, bool inRace, bool started, uint16_t buttons = 0) {
+    int8_t x = 0, y = 0;
+    pad.poll(inRace, started, false, buttons, x, y);
+    return buttons;
+}
+
 int main() {
     TourPad pad;
     uint16_t buttons = START_BUTTON;
     int8_t x = 17, y = 3;
-    pad.poll(true, buttons, x, y);
-    assert(buttons == START_BUTTON && x == 17 && y == 3);
+    pad.poll(true, true, false, buttons, x, y);
+    assert(buttons == START_BUTTON && x == 17 && y == 3);  // Tour off: real input untouched.
     pad.update(true, 65, true, -1);
     for (int frame = 0; frame < 5; ++frame) {
         buttons = B_BUTTON;
         x = y = 0;
-        pad.poll(true, buttons, x, y);
+        pad.poll(true, true, false, buttons, x, y);
         assert(buttons == (B_BUTTON | A_BUTTON | R_TRIG | (frame < 3 ? Z_TRIG : 0)));
         assert(y == (frame < 4 ? -80 : 0));
         assert(x == (frame < 4 ? 0 : 65));
@@ -19,25 +27,69 @@ int main() {
     pad.update(true, -80, true, 1);
     buttons = 0;
     x = y = 0;
-    pad.poll(false, buttons, x, y);
+    pad.poll(false, false, false, buttons, x, y);
     assert(!buttons && !x && !y);
-    pad.poll(true, buttons, x, y);
+    pad.poll(true, true, false, buttons, x, y);
     assert(buttons == A_BUTTON && !x && !y);
     pad.update(false, 0, false, 2);
     buttons = 0;
-    pad.poll(true, buttons, x, y);
+    pad.poll(true, true, false, buttons, x, y);
     assert(!buttons);
 
-    pad.poll(false, buttons, x, y);
+    pad.poll(false, false, false, buttons, x, y);
     pad.menuAction(D_JPAD);
     pad.menuAction(D_JPAD);
     for (int frame = 0; frame < 4; ++frame) {
         buttons = 0;
-        pad.poll(false, buttons, x, y);
+        pad.poll(false, false, false, buttons, x, y);
         assert(buttons == (frame % 2 == 0 ? D_JPAD : 0));
     }
     pad.menuAction(A_BUTTON);
     buttons = 0;
-    pad.poll(true, buttons, x, y);
+    pad.poll(true, false, false, buttons, x, y);
     assert(!buttons);  // No buffered selection leaks into a race.
+
+    // Countdown: no synthetic accelerator on the grid, steering still live.
+    TourPad grid;
+    grid.update(true, -40, false, 2);
+    for (int frame = 0; frame < 180; ++frame) {
+        buttons = 0;
+        x = y = 0;
+        grid.poll(true, false, false, buttons, x, y);
+        assert(!(buttons & A_BUTTON));
+        assert(x == -40);
+    }
+    // GO: accelerates on the very first started frame without a tap.
+    assert(sample(grid, true, true) & A_BUTTON);
+    // A player holding a real A button through the countdown keeps it.
+    assert(sample(grid, true, false, A_BUTTON) & A_BUTTON);
+    // Pause and resume: nothing while paused, accelerating again after.
+    assert(!(sample(grid, false, false) & A_BUTTON));
+    grid.update(true, 0, false, 2);
+    assert(sample(grid, true, true) & A_BUTTON);
+    // Restart drops back to the grid: no A until the next GO.
+    assert(!(sample(grid, true, false) & A_BUTTON));
+    // Post-race menus: nothing synthetic, even if Tour stays enabled.
+    assert(!sample(grid, false, false));
+    grid.update(true, 0, false, 2);
+    assert(!sample(grid, false, false));
+
+    // Pause sheet: the choice waits for the game to report the menu ready,
+    // then goes out as a single A press with a release after it.
+    TourPad paused;
+    paused.choosePause(2);
+    int8_t px = 0, py = 0;
+    buttons = 0;
+    assert(paused.poll(false, false, false, buttons, px, py) == -1 && !buttons);
+    buttons = 0;
+    assert(paused.poll(false, false, true, buttons, px, py) == 2 && buttons == A_BUTTON);
+    assert(paused.pressing());
+    buttons = 0;
+    assert(paused.poll(false, false, true, buttons, px, py) == -1 && !buttons);
+    assert(!paused.pressing());
+    // Clearing input drops an unapplied choice.
+    paused.choosePause(1);
+    paused.menuAction(0);
+    buttons = 0;
+    assert(paused.poll(false, false, true, buttons, px, py) == -1 && !buttons);
 }

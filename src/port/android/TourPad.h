@@ -22,20 +22,45 @@ class TourPad {
         }
     }
 
+    // A press for menus: delivered for one frame, then released for one.
     void menuAction(uint16_t button) {
         if (!button) {
             pending.clear();
             release = false;
+            pauseChoice = -1;
         } else if (pending.size() < 8) {
             pending.push_back(button);
         }
     }
 
-    void poll(bool inRace, uint16_t& buttons, int8_t& x, int8_t& y) {
+    // True while a queued press, or the release after it, is still to come.
+    bool pressing() const {
+        return release || !pending.empty();
+    }
+
+    // Picks an entry of the stock pause menu (0 = its first entry). Applied
+    // with an A press on a frame the game reports the menu as ready.
+    void choosePause(int option) {
+        pauseChoice = option;
+    }
+
+    // inRace covers the grid and countdown too, so steering and the Drift
+    // button stay live there. started turns true only once the engine itself
+    // has let the race begin at GO (start_race), and gates the synthetic
+    // accelerator: holding A through the countdown trips MK64's false start.
+    //
+    // Returns the pause option the caller must select on this frame, or -1.
+    int poll(bool inRace, bool started, bool pauseReady, uint16_t& buttons, int8_t& x, int8_t& y) {
         if (racing != inRace) menuAction(0);
         racing = inRace;
+        int chosen = -1;
         if (release) {
             release = false;
+        } else if (pauseReady && pauseChoice >= 0) {
+            buttons |= A_BUTTON;
+            release = true;
+            chosen = pauseChoice;
+            pauseChoice = -1;
         } else if (!pending.empty()) {
             buttons |= pending.front();
             pending.pop_front();
@@ -44,20 +69,21 @@ class TourPad {
         if (!racing || !enabled) {
             steer = itemFrames = 0;
             drift = false;
-            return;
+            return chosen;
         }
-        buttons |= A_BUTTON;
+        if (started) buttons |= A_BUTTON;
         if (steer) x = steer;
         if (drift) buttons |= R_TRIG;
         if (itemFrames > 0) {
             if (itemFrames > 1) buttons |= Z_TRIG;
-            // Banana and shell actors check the stick on the release frame.
+            // Banana and shell actors check the stick on the press and release frames.
             if (direction) {
                 x = 0;
                 y = direction * 80;
             }
             --itemFrames;
         }
+        return chosen;
     }
 
   private:
@@ -68,4 +94,5 @@ class TourPad {
     int steer = 0;
     int itemFrames = 0;
     int direction = 0;
+    int pauseChoice = -1;
 };

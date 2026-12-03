@@ -1,0 +1,82 @@
+#pragma once
+
+// Shared between the game thread (TourMenu.c) and the JNI bridge
+// (AndroidBridge.cpp). Plain C so both sides can include it.
+
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// What the player is looking at, as the Android layer needs to know it.
+enum TourScreen {
+    TOUR_SCREEN_OTHER = 0,   // intro logos, options, data, ending: generic touch
+    TOUR_SCREEN_RACE = 1,    // racing, including grid and countdown
+    TOUR_SCREEN_PAUSED = 2,  // in-race pause menu is open
+    TOUR_SCREEN_TITLE = 3,   // "press start"
+    TOUR_SCREEN_MODE = 4,    // players, mode, class and OK
+    TOUR_SCREEN_DRIVER = 5,  // character grid
+    TOUR_SCREEN_COURSE = 6,  // cup and course
+    TOUR_SCREEN_RESULTS = 7, // race over: results, podium menus
+};
+
+// Snapshot slots. Kotlin reads these by index (TourState.kt mirrors them).
+enum TourSlot {
+    TOUR_SLOT_SCREEN,
+    TOUR_SLOT_STEP,
+    TOUR_SLOT_MODE,
+    TOUR_SLOT_PLAYERS,
+    TOUR_SLOT_MODE_COLUMN,
+    TOUR_SLOT_MODE_COUNT,
+    TOUR_SLOT_MODE_ID0,
+    TOUR_SLOT_MODE_ID1,
+    TOUR_SLOT_MODE_ID2,
+    TOUR_SLOT_SUB_COLUMN,
+    TOUR_SLOT_SUB_COUNT,
+    TOUR_SLOT_GRID_CURSOR,
+    TOUR_SLOT_GRID_SELECTED,
+    TOUR_SLOT_CUP,
+    TOUR_SLOT_CUP_COUNT,
+    TOUR_SLOT_COURSE,
+    TOUR_SLOT_COURSE_COUNT,
+    TOUR_SLOT_STARTED,
+    TOUR_SLOT_BUSY, // fading or a menu goal still being walked
+    TOUR_SLOT_COUNT
+};
+
+// Goals the Android menus ask for. The game thread walks the stock menu's own
+// cursor there with ordinary button presses, so every sound, animation and
+// rule of the original menus still applies.
+enum TourGoalKind {
+    TOUR_GOAL_NONE = 0,
+    TOUR_GOAL_PRESS = 1,   // value: N64 button mask
+    TOUR_GOAL_PLAYERS = 2, // value: 1..4
+    TOUR_GOAL_MODE = 3,    // value: mode column; confirm opens it
+    TOUR_GOAL_SUB = 4,     // value: class / sub option; confirm accepts it
+    TOUR_GOAL_DRIVER = 5,  // value: grid slot 1..8; confirm picks the driver
+    TOUR_GOAL_CUP = 6,     // value: cup index; confirm opens it
+    TOUR_GOAL_COURSE = 7,  // value: position in cup; confirm accepts it
+};
+
+typedef struct TourFrame {
+    int racing;  // grid, countdown or race, unpaused, player in control
+    int started; // engine has passed GO (start_race)
+    int pauseReady;
+    int snapshot[TOUR_SLOT_COUNT];
+} TourFrame;
+
+// Game thread -> bridge, once per frame. Fills the pad and returns the pause
+// option to apply this frame (index into the mode's pause list), or -1.
+int android_tour_poll(const TourFrame* frame, uint16_t* buttons, int8_t* x, int8_t* y);
+// Game thread: the current menu goal, if any (returns kind).
+int android_tour_goal(int* value, int* confirm);
+void android_tour_goal_done(void);
+// Game thread: queue one press for the menu walker (released next frame).
+void android_tour_press(uint16_t button);
+// Game thread: true while a queued press is still being delivered.
+int android_tour_pressing(void);
+
+#ifdef __cplusplus
+}
+#endif

@@ -10,26 +10,31 @@ internal class TourSettings(private val activity: Activity) {
     val touchRacing get() = prefs.getBoolean("touchRacing", true)
     val manual get() = prefs.getInt("tourMode", 1) == 2
     val touchMenus get() = prefs.getBoolean("touchMenus", true)
+    val drivingGuide get() = prefs.getBoolean("drivingGuide", true)
     private val orientations = intArrayOf(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE,
         ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT, ActivityInfo.SCREEN_ORIENTATION_FULL_USER)
 
+    /** 0 Landscape, 1 Portrait, 2 Follow device. A saved choice always wins over the default. */
+    val orientation get() = prefs.getInt("orientation", FOLLOW_DEVICE).coerceIn(0, 2)
+
     fun orient() {
-        activity.requestedOrientation = orientations[prefs.getInt("orientation", 0).coerceIn(0, 2)]
+        activity.requestedOrientation = orientations[orientation]
     }
 
     fun show(portMenu: (() -> Unit)? = null) {
-        val options = mutableListOf("Screen orientation", "Drifting", "Touch menu navigation", "Mods", "Saves", "Race input")
+        val options = mutableListOf("Screen orientation", "Drifting", "Touch menus", "Mods", "Saves", "Race input",
+            "Driving guide")
         if (portMenu != null) options.add("Port settings")
         AlertDialog.Builder(activity).setTitle("Tour settings").setItems(options.toTypedArray()) { _, index ->
             when (index) {
-                0 -> choose(options[index], arrayOf("Landscape", "Portrait", "Follow device"), prefs.getInt("orientation", 0)) {
+                0 -> choose(options[index], arrayOf("Landscape", "Portrait", "Follow device"), orientation) {
                     prefs.edit().putInt("orientation", it).apply()
                     orient()
                 }
                 1 -> choose(options[index], arrayOf("Assisted drift", "Manual drift"), if (manual) 1 else 0) {
                     prefs.edit().putInt("tourMode", it + 1).apply()
                 }
-                2 -> choose(options[index], arrayOf("Swipe to move, tap to select", "Physical controller"), if (touchMenus) 0 else 1) {
+                2 -> choose(options[index], arrayOf("Touch menus", "Physical controller"), if (touchMenus) 0 else 1) {
                     prefs.edit().putBoolean("touchMenus", it == 0).apply()
                 }
                 3 -> activity.startActivity(Intent(activity, ModsActivity::class.java))
@@ -37,7 +42,11 @@ internal class TourSettings(private val activity: Activity) {
                 5 -> choose(options[index], arrayOf("Tour gestures", "Physical controller"), if (touchRacing) 0 else 1) {
                     prefs.edit().putBoolean("touchRacing", it == 0).apply()
                 }
-                6 -> portMenu?.invoke()
+                6 -> choose(options[index], arrayOf("Show the arrow on the road ahead", "Hide it"), if (drivingGuide) 0 else 1) {
+                    prefs.edit().putBoolean("drivingGuide", it == 0).apply()
+                    (activity as? MainActivity)?.onSettingsChanged()
+                }
+                7 -> portMenu?.invoke()
             }
         }.setNegativeButton("Close", null).show()
     }
@@ -47,5 +56,9 @@ internal class TourSettings(private val activity: Activity) {
             change(index)
             dialog.dismiss()
         }.show()
+    }
+
+    companion object {
+        const val FOLLOW_DEVICE = 2
     }
 }

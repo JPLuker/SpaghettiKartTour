@@ -388,7 +388,8 @@ void update_controller(s32 index) {
 }
 
 #ifdef __ANDROID__
-extern void android_tour_poll(int racing, u16* buttons, s8* x, s8* y);
+// Tour touch input, pause sheet and touch menus (src/port/android/TourMenu.c).
+extern void android_tour_frame(void);
 #endif
 
 void read_controllers(void) {
@@ -398,10 +399,7 @@ void read_controllers(void) {
     // osRecvMesg(&gSIEventMesgQueue, &msg, OS_MESG_BLOCK);
     osContGetReadData(gControllerPads);
 #ifdef __ANDROID__
-    android_tour_poll(gGamestate == RACING && !gIsGamePaused && gDemoMode == DEMO_MODE_INACTIVE &&
-                      (gRaceState == RACE_SETUP || gRaceState == RACE_STAGING ||
-                       gRaceState == RACE_IN_PROGRESS),
-                      &gControllerPads[0].button, &gControllerPads[0].stick_x, &gControllerPads[0].stick_y);
+    android_tour_frame();
 #endif
     update_controller(0);
     update_controller(1);

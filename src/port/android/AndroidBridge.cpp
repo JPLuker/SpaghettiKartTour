@@ -4,12 +4,15 @@
 #include <jni.h>
 #include <android/log.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include "TourBridge.h"
+#include "TourNames.h"
 #include "TourPad.h"
 #include <string>
 #include <vector>
@@ -38,18 +41,77 @@ std::string ToStdString(JNIEnv* env, jstring value) {
 std::mutex tourMutex;
 TourPad tourPad;
 bool portMenuVisible = false;
+int tourSnapshot[TOUR_SLOT_COUNT] = {};
+struct {
+    int kind = TOUR_GOAL_NONE;
+    int value = 0;
+    int confirm = 0;
+} tourGoal;
+std::vector<std::string> cupNames;
+std::vector<std::string> trackNames;
+int namedCup = -1;
+
+jobjectArray ToJavaStrings(JNIEnv* env, const std::vector<std::string>& values) {
+    jobjectArray array = env->NewObjectArray(static_cast<jsize>(values.size()), env->FindClass("java/lang/String"), nullptr);
+    for (size_t i = 0; i < values.size(); ++i) {
+        jstring value = env->NewStringUTF(values[i].c_str());
+        env->SetObjectArrayElement(array, static_cast<jsize>(i), value);
+        env->DeleteLocalRef(value);
+    }
+    return array;
+}
 
 } // namespace
 
 extern "C" {
 
-void android_tour_poll(int racing, uint16_t* buttons, int8_t* x, int8_t* y) {
+extern int gTourDrivingGuide; // TourGuide.c
+
+int android_tour_poll(const TourFrame* frame, uint16_t* buttons, int8_t* x, int8_t* y) {
+    // Names come from the engine's World, so read them here on the game thread.
+    std::vector<std::string> cups, tracks;
+    const bool course = frame->snapshot[TOUR_SLOT_SCREEN] == TOUR_SCREEN_COURSE;
+    if (course) {
+        cups = TourCupNames();
+        tracks = TourTrackNames();
+    }
     std::lock_guard lock(tourMutex);
     // Query engine-owned widgets on the game thread. The UI reads only the snapshot.
     auto menu = Ship::Context::GetRawInstance()->GetWindow()->GetGui()->GetMenu();
     portMenuVisible = menu && menu->IsVisible();
     if (portMenuVisible) tourPad.menuAction(0);
-    tourPad.poll(racing && !portMenuVisible, *buttons, *x, *y);
+    std::copy(frame->snapshot, frame->snapshot + TOUR_SLOT_COUNT, tourSnapshot);
+    if (tourGoal.kind != TOUR_GOAL_NONE) tourSnapshot[TOUR_SLOT_BUSY] = 1;
+    if (course) {
+        cupNames = std::move(cups);
+        trackNames = std::move(tracks);
+        namedCup = frame->snapshot[TOUR_SLOT_CUP];
+    }
+    return tourPad.poll(frame->racing && !portMenuVisible, frame->started, frame->pauseReady && !portMenuVisible,
+                        *buttons, *x, *y);
+}
+
+int android_tour_goal(int* value, int* confirm) {
+    std::lock_guard lock(tourMutex);
+    if (portMenuVisible) return TOUR_GOAL_NONE;
+    *value = tourGoal.value;
+    *confirm = tourGoal.confirm;
+    return tourGoal.kind;
+}
+
+void android_tour_goal_done(void) {
+    std::lock_guard lock(tourMutex);
+    tourGoal.kind = TOUR_GOAL_NONE;
+}
+
+void android_tour_press(uint16_t button) {
+    std::lock_guard lock(tourMutex);
+    tourPad.menuAction(button);
+}
+
+int android_tour_pressing(void) {
+    std::lock_guard lock(tourMutex);
+    return tourPad.pressing();
 }
 
 JNIEXPORT jboolean JNICALL Java_com_izzy_kart_MainActivity_isTourRace(JNIEnv*, jobject) {
@@ -66,11 +128,45 @@ JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_updateTour(JNIEnv*, jobje
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_menuAction(JNIEnv*, jobject, jint button) {
     std::lock_guard lock(tourMutex);
     tourPad.menuAction(button);
+    if (!button) tourGoal.kind = TOUR_GOAL_NONE;
 }
 
 JNIEXPORT jboolean JNICALL Java_com_izzy_kart_MainActivity_isMenuOpen(JNIEnv*, jobject) {
     std::lock_guard lock(tourMutex);
     return portMenuVisible;
+}
+
+JNIEXPORT jintArray JNICALL Java_com_izzy_kart_MainActivity_tourState(JNIEnv* env, jobject) {
+    jintArray result = env->NewIntArray(TOUR_SLOT_COUNT);
+    std::lock_guard lock(tourMutex);
+    env->SetIntArrayRegion(result, 0, TOUR_SLOT_COUNT, tourSnapshot);
+    return result;
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_tourGoal(JNIEnv*, jobject, jint kind, jint value,
+                                                                jboolean confirm) {
+    std::lock_guard lock(tourMutex);
+    tourGoal.kind = kind;
+    tourGoal.value = value;
+    tourGoal.confirm = confirm;
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_nativeChoosePause(JNIEnv*, jobject, jint option) {
+    std::lock_guard lock(tourMutex);
+    tourPad.choosePause(option);
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setDrivingGuide(JNIEnv*, jobject, jboolean enabled) {
+    gTourDrivingGuide = enabled ? 1 : 0;
+}
+
+JNIEXPORT jobjectArray JNICALL Java_com_izzy_kart_MainActivity_tourNames(JNIEnv* env, jobject, jint kind) {
+    std::vector<std::string> names;
+    {
+        std::lock_guard lock(tourMutex);
+        names = kind == 0 ? cupNames : trackNames;
+    }
+    return ToJavaStrings(env, names);
 }
 
 /**

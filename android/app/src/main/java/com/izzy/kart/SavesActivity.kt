@@ -56,6 +56,7 @@ class SavesActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         TourSettings(this).orient()
+        TourSettings(this).orient()
         buildUi()
         refresh()
     }

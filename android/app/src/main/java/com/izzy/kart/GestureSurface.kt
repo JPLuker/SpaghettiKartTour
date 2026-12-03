@@ -20,17 +20,23 @@ internal class GestureSurface(
     private var originX = -1f
     private var originY = 0f
     private var marker = 0f
+    /** Short instruction drawn along the bottom edge; null hides it. */
+    var hint: String? = null
+        set(value) { if (field != value) { field = value; invalidate() } }
+    /** Space to keep clear of system bars and cutouts, in pixels. */
+    var bottomInset = 0
     fun clear() { originX = -1f; invalidate() }
 
     override fun onDraw(canvas: Canvas) {
-        val baseline = height - 14 * density
-        ink.textAlign = Paint.Align.CENTER
-        ink.textSize = 14 * density
-        ink.color = Color.WHITE
-        ink.setShadowLayer(3 * density, 0f, density, Color.BLACK)
-        canvas.drawText(if (driving()) "Drag to steer  ·  Tap or flick to use item" else "Swipe to move  ·  Tap to select",
-            width / 2f, baseline, ink)
-        ink.clearShadowLayer()
+        hint?.let {
+            val baseline = height - bottomInset - 18 * density
+            ink.textAlign = Paint.Align.CENTER
+            ink.textSize = 14 * density
+            ink.color = Color.WHITE
+            ink.setShadowLayer(3 * density, 0f, density, Color.BLACK)
+            canvas.drawText(it, width / 2f, baseline, ink)
+            ink.clearShadowLayer()
+        }
         if (driving() && originX >= 0f) {
             val radius = 28 * density
             val y = (originY - 52 * density).coerceAtLeast(radius)
