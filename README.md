@@ -1,148 +1,46 @@
-![Spaghetti Kart](docs/spaghettigithublight.png#gh-light-mode-only)
-![Spaghetti Kart](docs/spaghettigithubnight.png#gh-dark-mode-only)
+# SpaghettiKartTour
 
-## Discord
+**Mario Kart 64 with touch controls built for Android.** SpaghettiKartTour is an unofficial, Android-focused fork of SpaghettiKart. The goal is to keep Mario Kart 64's tracks, gameplay, and racing physics while making it feel natural to play on a phone.
 
-Official Discord: <https://discord.com/invite/shipofharkinian>
+This is a native port, not an emulator or a recreation of Mario Kart Tour. Tour is the inspiration for the controls: drag to steer, let the kart accelerate on its own, and tap or flick to use items.
 
-If you're having any trouble after reading through this `README`, feel free ask for help in the SpaghettiKart Support text channels. Please keep in mind that we do not condone piracy.
+## Project status
 
-# Quick Start
+**In development.** The touch-first update is on the `tour-controls` branch in [PR #1](https://github.com/JPLuker/SpaghettiKartTour/pull/1), not merged into `main`. An earlier ARM64 test APK installed and reached the ROM chooser on Android 14, but it does not include the latest touch-first changes. The newer build and real-device racing still need verification. Follow the [Android build workflow](https://github.com/JPLuker/SpaghettiKartTour/actions/workflows/android-compile.yml) for build results and artifacts from successful runs.
 
-SpaghettiKart does not include any copyrighted assets.  You are required to provide a supported copy of the game.
+## What the touch-first update is built around
 
-### 1. Verify your ROM dump
+- **Steering:** Drag horizontally from either side of the screen. A yellow marker shows your steering input, and the kart accelerates automatically.
+- **Drifting and items:** Choose assisted or manual drift. Tap to use an item or flick vertically to aim a compatible item. A second finger can use items while you steer.
+- **Touch menus:** Swipe to move, tap to select, and use on-screen Back and Start/Pause. The old virtual N64 controller overlay is removed in this update; physical controller input is still supported.
+- **Orientation:** Landscape is the default. Portrait mode gives you a full-screen gesture area below and around the game view.
+- **First-run setup:** Pick your own ROM and watch extraction progress. The app reaches 100% after it saves the game archive on-device.
+- **Compatibility:** The project keeps SpaghettiKart's saves and mod support. Save reload, mod loading, and upgrades are part of release testing.
 
-The US ROM is the only supported version. You can verify you have dumped a supported copy of the game by using the SHA-1 File Checksum Online at <https://www.romhacking.net/hash/>. The hash for a US ROM is SHA-1: 579C48E211AE952530FFC8738709F078D5DD215E.
+## Try an Android build
 
-### 2. Verify your ROM is in .z64 format
+1. Use a signed ARM64 APK from a successful build of the branch you intend to test. Check the commit in the run so you know which features it contains.
+2. Install and open the APK. Select your own dump of **Mario Kart 64 (USA)** in **`.z64`** format. The expected SHA-1 is `579C48E211AE952530FFC8738709F078D5DD215E`.
+3. Let the app verify the ROM and extract the game data. No PC extraction step is needed. SpaghettiKartTour does not include a game ROM or copyrighted game assets.
 
-Your ROM needs to be in .z64 format. If it's in .n64 format, use the following to convert it to a .z64: <https://hack64.net/tools/swapper.php>
+If Android won't install a newer test APK over an older one, don't uninstall to force it. Export or back up your saves and mods first; different build IDs or signing keys can prevent in-place updates.
 
-### 2. Download SpaghettiKart from [Releases](https://github.com/HarbourMasters/SpaghettiKart/releases)
+## Development and testing
 
-### 3. Generating the O2R from the ROM
+- [Touch-first PR](https://github.com/JPLuker/SpaghettiKartTour/pull/1) · [Android CI](https://github.com/JPLuker/SpaghettiKartTour/actions/workflows/android-compile.yml) · [Report an issue](https://github.com/JPLuker/SpaghettiKartTour/issues)
+- Before calling an APK ready, test ROM import through an actual race, verify that the steering marker **and** kart respond, and check menus, both orientations, saves, and mods. If you report an input bug, include your device, Android version, APK commit, and what the kart and marker each did.
+- For the original desktop and Switch builds, controls, and documentation, see [upstream SpaghettiKart](https://github.com/HarbourMasters/SpaghettiKart) and the [upstream build guide](https://github.com/HarbourMasters/SpaghettiKart/blob/main/docs/BUILDING.md).
 
-#### Windows
+## Credits
 
-* Extract every file from the zip into a folder of your choosing.
-* Run "Spaghettify.exe" and select your US ROM.
+Built on the [SpaghettiKart Android port](https://github.com/izzy2lost/SpaghettiKart), [HarbourMasters' SpaghettiKart](https://github.com/HarbourMasters/SpaghettiKart), and [libultraship](https://github.com/Kenix3/libultraship). Thanks to the upstream maintainers and contributors, including MegaMech, Coco, and Kirito. This is an unofficial fan project and is not affiliated with Nintendo.
 
-#### Linux
+## Tour build details
 
-* Extract every file from the zip into a folder of your choosing.
-* Ensure `zenity` or `kdialog` package is installed.
-* Run "spaghetti.appimage" and select your US ROM. You may have to chmod +x the appimage via terminal.
+**Controls.** Drag horizontally anywhere during a race to steer; the yellow marker above your finger shows what the game is reading. Assisted drift engages on a sharp turn. **Settings → Drifting → Manual drift** shows a **Drift** button to hold instead. Swipe through game menus, tap to confirm, and use **Back** and **Start/Pause**. **Settings** also has screen orientation, touch or physical-controller input, mods, saves and the port's own menu.
 
-#### Nintendo Switch
+**Getting the APK.** Open the latest successful [Android Build](https://github.com/JPLuker/SpaghettiKartTour/actions/workflows/android-compile.yml) run for `tour-controls` and download the `spaghetti-kart-debug-apk` artifact. The run summary lists the commit and SHA-256 of the APK. Unzip it and open `spaghettikart-debug.apk` on the phone; no `adb` flags are needed.
 
-* Run one of the PC releases to generate an `mk64.o2r` file. After launching the game on PC, you will be able to find these files in the same directory as `Spaghettify.exe` or `spaghetti.appimage`.
-* Copy the files to your sd card
+**Installing beside the old port.** The Tour build's package is `com.izzy.kart.tour.debug`, so it installs next to the original port (`com.izzy.kart`) and older debug builds (`com.izzy.kart.debug`) instead of replacing them. Nothing is deleted from those apps, and nothing is shared with them. To bring progress across, open **Saves** in the old app and choose **Back up all**, then use **Settings → Saves → Import** in the Tour build with that file. Export mods from **Mods** in the old app and bring them in with **Import mod** or **Import folder**. The ROM is chosen once per app.
 
-#### Android
-
-* Install the APK and launch it, then pick your US ROM when prompted.
-* The app verifies the ROM and extracts `mk64.o2r` on the device — no PC step and no separate Torch app.
-* Everything the game uses lives in `Android/data/com.izzy.kart/files`, which any file manager can reach. Drop mods (`.o2r`, `.zip`, or plain folders) into the `mods` folder there; they load on the next launch.
-
-### 4. Play
-
-* Launch `Spaghettify.exe`
-Congratulations, you are now sailing with SpaghettiKart! Have fun!
-
-# Configuration
-
-### Default controls configuration
-
-| N64 | A | B | L | R | Z | Start | Analogue stick | C buttons | D-Pad |
-| - | - | - | - | - | - | - | - | - | - |
-| Keyboard | Shift | Ctrl | Q | Space | Z | Enter | Arrow keys | TGFH (↑ ↓ ← →) | Num 8 2 4 6 |
-| SDL Gamepad | A | X | LB | RB | LT | Start | L-Stick | R-Stick Up, B, Y, R-Stick Right (↑ ↓ ← →) | D-Pad |
-
-### Other shortcuts
-
-| Keys | Action |
-| - | - |
-| F11 | Fullscreen |
-| Tab | Toggle Alternate assets |
-| Ctrl+R | Reset |
-| Esc | Settings |
-
-### Graphics Backends
-
-Currently, there are three rendering APIs supported: DirectX11 (Windows), OpenGL (all platforms), and Metal (macOS). You can change which API to use in the `Settings` menu of the menubar, which requires a restart.  If you're having an issue with crashing, you can change the API in the `spaghettify.cfg.json` file by finding the line `"Backend":{`... and changing the `id` value to `3` and set the `Name` to `OpenGL`. `DirectX 11` with id `2` is the default on Windows. `Metal` with id `4` is the default on macOS.
-
-# Modding
-
-Custom assets are packed in `.o2r` or stored `.zip` files. To use custom assets, place them in the `mods` folder.
-
-There is an official [gamebanana page](https://gamebanana.com/games/22970).
-
-If you're interested in creating and/or packing your own custom asset `.o2r` files, check out the [documentation page](https://harbourmasters.github.io/SpaghettiKart/).
-
-**Note that .otr archives are not supported in SpaghettiKart!**
-
-# Development
-
-### Building
-
-If you want to manually compile SpaghettiKart, please consult the [building instructions](https://github.com/HarbourMasters/SpaghettiKart/blob/main/docs/BUILDING.md).
-
-### Playtesting (nightly)
-
-If you want to playtest a continuous integration build, you can find them at the links below. Keep in mind that these are for playtesting only, and you will likely encounter bugs and possibly crashes.
-
-* [Windows 64 bit]([https://nightly.link/HarbourMasters/SpaghettiKart/workflows/main/main/spaghetti-windows.zip?status=completed](https://nightly.link/HarbourMasters/SpaghettiKart/workflows/main/main/spaghetti-windows-x64.zip?status=completed))
-* [Windows 32 bit]([https://nightly.link/HarbourMasters/SpaghettiKart/workflows/main/main/spaghetti-windows.zip?status=completed](https://nightly.link/HarbourMasters/SpaghettiKart/workflows/main/main/spaghetti-windows-Win32.zip?status=completed))
-* [Linux 64 bit](https://nightly.link/HarbourMasters/SpaghettiKart/workflows/main/main/spaghetti-linux-x64.zip?status=completed)
-* [Linux 32 bit](https://nightly.link/HarbourMasters/SpaghettiKart/workflows/main/main/spaghetti-linux-x86.zip?status=completed)
-* [macOS-arm64](https://nightly.link/HarbourMasters/SpaghettiKart/workflows/main/main/spaghetti-mac-arm64.zip?status=completed)
-* [macOS-intel](https://nightly.link/HarbourMasters/SpaghettiKart/workflows/main/main/spaghetti-mac-intel-x64.zip?status=completed)
-* [Switch](https://nightly.link/HarbourMasters/SpaghettiKart/workflows/main/main/Spaghettify-switch.zip?status=completed)
-
-Maintainers: [MegaMech](https://www.github.com/MegaMech), [Coco](https://www.github.com/coco875), [Kirito](https://github.com/KiritoDv)
-
-<a href="https://github.com/Kenix3/libultraship/">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/poweredbylus.darkmode.png">
-    <img alt="Powered by libultraship" src="./docs/poweredbylus.lightmode.png">
-  </picture>
-</a>
-
-## Android Tour controls
-
-Drag horizontally anywhere during a race to steer. The yellow marker above your
-finger shows steering input. The kart accelerates automatically. A sharp turn
-engages assisted drift. Choose **Settings → Drifting → Manual drift** to hold
-the **Drift** button yourself. Tap to use an item or flick vertically to aim.
-A second finger can use items while the first steers.
-
-Swipe through the game menus, tap to confirm, and use **Back** to go up a level.
-**Start** and **Pause** are available at the top. **Settings** includes touch
-navigation, physical controller input, mods, saves, and screen orientation.
-Landscape is the default. Portrait centers the game above a full-screen gesture
-surface. The first-run importer accepts a Mario Kart 64 (USA) .z64 ROM and shows
-recipe-reading progress through 99%, then 100% after the archive is saved.
-
-### Installing the Android Tour build
-
-1. Open the latest **Android Build** run for the `tour-controls` branch in
-   GitHub Actions and download the `spaghetti-kart-debug-apk` artifact. The run
-   summary lists the commit the APK was built from and its SHA-256.
-2. Unzip it and open `spaghettikart-debug.apk` on the phone. Allow installs from
-   that app if Android asks. No `adb` flags are needed.
-3. On first launch, choose your own Mario Kart 64 (USA) `.z64`. The app checks it,
-   builds the game archive on the device, and starts the game.
-
-The Tour build installs as `com.izzy.kart.tour.debug`, so it sits beside the
-original port (`com.izzy.kart`) and older debug builds (`com.izzy.kart.debug`)
-instead of replacing them. Nothing is deleted from those apps, but nothing is
-shared either. To bring progress over, open **Saves** in the old app and choose
-**Back up all**, then use **Settings → Saves → Import** in the Tour build with
-that file. Export mods from **Mods** in the old app and bring them in with
-**Import mod** or **Import folder**. The ROM has to be chosen once in each app.
-
-Debug APKs from CI are all signed with the same public, debug-only key
-(`android/app/tour-debug.keystore`). A newer build therefore installs over an
-older one and keeps its imported ROM, saves and mods. That key must never sign a
-release.
+**Updating.** CI debug APKs from this point on are all signed with the same public, debug-only key (`android/app/tour-debug.keystore`), so a newer build installs over an older one and keeps the imported ROM, saves and mods. That key must never sign a release.
