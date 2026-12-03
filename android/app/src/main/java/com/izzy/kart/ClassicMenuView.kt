@@ -199,6 +199,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
                 val mode = pickedMode
                 button(RectF(area.left, y, area.right, y + rowH), name, style, sub, canvas = canvas) {
                     host.goal(S.GOAL_START, mode * 16 + index)
+                    // The game moves on; coming back to Game Select starts from the two modes.
+                    pickedMode = -1
                 }
                 y += rowH + rowGap
             }
