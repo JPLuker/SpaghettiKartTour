@@ -18,7 +18,8 @@ h2{font-size:clamp(1.8rem,4.4vw,3.35rem);line-height:1.05;letter-spacing:-.045em
 #faq{padding:clamp(2.35rem,6vw,4rem) 0;background:#f1f6ff}.columns{display:grid;grid-template-columns:.7fr 1.3fr;gap:1.4rem}footer{background:#112144;color:#e8eeff;font-size:.84rem;padding:1.25rem 0}footer a{color:#ffe16f}footer p{margin:0}code{overflow-wrap:anywhere}
 @media(max-width:48rem){.cover-plate{min-height:0;align-items:start}.cover-title{padding-block:1.7rem 0;min-height:clamp(23rem,83vw,35rem);text-align:center}.title{font-size:clamp(2.5rem,9.8vw,4.8rem)}.tour{margin:.18em auto 0;display:table;font-size:.92em}.cover-title p{margin:.7rem 0 0}.cover-photo{inset:30% 0 0}.cover-photo img{width:139%;height:135%;left:-19.5%;top:-18%;object-position:49% 60%;transform:none}.cover-wash{background:linear-gradient(180deg,#fff090 0%,#fff090 28%,#fff090e9 34%,#fff09025 44%,transparent 55%)}.cover-wash::after{inset:0 0 53%;mask-image:linear-gradient(#000,transparent)}.action-bar .wrap{display:block;text-align:center;padding-block:.85rem 1rem}.action-note{margin-bottom:.5rem}.action-bar .btns{justify-content:center}.jungle-track,.night-track{inset:0 0 auto;height:clamp(8.2rem,30vw,12rem)}.jungle-track img,.night-track img{object-position:50% 61%}.jungle-track::after{background:linear-gradient(0deg,#fffdf1,transparent 53%)}.night-track::after{background:linear-gradient(0deg,#121b3b,transparent 53%)}#setup .wrap,#roadmap .wrap{min-height:0;padding-top:clamp(7.8rem,28vw,11.6rem)}.setup-copy,.roadmap-copy{width:100%}.columns{grid-template-columns:1fr}}
 @media(max-width:25rem){.wrap{width:calc(100% - 1.4rem)}header .wrap{gap:.45rem}.mark{font-size:.78rem}.flag{width:1.04rem;height:1.04rem}nav{gap:.56rem}nav a{font-size:.76rem}.btn{font-size:.84rem;padding:.5rem .64rem}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style>
+html.has-scroll-nav header{position:fixed;inset:0 0 auto;z-index:15;visibility:hidden;opacity:0;transform:translateY(-100%);transition:transform .2s ease,opacity .2s ease,visibility 0s linear .2s}html.has-scroll-nav.past-hero header{visibility:visible;opacity:1;transform:translateY(0);transition-delay:0s}#setup,#roadmap,#faq{scroll-margin-top:4.25rem}.skip{z-index:20}@media(prefers-reduced-motion:reduce){html.has-scroll-nav header{transition:none}}.cover-photo img{object-position:56% 57%}@media(max-width:48rem){.cover-photo img{object-position:58% 62%}}</style>
+<script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
 <body id="top">
 <a href="#content" class="skip">Skip to content</a>
@@ -26,7 +27,7 @@ h2{font-size:clamp(1.8rem,4.4vw,3.35rem);line-height:1.05;letter-spacing:-.045em
 <main id="content">
 <section class="hero" aria-labelledby="hero-title">
  <div class="cover-plate">
-  <div class="cover-photo" aria-hidden="true"><img src="assets/classic/mario-raceway.jpg" alt="" width="640" height="480" fetchpriority="high" decoding="async"></div>
+  <div class="cover-photo" aria-hidden="true"><img src="assets/classic/mario-jungle-race.jpg" alt="" width="1256" height="664" fetchpriority="high" decoding="async"></div>
   <div class="cover-wash" aria-hidden="true"></div>
   <div class="wrap cover-title"><h1 id="hero-title" class="title">SpaghettiKart<span class="tour">Tour</span></h1><p>Mario Kart 64 for Android.</p></div>
  </div>
@@ -47,6 +48,26 @@ h2{font-size:clamp(1.8rem,4.4vw,3.35rem);line-height:1.05;letter-spacing:-.045em
 <details><summary>Can I play with a controller?</summary><p>The Android release will be touch-only. Older test builds may still accept gamepads.</p></details>
 </div></div></section>
 </main>
-<footer><div class="wrap"><p>Unofficial fan project. Built on <a href="https://github.com/HarbourMasters/SpaghettiKart">SpaghettiKart</a> and its <a href="https://github.com/izzy2lost/SpaghettiKart">Android port</a>. Not affiliated with Nintendo. Background imagery is from the original Mario Kart 64.</p></div></footer>
+<footer><div class="wrap"><p>Unofficial fan project. Built on <a href="https://github.com/HarbourMasters/SpaghettiKart">SpaghettiKart</a> and its <a href="https://github.com/izzy2lost/SpaghettiKart">Android port</a>. Not affiliated with Nintendo. Background imagery shows classic Mario Kart 64 courses.</p></div></footer>
+<script>
+(() => {
+ const hero = document.querySelector(".hero");
+ if (!hero) return;
+ const root = document.documentElement;
+ let frame = 0;
+ const sync = () => {
+   frame = 0;
+   root.classList.toggle("past-hero", hero.getBoundingClientRect().bottom <= 0);
+ };
+ const queue = () => {
+   if (!frame) frame = requestAnimationFrame(sync);
+ };
+ addEventListener("scroll", queue, {passive:true});
+ addEventListener("resize", queue);
+ addEventListener("pageshow", queue);
+ addEventListener("load", queue);
+ sync();
+})();
+</script>
 </body>
 </html>
