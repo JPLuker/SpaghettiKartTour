@@ -8,7 +8,12 @@ import android.content.pm.ActivityInfo
 internal class TourSettings(private val activity: Activity) {
     private val prefs = activity.getSharedPreferences("com.izzy.kart.prefs", Activity.MODE_PRIVATE)
     val touchRacing get() = prefs.getBoolean("touchRacing", true)
-    val manual get() = prefs.getInt("tourMode", 1) == 2
+    /**
+     * Drifting on touch is a deliberate Drift button; dragging never hops or
+     * drifts. The old "assisted drift" (hop on a sharp swipe) is gone, so the
+     * earlier tourMode preference no longer applies.
+     */
+    val driftButton get() = prefs.getBoolean("driftButton", true)
     val touchMenus get() = prefs.getBoolean("touchMenus", true)
     val drivingGuide get() = prefs.getBoolean("drivingGuide", true)
     private val orientations = intArrayOf(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE,
@@ -31,8 +36,8 @@ internal class TourSettings(private val activity: Activity) {
                     prefs.edit().putInt("orientation", it).apply()
                     orient()
                 }
-                1 -> choose(options[index], arrayOf("Assisted drift", "Manual drift"), if (manual) 1 else 0) {
-                    prefs.edit().putInt("tourMode", it + 1).apply()
+                1 -> choose(options[index], arrayOf("Drift button", "Off (steer only)"), if (driftButton) 0 else 1) {
+                    prefs.edit().putBoolean("driftButton", it == 0).apply()
                 }
                 2 -> choose(options[index], arrayOf("Touch menus", "Physical controller"), if (touchMenus) 0 else 1) {
                     prefs.edit().putBoolean("touchMenus", it == 0).apply()

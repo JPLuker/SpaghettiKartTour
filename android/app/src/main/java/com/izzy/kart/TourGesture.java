@@ -7,8 +7,8 @@ final class TourGesture {
     private float steeringStart, steeringY, itemStart;
     private boolean turned;
     boolean isSteering(int id) { return steeringFinger == id; }
+    /** Stick value, -80..80. Dragging only ever steers; drifting is the Drift button's job. */
     int steer;
-    boolean assistedDrift;
 
     void down(int id, float x, float y) {
         if (steeringFinger != -1 && itemFinger == -1) {
@@ -27,15 +27,12 @@ final class TourGesture {
         float distance = x - steeringStart;
         if (Math.abs(distance) >= 0.04f) turned = true;
         steer = Math.round(Math.max(-1f, Math.min(1f, distance / 0.25f)) * 80);
-        if (Math.abs(steer) >= 60) assistedDrift = true;
-        if (Math.abs(steer) <= 30) assistedDrift = false;
     }
 
     int up(int id, float y) {
         if (id == steeringFinger) {
             steeringFinger = -1;
             steer = 0;
-            assistedDrift = false;
             if (turned) return NONE;
             return direction(steeringY - y);
         }
@@ -51,6 +48,5 @@ final class TourGesture {
     void reset() {
         itemFinger = steeringFinger = -1;
         steer = 0;
-        assistedDrift = false;
     }
 }

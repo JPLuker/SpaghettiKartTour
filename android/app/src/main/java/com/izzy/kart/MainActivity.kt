@@ -89,7 +89,8 @@ class MainActivity : SDLActivity() {
     }
 
     private fun send(item: Int = TourGesture.NONE) {
-        updateTour(driving, gesture.steer, if (settings.manual) manualHeld else gesture.assistedDrift, item)
+        // R (hop/drift) only ever comes from holding the Drift button.
+        updateTour(driving, gesture.steer, settings.driftButton && manualHeld, item)
     }
 
     // ---- What the touch UI can ask of the game -------------------------------
@@ -118,7 +119,7 @@ class MainActivity : SDLActivity() {
         }
 
         override val touchMenus get() = settings.touchMenus
-        override val manualDrifting get() = settings.manual
+        override val driftButton get() = settings.driftButton
     }
 
     // ---- Back --------------------------------------------------------------

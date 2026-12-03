@@ -92,4 +92,25 @@ int main() {
     paused.menuAction(0);
     buttons = 0;
     assert(paused.poll(false, false, true, buttons, px, py) == -1 && !buttons);
+
+    // Drift separation: steering alone, at any strength or for any length of
+    // time, never presses R (hop/drift). Only the Drift button's flag does.
+    TourPad steerOnly;
+    for (int strength : { 10, -10, 40, -40, 80, -80 }) {
+        steerOnly.update(true, strength, false, 2);
+        for (int frame = 0; frame < 120; ++frame) {
+            buttons = 0;
+            int8_t sx = 0, sy = 0;
+            steerOnly.poll(true, true, false, buttons, sx, sy);
+            assert(!(buttons & R_TRIG));
+            assert(sx == strength);
+        }
+    }
+    steerOnly.update(true, 80, true, 2);
+    assert(sample(steerOnly, true, true) & R_TRIG);  // deliberate Drift button
+    steerOnly.update(true, 80, false, 2);
+    assert(!(sample(steerOnly, true, true) & R_TRIG)); // released
+    // A real controller's R passes straight through.
+    steerOnly.update(false, 0, false, 2);
+    assert(sample(steerOnly, true, true, R_TRIG) == R_TRIG);
 }

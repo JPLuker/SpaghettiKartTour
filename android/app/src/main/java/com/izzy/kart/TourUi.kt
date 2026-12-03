@@ -34,7 +34,7 @@ internal class TourUi(context: Context, private val host: Host) {
         fun openSettings()
         fun manualDrift(held: Boolean)
         val touchMenus: Boolean
-        val manualDrifting: Boolean
+        val driftButton: Boolean
     }
 
     private val density = context.resources.displayMetrics.density
@@ -140,7 +140,7 @@ internal class TourUi(context: Context, private val host: Host) {
         }
         raceLayer.visibility = visible(race)
         pauseButton.visibility = visible(race)
-        driftButton.visibility = visible(driving && host.manualDrifting)
+        driftButton.visibility = visible(driving && host.driftButton)
         genericLayer.visibility = visible(menus && (screen == S.OTHER || screen == S.RESULTS))
 
         val paused = screen == S.PAUSED && menus

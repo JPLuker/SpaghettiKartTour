@@ -6,20 +6,28 @@ import org.junit.Test;
 public class TourGestureTest {
     private final TourGesture gesture = new TourGesture();
 
-    @Test public void assistedDriftHasHysteresisAndRecenters() {
+    @Test public void gentleSharpAndSustainedDragsOnlySteerAndRecenter() {
+        // Gentle, sharp and held-at-full-lock drags in both directions: the
+        // gesture reports a steering value and nothing else, and lifting the
+        // finger after turning never fires an item.
+        float[][] drags = { { 0.03f }, { 0.12f }, { 0.6f, 0.6f, 0.6f, 0.6f } };
+        for (int sign = -1; sign <= 1; sign += 2) {
+            for (float[] path : drags) {
+                gesture.down(7, 0.5f, 0.5f);
+                for (float step : path) gesture.move(7, 0.5f + sign * step);
+                int expected = Math.round(Math.min(1f, path[path.length - 1] / 0.25f) * 80) * sign;
+                assertEquals(expected, gesture.steer);
+                int item = gesture.up(7, 0.5f);
+                assertEquals(0, gesture.steer);
+                if (path[path.length - 1] >= 0.04f) assertEquals(TourGesture.NONE, item);
+            }
+        }
         gesture.down(7, 0.3f, 0);
         gesture.move(7, -1f);
         assertEquals(-80, gesture.steer);
-        assertTrue(gesture.assistedDrift);
-        gesture.move(7, 0.15f);
-        assertTrue(gesture.assistedDrift);
-        gesture.move(7, 0.28f);
-        assertFalse(gesture.assistedDrift);
         gesture.move(7, 1f);
         assertEquals(80, gesture.steer);
         assertEquals(TourGesture.NONE, gesture.up(7, 0));
-        assertEquals(0, gesture.steer);
-        assertFalse(gesture.assistedDrift);
     }
 
     @Test public void tapAndDirectionalSwipesLeaveSteeringFingerInControl() {
