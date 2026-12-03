@@ -222,4 +222,51 @@ int main() {
             assert(!(sample(sharp, true, true) & R_TRIG));
         }
     }
+
+    // Going to the background mid-race: held inputs drop and START goes out,
+    // without R (the game ignores START while R is held), until the game is
+    // paused. Then nothing more: the player resumes from the pause menu.
+    {
+        TourPad away;
+        away.update(true, 70, true, 2);
+        sample(away, true, true);
+        away.latchDrift();
+        away.backgroundPause();
+        assert(away.pausing());
+        away.update(true, 70, true, 2);  // a stale touch update arriving late is ignored
+        int8_t ax = 0, ay = 0;
+        buttons = 0;
+        away.poll(true, true, false, buttons, ax, ay);
+        assert(buttons == START_BUTTON && !ax && !ay);
+        buttons = 0;
+        away.poll(true, true, false, buttons, ax, ay);
+        assert(buttons == 0);              // release frame
+        buttons = 0;
+        away.poll(true, true, false, buttons, ax, ay);
+        assert(buttons == START_BUTTON);   // still racing (e.g. countdown): press again
+        buttons = 0;
+        away.poll(false, false, true, buttons, ax, ay); // the game paused
+        assert(!away.pausing());
+        for (int frame = 0; frame < 10; ++frame) {
+            buttons = 0;
+            away.poll(false, false, true, buttons, ax, ay);
+            assert(buttons == 0);          // waits for Resume
+        }
+        assert(!away.driftLatched());
+        // Resume: back to the race with nothing held.
+        away.choosePause(0);
+        buttons = 0;
+        assert(away.poll(false, false, true, buttons, ax, ay) == 0 && buttons == A_BUTTON);
+        away.update(true, 0, false, 2);
+        buttons = 0;
+        away.poll(false, false, true, buttons, ax, ay);
+        assert(sample(away, true, true) == A_BUTTON);
+
+        // Backgrounded while already paused, or outside a race: no START.
+        TourPad still;
+        sample(still, false, false);
+        still.backgroundPause();
+        assert(!still.pausing());
+        assert(sample(still, false, false) == 0);
+    }
 }

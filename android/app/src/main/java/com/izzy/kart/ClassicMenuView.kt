@@ -179,7 +179,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             val picTop = markTop + markH + height * 0.05f
             picture(canvas, preview, RectF((width - picW) / 2, picTop, (width + picW) / 2, picTop + picH))
             Brand.checkerBand(canvas, picTop + picH + height * 0.03f, width * 0.08f, width)
-            pushStart(canvas, width / 2f, picTop + picH + height * 0.03f + width * 0.16f, width * 0.6f)
+            play(canvas, width / 2f, picTop + picH + height * 0.03f + width * 0.16f, width * 0.56f)
         } else {
             val markTop = insets.top + height * 0.16f
             val markH = Brand.wordmark(canvas, insets.left + width * 0.27f, markTop, markW)
@@ -188,9 +188,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             val picLeft = width * 0.54f
             picture(canvas, preview, RectF(picLeft, height * 0.14f, picLeft + picW, height * 0.14f + picH))
             Brand.checkerBand(canvas, height * 0.82f, height * 0.08f, width)
-            pushStart(canvas, insets.left + width * 0.27f, markTop + markH + height * 0.1f, markW * 0.62f)
+            play(canvas, insets.left + width * 0.27f, markTop + markH + height * 0.08f, markW * 0.62f)
         }
-        targets += RectF(0f, 0f, width.toFloat(), height.toFloat()) to { host.press(S.A) }
         settingsButton(canvas)
     }
 
@@ -210,18 +209,12 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         canvas.restore()
     }
 
-    private fun pushStart(canvas: Canvas, centerX: Float, top: Float, maxWidth: Float) {
-        if (SystemClock.uptimeMillis() / 500 % 2 != 0L) return
-        val push = art.selection("push_start_button")
-        if (push != null) {
-            val w = minOf(maxWidth, push.width * scale)
-            val h = w * push.height / push.width
-            canvas.drawBitmap(push, null, RectF(centerX - w / 2, top, centerX + w / 2, top + h), paint)
-        } else {
-            val size = maxWidth / art.textWidth("TAP TO START").coerceAtLeast(1f)
-            art.drawText(canvas, "TAP TO START", centerX - art.textWidth("TAP TO START") * size / 2, top, size,
-                Brand.NAVY, paint)
-        }
+    /** The title's one action: Play goes on to Game Select. */
+    private fun play(canvas: Canvas, centerX: Float, top: Float, width: Float) {
+        val h = maxOf(width * 0.26f, 48f * resources.displayMetrics.density)
+        val rect = RectF(centerX - width / 2, top, centerX + width / 2, top + h)
+        Brand.button(canvas, rect, "Play")
+        targets += RectF(rect.left, rect.top - h * 0.2f, rect.right, rect.bottom + h * 0.3f) to { host.press(S.A) }
     }
 
     private fun gameSelect(canvas: Canvas) {

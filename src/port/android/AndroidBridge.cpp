@@ -174,6 +174,11 @@ JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_updateTour(JNIEnv*, jobje
     tourPad.update(enabled, steer, drift, item);
 }
 
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_backgroundPause(JNIEnv*, jobject) {
+    std::lock_guard lock(tourMutex);
+    tourPad.backgroundPause();
+}
+
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_latchDrift(JNIEnv*, jobject) {
     std::lock_guard lock(tourMutex);
     tourPad.latchDrift();

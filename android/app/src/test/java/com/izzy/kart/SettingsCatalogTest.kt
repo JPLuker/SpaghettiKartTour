@@ -17,7 +17,7 @@ class SettingsCatalogTest {
 
     // Old port-menu console variables and the defaults the game reads them with.
     private val legacy = mapOf(
-        "gSkipIntro" to 0f, "gControllerPakScreen" to 0f,
+        "gControllerPakScreen" to 0f,
         "gGameMasterVolume" to 1f, "gMainMusicVolume" to 1f, "gSFXMusicVolume" to 1f, "gEnvironmentVolume" to 1f,
         "gInternalResolution" to 1f, "gMSAAValue" to 1f, "gInterpolationFPS" to 30f, "gMatchRefreshRate" to 0f,
         "gVsyncEnabled" to 1f, "gTextureFilter" to 0f,
@@ -44,6 +44,8 @@ class SettingsCatalogTest {
         "gGfxDebuggerEnabled", "gStatsEnabled", "gConsoleEnabled",
         // Controller-only features; Android is touch-only.
         "gLookBehind", "gFreecam",
+        // Android always opens on the SpaghettiKartTour title, with no boot movies.
+        "gSkipIntro",
     )
 
     @Test fun everyLegacySettingIsMigratedWithItsGameDefault() {

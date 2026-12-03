@@ -43,6 +43,23 @@ class TourPad {
         latchFrames = centeredFrames = 0;
     }
 
+    // The app went to the background mid-race: drop every held touch input
+    // and press START until the game shows its pause menu. The game thread is
+    // usually blocked while the app is away, so the pause lands on the very
+    // first frame after returning, and the player resumes from the menu.
+    void backgroundPause() {
+        pauseWanted = racing;
+        steer = itemFrames = 0;
+        drift = latched = false;
+        pending.clear();
+        release = false;
+        pauseChoice = -1;
+    }
+
+    bool pausing() const {
+        return pauseWanted;
+    }
+
     bool driftLatched() const {
         return latched;
     }
@@ -84,9 +101,14 @@ class TourPad {
         y = 0;
         if (racing != inRace) menuAction(0);
         racing = inRace;
+        if (!racing) pauseWanted = false;  // paused (or the race is over)
         int chosen = -1;
         if (release) {
             release = false;
+        } else if (pauseWanted) {
+            // No R with it: the game ignores START while R is held.
+            buttons |= START_BUTTON;
+            release = true;
         } else if (pauseReady && pauseChoice >= 0) {
             buttons |= A_BUTTON;
             release = true;
@@ -98,7 +120,7 @@ class TourPad {
             release = true;
         }
         running = started;
-        if (!racing || !enabled) {
+        if (!racing || !enabled || pauseWanted) {
             steer = itemFrames = 0;
             drift = latched = false;
             return chosen;
@@ -140,6 +162,7 @@ class TourPad {
 
     std::deque<uint16_t> pending;
     bool latched = false;
+    bool pauseWanted = false;
     bool turned = false;
     bool running = false;
     int latchFrames = 0;

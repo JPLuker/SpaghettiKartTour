@@ -74,6 +74,31 @@ internal object Brand {
         return plate.bottom + tourSize * 0.07f - top
     }
 
+    /** The website's primary button: red, navy-edged, with a hard drop shadow. */
+    fun button(canvas: Canvas, rect: RectF, label: String) {
+        val r = rect.height() * 0.18f
+        val drop = rect.height() * 0.09f
+        paint.shader = null
+        paint.style = Paint.Style.FILL
+        paint.color = RED_DARK
+        canvas.drawRoundRect(rect.left, rect.top + drop, rect.right, rect.bottom + drop, r, r, paint)
+        paint.color = RED
+        canvas.drawRoundRect(rect, r, r, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = rect.height() * 0.05f
+        paint.color = RED_DARK
+        canvas.drawRoundRect(rect, r, r, paint)
+        paint.style = Paint.Style.FILL
+        paint.typeface = heavy
+        paint.textAlign = Paint.Align.CENTER
+        paint.textSkewX = -0.12f
+        paint.letterSpacing = 0f
+        paint.textSize = rect.height() * 0.5f
+        paint.color = Color.WHITE
+        canvas.drawText(label, rect.centerX(), rect.centerY() + paint.textSize * 0.36f, paint)
+        paint.textSkewX = 0f
+    }
+
     /** Gold wash with diagonal racing stripes. */
     fun backdrop(canvas: Canvas, width: Int, height: Int) {
         paint.shader = null

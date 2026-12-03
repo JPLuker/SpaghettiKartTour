@@ -117,8 +117,6 @@ internal object GameSettings {
                 choices = listOf(0 to "Stereo", 1 to "Headphones", 2 to "Surround", 3 to "Mono")),
         )),
         Section("Gameplay", listOf(
-            Option("gSkipIntro", "On launch", Store.CVAR_INT, Kind.CHOICE, 0f, note = RESTART,
-                choices = listOf(0 to "Both intros", 1 to "Authentic", 2 to "Start menu", 3 to "Main menu")),
             toggle("gControllerPakScreen", "Controller Pak screen", false,
                 help = "Shows the original Controller Pak screen at startup."),
             toggle("gUniqueCharacterSelections", "Unique drivers", true,

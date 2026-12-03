@@ -27,6 +27,7 @@ class MainActivity : SDLActivity() {
     private external fun isTourRace(): Boolean
     private external fun menuAction(button: Int)
     private external fun latchDrift()
+    private external fun backgroundPause()
     private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int)
     private external fun tourState(): IntArray
     private external fun tourGoal(kind: Int, value: Int, confirm: Boolean)
@@ -162,6 +163,11 @@ class MainActivity : SDLActivity() {
         handler.removeCallbacks(watcher)
         menuAction(0)
         refresh()
+        // Switching apps or locking the phone mid-race pauses the race; coming
+        // back shows the pause menu and waits for Resume. A screenshot or a
+        // brief focus change (notification shade) doesn't pause: those don't
+        // reach onPause.
+        backgroundPause()
         super.onPause()
     }
 

@@ -110,4 +110,25 @@ class ClassicMenuTest {
             assertEquals(listOf(0), pauses)
         }
     }
+
+    @Test fun titleStartsOnlyFromPlay() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            for ((width, height) in listOf(1080 to 2400, 2400 to 1080)) {
+                goals.clear()
+                val view = ClassicMenuView(context, host)
+                view.show(state(TourState.SCREEN to S.TITLE), emptyArray(), emptyArray(), Rect())
+                layout(view, width, height)
+                // Play and Settings, nothing that covers the screen.
+                val targets = view.hitTargets()
+                assertEquals(2, targets.size)
+                targets.forEach { assert(it.width() < width * 0.7f && it.height() < height * 0.5f) }
+                tap(view, width * 0.5f, height * 0.04f)
+                assertEquals(emptyList<Triple<Int, Int, Boolean>>(), goals)
+                val play = targets[0]
+                tap(view, play.centerX(), play.centerY())
+                assertEquals(listOf(Triple(S.GOAL_PRESS, S.A, false)), goals)
+            }
+        }
+    }
 }

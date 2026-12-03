@@ -2852,10 +2852,13 @@ void func_80095574(void) {
     // in the last moments before the attract timeout let this overwrite the
     // press-start fade's gMenuFadeType mid-fade, hijacking it into the demo
     // with the menu music already faded out. (Vanilla bug.)
+#ifndef __ANDROID__
+    // Android never starts the idle demo races from the title.
     if (gMenuTimingCounter >= 0x12D && is_screen_being_faded() == 0) {
         func_8009E230();
         func_800CA0A0();
     }
+#endif
     gSPDisplayList(gDisplayListHead++, D_020076E0);
 }
 

@@ -970,6 +970,11 @@ static void ApplyPendingReset() {
     if (CVarGetInteger("gEnableDebugMode", 0) == true) {
         gMenuSelection = START_MENU;
     }
+#ifdef __ANDROID__
+    // Android opens straight on the title (SpaghettiKartTour's own title and
+    // Play button are drawn over it): no logo animation or opening movie.
+    gMenuSelection = START_MENU;
+#endif
     // Re-enter through the intro's own transition protocol (see HM_TickIntro):
     // FADE_MODE_LOGO makes setup_menus rebuild the menu items and start a
     // fresh fade-in, replacing any in-flight transition that would otherwise
@@ -1074,6 +1079,11 @@ extern "C"
     if (CVarGetInteger("gEnableDebugMode", 0) == true) {
         gMenuSelection = START_MENU;
     }
+#ifdef __ANDROID__
+    // Android opens straight on the title (SpaghettiKartTour's own title and
+    // Play button are drawn over it): no logo animation or opening movie.
+    gMenuSelection = START_MENU;
+#endif
 
     thread5_game_loop();
     gEditor.Load();

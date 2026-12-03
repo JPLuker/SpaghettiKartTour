@@ -20,8 +20,7 @@ goes missing or its default drifts from the game code.
 
 | Old menu | Old entry | New place |
 |---|---|---|
-| Settings › General | Startup Behaviour (`gSkipIntro`) | Gameplay › On launch (restart to apply) |
-| | Controller pak screen (`gControllerPakScreen`) | Gameplay |
+| Settings › General | Controller pak screen (`gControllerPakScreen`) | Gameplay |
 | Settings › Audio | Master, Main Music, Sound Effects, Environment volume | Audio (music/effects/environment volumes apply immediately) |
 | Game's Options screen | Sound mode (save file) | Audio › Sound mode |
 | Settings › Graphics | Internal Resolution (`gInternalResolution`) | Display (0.5x–2x; the old menu allowed up to 4x, which is impractical on a phone) |
@@ -42,6 +41,7 @@ goes missing or its default drifts from the game code.
 | Old entry | Reason |
 |---|---|
 | Toggle Fullscreen, Windowed Fullscreen | Android is always full screen. |
+| Startup Behaviour (`gSkipIntro`) | Removed. Android always opens on the SpaghettiKartTour title with a Play button: no logo animation, opening movie or idle demo races. The intro before each race stays. |
 | Menu Theme, Menu Extent, Menu Scale, Menu Controller Navigation, Cursor Always Visible, Search In Sidebar, Search Input Autofocus, Popout Menu, Allow multiple ImGui windows | Settings for the ImGui menu itself, which no longer opens on Android. |
 | Alt Assets Tab hotkey | A keyboard shortcut. |
 | Open App Files Folder | Replaced by Data › Mods and Saves. |
