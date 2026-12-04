@@ -43,9 +43,6 @@ html.has-scroll-nav header{position:fixed;inset:0 0 auto;z-index:15;visibility:h
 .course-ribbon figure+figure{border-inline-start:.15rem solid #fff}
 .course-ribbon svg{display:block;position:absolute;width:100%;height:100%;inset:0;transform:skewY(5deg) scale(1.14)}
 .course-mario{display:block;position:absolute;pointer-events:none;width:clamp(9rem,29vw,30rem);height:auto;right:clamp(1rem,13vw,13rem);bottom:0;filter:drop-shadow(0 .65rem .45rem #11224635)}
-#about .about-meta{width:min(72rem,calc(100% - 2.4rem));margin:auto;padding-block:.8rem;display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;align-items:baseline;font-size:.91rem}
-#about .about-meta p{max-width:none;margin:0;color:var(--muted)}
-.about-meta a{font-weight:800}
 footer .art-credit{color:#e8eeff}
 @media(max-width:40rem){
  .course-lead{grid-template-columns:1fr;gap:.65rem}
@@ -63,10 +60,11 @@ footer .art-credit{color:#e8eeff}
 .course-reel[data-motion]{width:200%;animation:course-slide 28s linear infinite;animation-play-state:paused}
 .course-reel[data-motion] .course-frames{flex-basis:50%}
 .course-reel[data-playing="true"]{animation-play-state:running}
-.course-motion{border:1px solid #bccde1;border-radius:.35rem;background:#fff;color:var(--blue);font:inherit;font-weight:800;padding:.34rem .65rem;cursor:pointer}
-.course-motion:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.course-ribbon:focus .course-reel{animation-play-state:paused}
+.course-ribbon:focus-visible{outline:3px solid var(--blue);outline-offset:-5px}
+@media(hover:hover){.course-ribbon:hover .course-reel{animation-play-state:paused}}
 @keyframes course-slide{to{transform:translateX(-50%)}}
-@media(prefers-reduced-motion:reduce){.course-reel[data-motion]{animation:none}.course-motion{display:none}}
+@media(prefers-reduced-motion:reduce){.course-reel[data-motion]{animation:none}}
 </style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
@@ -87,10 +85,10 @@ footer .art-credit{color:#e8eeff}
  <h2 id="about-title" class="course-title">What is Spaghetti Kart Tour?</h2>
  <div class="course-lead">
   <div class="course-banner">Race the classics</div>
-  <p>Spaghetti Kart Tour runs natively on Android, with controls built for touch. Race Mario Kart 64’s original courses without a separate emulator.</p>
+  <p>Spaghetti Kart Tour is free and open source. It runs natively on Android with controls built for touch, so you can race Mario Kart 64’s original courses without a separate emulator.</p>
  </div>
  <div class="course-art">
-  <div class="course-ribbon" role="group" aria-label="Featured Mario Kart 64 courses">
+  <div class="course-ribbon" role="group" tabindex="0" aria-label="Featured Mario Kart 64 courses. Focus the strip to pause its motion.">
    <div class="course-reel" id="course-reel"><div class="course-frames">
    <figure><svg viewBox="141 468 1120 598" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/mario-raceway.webp" width="1400" height="1179"/></svg><figcaption class="course-caption">Mario Raceway</figcaption></figure>
    <figure><svg viewBox="141 458 1118 592" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/kalimari-desert.webp" width="1400" height="1156"/></svg><figcaption class="course-caption">Kalimari Desert</figcaption></figure>
@@ -99,7 +97,6 @@ footer .art-credit{color:#e8eeff}
   </div>
   <img class="course-mario" src="assets/courses/mario-kart.webp" alt="" width="720" height="686" loading="lazy" decoding="async">
  </div>
- <div class="about-meta"><button type="button" class="course-motion" aria-controls="course-reel" hidden>Pause course slideshow</button><p>Free and open source. Bring a ROM dump from your own legally acquired copy.</p><a href="https://github.com/JPLuker/SpaghettiKartTour">View source on GitHub ↗</a></div>
 </section>
 <section id="roadmap" aria-labelledby="roadmap-title"><div class="wrap"><div class="section-track night-track" aria-hidden="true"><img src="assets/classic/toads-turnpike-pixel-finish.png" alt="" width="918" height="2048" loading="lazy" decoding="async"></div><div class="roadmap-copy"><h2 id="roadmap-title">Road to launch</h2>
 <p class="launch-status">Core racing is playable in testing. No public release date yet.</p>
@@ -128,27 +125,24 @@ footer .art-credit{color:#e8eeff}
 <script>
 (() => {
  const reel = document.querySelector(".course-reel");
- const motionButton = document.querySelector(".course-motion");
  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
- if (reel && motionButton) {
+ if (reel) {
+   const ribbon = reel.parentElement;
    const duplicate = reel.firstElementChild.cloneNode(true);
    duplicate.setAttribute("aria-hidden", "true");
    reel.append(duplicate);
    reel.dataset.motion = "";
    let visible = !("IntersectionObserver" in window);
-   let paused = false;
    const syncMotion = () => {
-     reel.dataset.playing = String(visible && !paused && !reduceMotion.matches);
-     motionButton.textContent = paused ? "Play course slideshow" : "Pause course slideshow";
-     motionButton.hidden = reduceMotion.matches;
+     reel.dataset.playing = String(visible && !reduceMotion.matches);
+     ribbon.tabIndex = reduceMotion.matches ? -1 : 0;
    };
    if ("IntersectionObserver" in window) {
      new IntersectionObserver(([entry]) => {
        visible = entry.isIntersecting;
        syncMotion();
-     }).observe(reel.parentElement);
+     }).observe(ribbon);
    }
-   motionButton.addEventListener("click", () => { paused = !paused; syncMotion(); });
    reduceMotion.addEventListener("change", syncMotion);
    syncMotion();
  }
