@@ -4,19 +4,11 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.RectF
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlin.concurrent.thread
@@ -28,21 +20,16 @@ import kotlin.concurrent.thread
  * The work itself is [SetupJob], run by [SetupService] in the foreground: it
  * carries on with this screen closed, the app in the background or the phone
  * locked, and reopening this screen shows where it is instead of starting it
- * again. Three steps, each named on screen: Checking ROM, Preparing, Ready.
+ * again. The steps are named on screen (SetupScreenView): Checking ROM,
+ * Preparing, Course art, Ready. Course art is made by the game itself, so
+ * MainActivity carries on with the same screen over the game (CourseArt).
  *
  * Nothing about the game is shipped in the APK: the ROM stays on the device and
  * the extraction runs here, on demand.
  */
 class LauncherActivity : ComponentActivity() {
 
-    private lateinit var root: LinearLayout
-    private lateinit var heading: TextView
-    private lateinit var status: TextView
-    private lateinit var percent: TextView
-    private lateinit var progress: SetupProgressBar
-    private lateinit var steps: StepsView
-    private lateinit var chooseButton: AngledButtonView
-    private lateinit var retryButton: AngledButtonView
+    private lateinit var screen: SetupScreenView
     private var stopObserving: (() -> Unit)? = null
     private var staged = false
     private var leaving = false
@@ -66,7 +53,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (::root.isInitialized) arrange()
+        if (::screen.isInitialized) screen.arrange()
     }
 
     override fun onResume() {
@@ -93,11 +80,15 @@ class LauncherActivity : ComponentActivity() {
         thread(name = "mk64-prepare") {
             // A running job owns the files; don't touch them under it.
             val stagingError = if (SetupJob.running) null else GameAssets.stageBundledAssets(this)
+            // Course art follows extraction on the same bar when the title will
+            // still need it. Already extracted (an upgrade): the game does only
+            // the art, on a bar of its own from 0.
+            CourseArt.follows = (SetupJob.running || !GameAssets.isExtracted(this)) && CourseArt.needed(this)
             runOnUiThread {
                 if (stagingError != null) {
                     show(Step.FAILED, "Setup problem", stagingError)
-                    chooseButton.visibility = View.GONE
-                    retryButton.visibility = View.GONE
+                    screen.button(screen.primary, null)
+                    screen.button(screen.secondary, null)
                     return@runOnUiThread
                 }
                 staged = true
@@ -127,23 +118,21 @@ class LauncherActivity : ComponentActivity() {
                 show(Step.EXTRACTING, "Preparing your game",
                     "This happens once, on this phone, and can take a few minutes. You can leave the app or lock " +
                         "the phone; it carries on.")
-                if (state.percent >= 0) {
-                    progress.isIndeterminate = false
-                    progress.progress = state.percent
-                    percent.text = "${state.percent}%"
-                } else {
-                    progress.isIndeterminate = true
-                    percent.text = "Starting…"
-                }
+                screen.setProgress(CourseArt.overall(state.percent))
             }
             SetupJob.Phase.READY -> {
-                show(Step.READY, "Ready", "Ready to race.")
-                progress.isIndeterminate = false
-                progress.progress = 100
-                percent.text = "100%"
+                if (CourseArt.follows) {
+                    // The game opens on this same screen and carries on from here.
+                    show(Step.ART, "Preparing course art", ART_MESSAGE)
+                    screen.setProgress(CourseArt.ART_START)
+                } else {
+                    show(Step.READY, "Ready", "Ready to race.")
+                    screen.setProgress(100)
+                }
                 if (!leaving) {
                     leaving = true
-                    progress.postDelayed({ if (!isFinishing && !isDestroyed) startGame() }, 450)
+                    screen.postDelayed({ if (!isFinishing && !isDestroyed) startGame() },
+                        if (CourseArt.follows) 150L else 450L)
                 }
             }
             SetupJob.Phase.FAILED -> if (state.romRefused) {
@@ -175,165 +164,42 @@ class LauncherActivity : ComponentActivity() {
         }
     }
 
-    private val density get() = resources.displayMetrics.density
-    private fun dp(value: Int) = (density * value).toInt()
-
-    /** The wordmark over the website's gold wash and blue checkered band. */
-    private inner class BrandHeader : View(this@LauncherActivity) {
-        override fun onDraw(canvas: Canvas) {
-            Brand.backdrop(canvas, width, height)
-            val markW = minOf(width * 0.72f, dp(320).toFloat())
-            val band = dp(16).toFloat()
-            val markTop = ((height - band * 2.5f - Brand.wordmarkHeight(markW)) / 2f).coerceAtLeast(dp(12).toFloat())
-            val used = Brand.wordmark(resources, canvas, width / 2f, markTop, markW)
-            Brand.checkerBand(canvas, (markTop + used + band * 0.6f).coerceAtMost(height - band * 1.2f), band, width)
-        }
-    }
-
-    /** The menus' deep blue, behind the panel. */
-    private inner class MenuBackground : FrameLayout(this@LauncherActivity) {
-        init { setWillNotDraw(false) }
-        override fun onDraw(canvas: Canvas) = Brand.menuFallback(canvas, width, height)
-    }
-
-    /** A panel drawn like the menus' own (UiKit.panel). */
-    private inner class Panel : LinearLayout(this@LauncherActivity) {
-        init { setWillNotDraw(false) }
-        override fun onDraw(canvas: Canvas) =
-            UiKit.get(context).panel(canvas, RectF(0f, 0f, width.toFloat(), height.toFloat()))
-    }
-
-    /** Checking ROM · Preparing · Ready, the current one lit, the done ones ticked. */
-    private inner class StepsView : View(this@LauncherActivity) {
-        var current = -1
-            set(value) { if (field != value) { field = value; invalidate() } }
-        private val names = listOf("Checking ROM", "Preparing", "Ready")
-        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
-            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(30))
-        override fun onDraw(canvas: Canvas) {
-            val kit = UiKit.get(context)
-            val cell = width / names.size.toFloat()
-            names.forEachIndexed { i, name ->
-                val color = when {
-                    i == current -> Brand.GOLD
-                    i < current -> Color.WHITE
-                    else -> 0x80ffffff.toInt()
-                }
-                val label = if (i < current) "✓ $name" else name
-                kit.label(canvas, label.uppercase(), cell * i + cell / 2, dp(20).toFloat(), dp(14).toFloat(), color,
-                    kit.textBold, android.graphics.Paint.Align.CENTER, shadow = false)
-            }
-        }
-    }
-
-    private lateinit var header: BrandHeader
-    private lateinit var holderCard: View
-    private lateinit var panel: ScrollView
-
     private fun buildUi() {
-        val kit = UiKit.get(this)
-        fun label(value: String, size: Float, color: Int) = TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
-            typeface = kit.text
-        }
-        header = BrandHeader()
-        val card = Panel().apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(20), dp(24), dp(22))
-        }
-        steps = StepsView()
-        card.addView(steps, LinearLayout.LayoutParams(-1, -2))
-        heading = label("", 32f, Color.WHITE).apply {
-            typeface = kit.display
-            setPadding(0, dp(8), 0, dp(6))
-        }
-        card.addView(heading)
-        status = label("", 16f, Color.WHITE)
-        card.addView(status)
-        // Real progress, readable at a glance: a thick gold bar on a clear
-        // track, and the percentage large beside the heading's colour.
-        percent = label("", 30f, Brand.GOLD).apply {
-            typeface = kit.display
-            setPadding(0, dp(14), 0, dp(2))
-        }
-        card.addView(percent)
-        progress = SetupProgressBar(this)
-        card.addView(progress, LinearLayout.LayoutParams(-1, dp(18)).apply { topMargin = dp(6) })
-        // One obvious way to pick the file; Retry only after a failed extraction.
-        chooseButton = AngledButtonView(this, "CHOOSE ROM FILE", UiKit.Style.PRIMARY).apply {
-            setOnClickListener { pickRom.launch(arrayOf("*/*")) }
-        }
-        retryButton = AngledButtonView(this, "RETRY", UiKit.Style.PRIMARY).apply {
-            setOnClickListener { begin(null) }
-        }
-        card.addView(retryButton, LinearLayout.LayoutParams(-1, dp(64)).apply { topMargin = dp(18) })
-        card.addView(chooseButton, LinearLayout.LayoutParams(-1, dp(64)).apply { topMargin = dp(12) })
-        card.addView(label("Unofficial fan project built on SpaghettiKart. Not affiliated with Nintendo.", 12f,
-            Color.WHITE).apply { setPadding(0, dp(16), 0, 0); alpha = 0.7f })
-
-        val holder = MenuBackground().apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
-        holder.addView(card, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL))
-        holderCard = card
-        panel = ScrollView(this).apply {
-            isFillViewport = true
-            setBackgroundColor(Brand.NAVY)
-            addView(holder)
-        }
-        root = LinearLayout(this).apply { setBackgroundColor(Brand.NAVY) }
-        root.addView(header)
-        root.addView(panel)
-        arrange()
-
-        setContentView(root)
-        root.setOnApplyWindowInsetsListener { view, insets ->
-            @Suppress("DEPRECATION")
-            view.setPadding(insets.systemWindowInsetLeft, 0, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            insets
-        }
+        screen = SetupScreenView(this)
+        setContentView(screen)
     }
 
-    /** Wordmark above the panel in portrait, beside it in landscape. */
-    private fun arrange() {
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-        root.orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        // Portrait: a shorter header with the card right under it (it used to
-        // float in the middle of the space left, far below the logo).
-        header.layoutParams = if (landscape) LinearLayout.LayoutParams(0, -1, 1f)
-        else LinearLayout.LayoutParams(-1, 0, 0.3f)
-        if (::holderCard.isInitialized) {
-            holderCard.layoutParams = FrameLayout.LayoutParams(-1, -2,
-                if (landscape) Gravity.CENTER_VERTICAL else Gravity.TOP)
-        }
-        panel.layoutParams = if (landscape) LinearLayout.LayoutParams(0, -1, 1.1f)
-        else LinearLayout.LayoutParams(-1, 0, 1f)
-        header.invalidate()
-    }
-
-    private enum class Step { BUSY, CHOOSE, CHECKING, EXTRACTING, READY, FAILED, FAILED_ROM }
+    private enum class Step { BUSY, CHOOSE, CHECKING, EXTRACTING, ART, READY, FAILED, FAILED_ROM }
 
     /** One state at a time: the heading names it, and only its own controls show. */
     private fun show(step: Step, title: String, message: String) {
-        heading.text = title
-        status.text = message
-        val working = step == Step.CHECKING || step == Step.EXTRACTING || step == Step.BUSY
-        steps.visibility = if (step == Step.BUSY) View.INVISIBLE else View.VISIBLE
-        steps.current = when (step) {
-            Step.CHECKING -> 0
-            Step.EXTRACTING -> 1
-            Step.READY -> 2
+        screen.heading.text = title
+        screen.status.text = message
+        val working = step == Step.CHECKING || step == Step.EXTRACTING || step == Step.BUSY || step == Step.ART
+        screen.steps.visibility = if (step == Step.BUSY) View.INVISIBLE else View.VISIBLE
+        screen.steps.current = when (step) {
+            Step.CHECKING -> SetupScreenView.STEP_CHECKING
+            Step.EXTRACTING -> SetupScreenView.STEP_PREPARING
+            Step.ART -> SetupScreenView.STEP_ART
+            Step.READY -> SetupScreenView.STEP_READY
             else -> -1
         }
-        percent.visibility = if (step == Step.EXTRACTING || step == Step.READY) View.VISIBLE else View.GONE
-        progress.visibility = if (working || step == Step.READY) View.VISIBLE else View.GONE
-        if (step == Step.BUSY || step == Step.CHECKING) progress.isIndeterminate = true
+        if (step == Step.BUSY || step == Step.CHECKING) screen.setProgress(-1, "")
+        if (!working && step != Step.READY) screen.setProgress(null)
         val choosing = step == Step.CHOOSE || step == Step.FAILED_ROM || step == Step.FAILED
-        chooseButton.visibility = if (choosing) View.VISIBLE else View.GONE
-        chooseButton.label = if (step == Step.FAILED) "CHOOSE ROM AGAIN" else "CHOOSE ROM FILE"
-        chooseButton.style = if (step == Step.FAILED) UiKit.Style.GLASS else UiKit.Style.PRIMARY
-        retryButton.visibility =
-            if (step == Step.FAILED && GameAssets.romFile(this).isFile) View.VISIBLE else View.GONE
+        val pick = { pickRom.launch(arrayOf("*/*")) }
+        if (step == Step.FAILED && GameAssets.romFile(this).isFile) {
+            // One obvious way on: Retry with the ROM chosen, or choose it again.
+            screen.button(screen.primary, "RETRY", UiKit.Style.PRIMARY) { begin(null) }
+            screen.button(screen.secondary, "CHOOSE ROM AGAIN", UiKit.Style.GLASS, pick)
+        } else if (choosing) {
+            screen.button(screen.primary, if (step == Step.FAILED) "CHOOSE ROM AGAIN" else "CHOOSE ROM FILE",
+                UiKit.Style.PRIMARY, pick)
+            screen.button(screen.secondary, null)
+        } else {
+            screen.button(screen.primary, null)
+            screen.button(screen.secondary, null)
+        }
         if (working) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
@@ -342,7 +208,8 @@ class LauncherActivity : ComponentActivity() {
     }
 
     private fun startGame() {
-        startActivity(Intent(this, MainActivity::class.java))
+        startActivity(Intent(this, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_ART_BASE, if (CourseArt.follows) CourseArt.ART_START else 0))
         finish()
     }
 
@@ -351,5 +218,7 @@ class LauncherActivity : ComponentActivity() {
 
     private companion object {
         const val ASKED_NOTIFICATIONS = "askedSetupNotifications"
+        const val ART_MESSAGE = "Getting course pictures from your game for the title screen. Keep the app open; " +
+            "this takes about a minute."
     }
 }

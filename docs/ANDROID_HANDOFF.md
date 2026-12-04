@@ -3,6 +3,52 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Pixel playtest handoff on `993ca88` (2026-12-04, late night)
+
+Tested build: `993ca88b5dfa98215393e8c0ea3ab0e71ed2307b`. These notes win over older sections below.
+
+**GP results.** No early Next Race tap is queued any more. NEXT RACE (CONTINUE after the fourth race)
+appears only once the stock board is at its waiting state (11, `RESULTS_READY`), and one tap moves it
+on at once (`next_race_tap` in `TourMenu.c`: state 12, as the stock A press does). The button then
+hides; it is offered again only if the game is still waiting 1.5 s later. Host tests: 
+`tour_next_race_test.c` and `tour_next_race_engine_test.c` (5200 runs against the real
+`func_800AC458`, taps before, during and after the board is ready). With Race diagnostics on, every
+change of the results machine is written to the race log as `results: ...`, so a stall on the Pixel
+can be read from the shared log. **Why the Pixel stalled before is not known.** Going back to
+Game Select or a menu after Quit now holds the app's menu cover until the game is really there, so
+no race footage, intro bars or course text show.
+
+**HUD and items.** Place at top centre between LAP and TIME (scaled down on narrow screens, the
+game's big place number is off on Android), minimap on the left under the row, right edge: Item,
+Drift, Reverse, with a landscape layout of its own. The item box is driven by what can still be
+used (`tour_usable_item`): held item, orbiting triple shells and a trailing banana bunch keep it,
+with a ×N count; no empty frame.
+
+**Setup and course art.** "Setting the scene" and its Skip are gone. Course art is setup's
+third step, "Preparing course art", on the same setup screen (`SetupScreenView`, used by
+`LauncherActivity` and, over the game, by `TourUi`) and the same notification (channel `setup`,
+id 64). With art to follow, extraction fills 0-85% of the one bar and the art 85-100%; an upgrade
+that already has the game but no art does only the art, 0-100%. The screen covers the game from
+the moment it starts, the pass (`SceneryPass`) goes title → A → Game Select → each missing course
+→ back to the title, and the screen comes off there: the title waits for Play. Queued presses are
+cleared at the end. Courses are only ever started from Game Select (`start_scenery` now refuses
+the title, where the Pixel fell into character select). Failures are recorded (`CourseArt`,
+prefs, race log) and shown with RETRY and CONTINUE; CONTINUE keeps the brand background for the
+missing courses. Two unasked tries at most. **Limitation:** the pictures come from the game
+rendering, so this step can't run in the background or with the phone locked; the pass's clock
+stops and the notification says "Paused: open the game to finish".
+
+**Character select and cup picker.** No weight classes anywhere (the GO button names only the
+driver). Cup picker: app-drawn cup icons (the game's cup tiles carry the name inside them), the
+name once under each, one panel holding the preview and the four courses in order, title case,
+and START CUP with no subtitle. The game's 128x78 course picture is shown whole and sharp inside
+the panel's preview band over a dimmed copy of itself.
+
+**Needs the Pixel (no check here used game data):** the GP results path through a full cup and
+a failed race, course art on a real ROM (all six pictures, back at the title, slideshow after
+relaunch), the valid-ROM upgrade, triple shells and banana bunch until empty, HUD spacing with the
+real HUD, and two-finger item use while steering.
+
 ## Pixel playtest follow-up on `2039c82` (2026-12-04, night)
 
 Everything from the consolidated playtest notes, in one change. Host and emulator tests cover what can be

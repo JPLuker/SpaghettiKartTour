@@ -231,12 +231,21 @@ class SetupService : Service() {
                     .setContentTitle("Checking ROM")
                     .setContentText("Making sure it's a supported Mario Kart 64 dump")
                     .setProgress(0, 0, true).setOngoing(true)
-                SetupJob.Phase.EXTRACTING -> builder
+                SetupJob.Phase.EXTRACTING -> {
+                    // One bar for all of setup: with course art to follow, extraction is its first 85%.
+                    val whole = CourseArt.overall(state.percent)
+                    builder
+                        .setSmallIcon(android.R.drawable.stat_sys_download)
+                        .setContentTitle(if (whole >= 0) "Preparing your game · $whole%" else "Preparing your game")
+                        .setContentText("Getting the game ready from your ROM")
+                        .setProgress(100, whole.coerceAtLeast(0), whole < 0).setOngoing(true)
+                }
+                SetupJob.Phase.READY -> if (CourseArt.follows) builder
                     .setSmallIcon(android.R.drawable.stat_sys_download)
-                    .setContentTitle(if (state.percent >= 0) "Preparing your game · ${state.percent}%" else "Preparing your game")
-                    .setContentText("Getting the game ready from your ROM")
-                    .setProgress(100, state.percent.coerceAtLeast(0), state.percent < 0).setOngoing(true)
-                SetupJob.Phase.READY -> builder
+                    .setContentTitle("Preparing course art · ${CourseArt.ART_START}%")
+                    .setContentText("Getting course pictures for the title")
+                    .setProgress(100, CourseArt.ART_START, false)
+                else builder
                     .setSmallIcon(android.R.drawable.stat_sys_download_done)
                     .setContentTitle("Ready")
                     .setContentText("Tap to start racing")

@@ -131,8 +131,6 @@ internal class TourState(private val slots: IntArray) {
         val DRIVERS = listOf("Mario", "Luigi", "Peach", "Toad", "Yoshi", "Donkey Kong", "Wario", "Bowser")
         val DRIVER_COLORS = intArrayOf(0xffe23b2e.toInt(), 0xff2fa84f.toInt(), 0xfff27bb2.toInt(), 0xfff4f1ea.toInt(),
             0xff7ccf3f.toInt(), 0xff9a5a2c.toInt(), 0xfff2c230.toInt(), 0xffe08a1e.toInt())
-        val DRIVER_WEIGHT = listOf("Middleweight", "Middleweight", "Lightweight", "Lightweight",
-            "Lightweight", "Heavyweight", "Heavyweight", "Heavyweight")
 
         /** Entries of the stock pause menu for each mode, in its own order. */
         fun pauseOptions(mode: Int) = when (mode) {

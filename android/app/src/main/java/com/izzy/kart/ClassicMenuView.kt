@@ -441,7 +441,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             RectF(area.centerX() - goW / 2, goTop, area.centerX() + goW / 2, goTop + goH)
         } else actionRect(area, goH)
         if (chosen in 1..8) {
-            button(goRect, "GO", UiKit.Style.PRIMARY, "${S.DRIVERS[chosen - 1]} · ${S.DRIVER_WEIGHT[chosen - 1]}",
+            button(goRect, "GO", UiKit.Style.PRIMARY, S.DRIVERS[chosen - 1],
                 Paint.Align.CENTER, canvas) { host.goal(S.GOAL_DRIVER_START, chosen) }
         } else {
             button(goRect, "PICK A DRIVER", UiKit.Style.DISABLED, align = Paint.Align.CENTER, canvas = canvas, action = null)
@@ -449,9 +449,10 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
     }
 
     /**
-     * Cup picker: the four cups as icons, one preview of the selected cup, its
-     * four courses as one list, and one centred Start. All three refer to the
-     * same cup; Start goes straight into the race.
+     * Cup picker: the four cups as clear icons with one name each, then one
+     * panel for the selected cup: its preview on top and its four courses in
+     * order under it, so the picture and the list read as one thing. Start Cup
+     * (Start in Time Trials) says only that; the courses are in the list.
      */
     private fun courseSelect(canvas: Canvas) {
         val gp = state.mode == S.GRAND_PRIX
@@ -460,19 +461,20 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val selectedCourse = if (gp) 0 else state.course.coerceIn(0, (courseCount - 1).coerceAtLeast(0))
         val focus = tracks.getOrNull(selectedCourse)
         // The art always belongs to the selected cup: in Time Trials the chosen
-        // course, in a Grand Prix the first of the cup's courses that has been
-        // raced (so Flower Cup shows Toad's Turnpike, never Luigi Raceway).
-        // With none captured, a compact branded card names the cup instead.
+        // course, in a Grand Prix the first of the cup's courses with a scene
+        // (so Flower Cup shows Toad's Turnpike, never Luigi Raceway).
         val previewCourse = cupPreview(gp, focus, courseCount)
         shownPreview = previewCourse
         val preview = previewCourse?.let { scenes.scene(it, portrait) }
-        // Not raced yet: the game's own picture of the cup's first course (the
-        // chosen one in Time Trials), from the player's game data, in a frame.
+        // No scene yet: the game's own picture of the cup's first course (the
+        // chosen one in Time Trials), from the player's game data.
         val romCourse = if (preview == null) (if (gp) tracks.firstOrNull() else focus) else null
         val romPreview = romCourse?.let { course -> CourseNames.previewTexture(course)?.let { art.selection(it) } }
         shownRomPreview = if (romPreview != null) romCourse else null
-        // Landscape: that course is the full-bleed backdrop. Portrait: the brand
-        // background, with the course in its own card. Never another cup's scene.
+        val cup = state.cup.coerceAtLeast(0)
+        val cupName = cups.getOrElse(cup) { "" }
+        // Landscape with a scene: that course is the full-bleed backdrop.
+        // Otherwise the brand background. Never another cup's scene.
         if (!portrait && preview != null) {
             backdrop.fixed = previewCourse
             backdrop.draw(canvas, width, height, 0x55000000)
@@ -482,34 +484,26 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         chrome(canvas) { host.press(S.B) }
         val area = controlArea()
         val startH = dp(72f)
-        // Portrait: one centred column (cups, art, courses, Start). Landscape:
-        // two zones, so nothing is squeezed off the bottom of a short screen:
-        // cups and courses in the left column, the art (or the cup card) on the
-        // right with Start in the safe bottom-right corner.
-        val wantCell = minOf((area.width() - dp(14f) * 3) / 4, dp(96f))
-        val wantRow = if (portrait) dp(44f) else dp(40f)
-        val wantPreview = when {
-            !portrait -> 0f
-            preview != null -> minOf(area.width() * 9f / 16f, height * 0.24f)
-            romPreview != null -> minOf(area.width() * 0.62f * ROM_PREVIEW_ASPECT, height * 0.2f)
-            else -> dp(76f) // compact placeholder, not a big panel
-        }
-        val cupLabelH = dp(24f)
-        val inColumnStart = if (portrait) dp(14f) + startH else 0f
-        val wanted = headH + wantCell + cupLabelH + dp(14f) + (if (portrait) wantPreview + dp(14f) else 0f) +
-            courseCount * wantRow + inColumnStart
+        val wantCell = minOf((area.width() - dp(14f) * 3) / 4, dp(92f))
+        val wantRow = if (portrait) dp(46f) else dp(42f)
+        // Portrait: the preview is the top of the course panel, 16:9 at most.
+        val wantBand = if (portrait) minOf(area.width() * 9f / 16f, height * 0.22f) else 0f
+        val cupLabelH = dp(26f)
+        val pad = dp(8f)
+        val wanted = headH + wantCell + cupLabelH + dp(14f) + wantBand + courseCount * wantRow + pad * 2 +
+            (if (portrait) dp(14f) + startH else 0f)
         val k = fit(area, wanted)
         val gap = dp(14f) * k
         val cupCell = wantCell * k
         val rowH = wantRow * k
-        val previewH = wantPreview * k
-        val total = headH + cupCell + cupLabelH + gap + (if (portrait) previewH + gap else 0f) +
-            courseCount * rowH + (if (portrait) gap + startH else 0f)
+        val bandH = wantBand * k
+        val panelH = bandH + courseCount * rowH + pad * 2
+        val total = headH + cupCell + cupLabelH + gap + panelH + (if (portrait) gap + startH else 0f)
         var y = groupTop(area, total)
         heading(canvas, if (gp) "Choose a cup" else "Choose a course", area, y + dp(30f), dp(28f))
         y += headH
 
-        // Four cup icons from the player's game, the selected one framed in gold.
+        // The cups: a clear icon each, the name once, under it.
         val cupsW = cupCell * count + gap * (count - 1).coerceAtLeast(0)
         var x = area.centerX() - cupsW / 2
         for (i in 0 until count) {
@@ -517,95 +511,70 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             val selected = state.cup == i
             val pressed = isPressedNext()
             shade.style = Paint.Style.FILL
-            shade.color = if (selected) Brand.GOLD else 0xcc0d1530.toInt()
+            shade.color = if (selected) 0xff24366e.toInt() else 0xcc0d1530.toInt()
             canvas.drawRoundRect(rect, dp(12f), dp(12f), shade)
-            val icon = cupTexture(cups[i])
-            val inset = dp(8f) + if (pressed) dp(2f) else 0f
-            val iconRect = RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
-            if (icon != null) {
-                MenuArt.drawContain(canvas, icon, iconRect, crisp)
-            } else {
-                kit.label(canvas, cups[i].take(1), iconRect.centerX(), iconRect.centerY() + cupCell * 0.16f, cupCell * 0.46f,
-                    if (selected) Brand.NAVY else Color.WHITE, kit.display, Paint.Align.CENTER, shadow = false)
-            }
+            val inset = cupCell * 0.12f + if (pressed) dp(2f) else 0f
+            drawCupIcon(canvas, RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset),
+                cupKind(cups[i], i))
             shade.style = Paint.Style.STROKE
             shade.strokeWidth = dp(if (selected) 3f else 1.5f)
-            shade.color = if (selected) Brand.NAVY else 0x66ffffff
+            shade.color = if (selected) Brand.GOLD else 0x66ffffff
             canvas.drawRoundRect(rect, dp(12f), dp(12f), shade)
             shade.style = Paint.Style.FILL
-            kit.label(canvas, cups[i].removeSuffix(" Cup").removeSuffix(" CUP"), rect.centerX(), rect.bottom + dp(18f),
-                dp(14f), if (selected) Brand.GOLD else Color.WHITE, kit.textBold, Paint.Align.CENTER)
+            val name = cups[i].removeSuffix(" Cup").removeSuffix(" CUP")
+            val size = minOf(dp(14f), (cupCell + gap * 0.8f) / maxOf(1f, kit.measure(name, dp(14f), kit.textBold) / dp(14f)))
+            kit.label(canvas, name, rect.centerX(), rect.bottom + dp(19f), size,
+                if (selected) Brand.GOLD else Color.WHITE, kit.textBold, Paint.Align.CENTER)
             target(RectF(rect.left, rect.top, rect.right, rect.bottom + cupLabelH)) { host.goal(S.GOAL_CUP, i, confirm = false) }
             x += cupCell + gap
         }
         y += cupCell + cupLabelH + gap
 
-        // Portrait: one preview of the selected cup, or a compact card naming it.
+        // One panel: the preview band (portrait), then the four courses in order.
+        val panel = RectF(area.left, y, area.right, y + panelH)
+        kit.panel(canvas, panel)
+        var rowTop = panel.top + pad
         if (portrait) {
-            val card = RectF(area.left, y, area.right, y + previewH)
-            if (preview != null && previewCourse != null) {
-                canvas.save()
-                canvas.clipRect(card)
-                MenuArt.drawCover(canvas, preview, android.graphics.Rect(card.left.toInt(), card.top.toInt(),
-                    card.right.toInt(), card.bottom.toInt()), smooth)
-                canvas.restore()
-                shade.style = Paint.Style.STROKE
-                shade.strokeWidth = dp(2f)
-                shade.color = 0xccffffff.toInt()
-                canvas.drawRect(card, shade)
-                shade.style = Paint.Style.FILL
-                courseCaption(canvas, previewCourse, card.right - dp(10f), card.bottom - dp(10f))
-            } else if (romPreview != null && romCourse != null) {
-                val w = previewH / ROM_PREVIEW_ASPECT
-                romPreviewCard(canvas, romPreview, RectF(card.centerX() - w / 2, card.top, card.centerX() + w / 2, card.bottom),
-                    romCourse)
-            } else {
-                cupPlaceholder(canvas, card, cups.getOrElse(state.cup.coerceAtLeast(0)) { "" })
-            }
-            y += previewH + gap
+            val band = RectF(panel.left + pad, rowTop, panel.right - pad, rowTop + bandH)
+            previewBand(canvas, band, preview, previewCourse, romPreview, romCourse, cupName)
+            rowTop += bandH
         }
-
-        // The cup's courses as one grouped list.
-        val list = RectF(area.left, y, area.right, y + courseCount * rowH)
-        kit.panel(canvas, list)
         for (i in 0 until courseCount) {
-            val row = RectF(list.left, y, list.right, y + rowH)
+            val row = RectF(panel.left + pad, rowTop, panel.right - pad, rowTop + rowH)
             val selected = !gp && selectedCourse == i
             if (selected) {
                 shade.color = 0x55fff090
-                canvas.drawRect(row.left + dp(10f), row.top + dp(3f), row.right - dp(10f), row.bottom - dp(3f), shade)
+                canvas.drawRect(row.left + dp(4f), row.top + dp(3f), row.right - dp(4f), row.bottom - dp(3f), shade)
+            } else if (i > 0) {
+                shade.color = 0x26ffffff
+                canvas.drawRect(row.left + dp(14f), row.top, row.right - dp(14f), row.top + dp(1f), shade)
             }
-            kit.label(canvas, "${i + 1}", row.left + dp(30f), row.centerY() + dp(7f), dp(20f), Brand.GOLD, kit.display)
-            kit.label(canvas, CourseNames.display(tracks[i]), row.left + dp(58f), row.centerY() + dp(6f), dp(17f),
+            kit.label(canvas, "${i + 1}", row.left + dp(22f), row.centerY() + dp(7f), dp(20f), Brand.GOLD, kit.display)
+            kit.label(canvas, CourseNames.display(tracks[i]), row.left + dp(50f), row.centerY() + dp(6f), dp(17f),
                 if (selected) Brand.GOLD else Color.WHITE, kit.textBold)
             if (!gp) target(row) { host.goal(S.GOAL_COURSE, i, confirm = false) }
-            y += rowH
+            rowTop += rowH
         }
-        val cup = state.cup.coerceAtLeast(0)
+        y = panel.bottom
         val startRect = if (portrait) {
             y += gap
             val startW = minOf(area.width(), dp(420f))
             RectF(area.centerX() - startW / 2, y, area.centerX() + startW / 2, y + startH)
         } else actionRect(area, startH)
         if (!portrait) {
-            // Right zone, above Start: the course's name over its full-bleed art, or the cup card.
+            // Right zone, above Start: the scene is the backdrop, named in a
+            // tag; without one, the same preview band as portrait's.
             val side = sideArea(area)
             val above = startRect.top - gap
             if (preview != null && previewCourse != null) {
                 courseCaption(canvas, previewCourse, side.right, above)
-            } else if (romPreview != null && romCourse != null) {
-                // A framed picture at a moderate size, right-aligned above Start.
-                val room = above - side.top
-                val w = minOf(side.width(), dp(360f), room / ROM_PREVIEW_ASPECT)
-                val h = w * ROM_PREVIEW_ASPECT
-                romPreviewCard(canvas, romPreview, RectF(side.right - w, above - h, side.right, above), romCourse)
             } else {
-                val cardW = minOf(side.width(), dp(420f))
-                cupPlaceholder(canvas, RectF(side.right - cardW, above - dp(76f), side.right, above),
-                    cups.getOrElse(cup) { "" })
+                val w = minOf(side.width(), dp(440f), (above - side.top) * 16f / 9f)
+                previewBand(canvas, RectF(side.right - w, above - w * 9f / 16f, side.right, above), null, null,
+                    romPreview, romCourse, cupName)
             }
         }
-        button(startRect, if (gp) "START CUP" else "START", UiKit.Style.PRIMARY, focus?.let(CourseNames::display),
+        button(startRect, if (gp) "START CUP" else "START", UiKit.Style.PRIMARY, null,
             Paint.Align.CENTER, canvas) {
             host.goal(S.GOAL_COURSE_START, cup * 16 + selectedCourse)
         }
@@ -613,11 +582,74 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
 
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
 
-    /** The course whose captured scene stands for the selected cup, or null if none has been raced. */
+    /** The course whose captured scene stands for the selected cup, or null if none has one. */
     private fun cupPreview(gp: Boolean, focus: String?, courseCount: Int): String? {
         val candidates = if (gp) tracks.take(courseCount) else listOfNotNull(focus)
         return candidates.firstOrNull { scenes.has(it, portrait) && scenes.usable(it, portrait) }
             ?: candidates.firstOrNull { scenes.usable(it, !portrait) }
+    }
+
+    /**
+     * The selected cup's picture, filling [band]: the course scene; or the
+     * game's small course picture, whole and sharp at a whole-number scale,
+     * over a dimmed, softened copy of itself that fills the rest (so it sits
+     * in the panel, not in a separate little card); or, with neither, the cup
+     * itself, large, on the brand blue. The course's name sits on it.
+     */
+    private fun previewBand(canvas: Canvas, band: RectF, scene: Bitmap?, sceneCourse: String?,
+                            rom: Bitmap?, romCourse: String?, cupName: String) {
+        if (band.width() < 2f || band.height() < 2f) return
+        val r = dp(8f)
+        val clip = android.graphics.Path().apply { addRoundRect(band, r, r, android.graphics.Path.Direction.CW) }
+        val dst = android.graphics.Rect(band.left.toInt(), band.top.toInt(), band.right.toInt(), band.bottom.toInt())
+        canvas.save()
+        canvas.clipPath(clip)
+        val caption: String?
+        when {
+            scene != null -> {
+                MenuArt.drawCover(canvas, scene, dst, smooth)
+                caption = sceneCourse
+            }
+            rom != null -> {
+                MenuArt.drawCover(canvas, rom, dst, smooth)
+                shade.style = Paint.Style.FILL
+                shade.color = 0xa60d1530.toInt()
+                canvas.drawRect(band, shade)
+                val room = minOf((band.width() * 0.9f) / rom.width, (band.height() * 0.84f) / rom.height)
+                val scale = if (room >= 1f) kotlin.math.floor(room) else room
+                val pw = rom.width * scale
+                val ph = rom.height * scale
+                val pic = android.graphics.Rect((band.centerX() - pw / 2).toInt(), (band.centerY() - ph / 2).toInt(), 0, 0)
+                pic.right = pic.left + pw.toInt()
+                pic.bottom = pic.top + ph.toInt()
+                canvas.drawBitmap(rom, null, pic, crisp)
+                shade.style = Paint.Style.STROKE
+                shade.strokeWidth = dp(2f)
+                shade.color = 0xccffffff.toInt()
+                canvas.drawRect(RectF(pic), shade)
+                shade.style = Paint.Style.FILL
+                caption = romCourse
+            }
+            else -> {
+                canvas.translate(band.left, band.top)
+                Brand.menuFallback(canvas, band.width().toInt(), band.height().toInt())
+                canvas.translate(-band.left, -band.top)
+                val icon = band.height() * 0.62f
+                val cx = band.centerX()
+                drawCupIcon(canvas, RectF(cx - icon / 2, band.top + band.height() * 0.1f, cx + icon / 2,
+                    band.top + band.height() * 0.1f + icon), cupKind(cupName, state.cup))
+                kit.label(canvas, cupName, cx, band.bottom - band.height() * 0.1f, minOf(dp(20f), band.height() * 0.15f),
+                    Color.WHITE, kit.display, Paint.Align.CENTER)
+                caption = null
+            }
+        }
+        canvas.restore()
+        shade.style = Paint.Style.STROKE
+        shade.strokeWidth = dp(1.5f)
+        shade.color = 0x66ffffff
+        canvas.drawRoundRect(band, r, r, shade)
+        shade.style = Paint.Style.FILL
+        if (caption != null) courseCaption(canvas, caption, band.right - dp(8f), band.bottom - dp(8f))
     }
 
     /** The previewed course's name on a small dark tag, right-aligned at [right], baseline area above [bottom]. */
@@ -633,73 +665,118 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             Paint.Align.CENTER, shadow = false)
     }
 
-    /**
-     * No course of this cup raced yet: a compact branded card with the cup's
-     * badge at a small size and its name, rather than a large panel holding an
-     * enlarged copy of the badge already shown in the row above.
-     */
-    private fun cupPlaceholder(canvas: Canvas, card: RectF, cupName: String) {
-        kit.panel(canvas, card)
-        val badge = dp(44f)
-        val left = card.left + dp(16f)
-        val icon = cupTexture(cupName)
-        val badgeRect = RectF(left, card.centerY() - badge / 2, left + badge, card.centerY() + badge / 2)
-        if (icon != null) {
-            MenuArt.drawContain(canvas, icon, badgeRect, crisp)
-        } else {
-            shade.style = Paint.Style.FILL
-            shade.color = Brand.GOLD
-            canvas.drawRoundRect(badgeRect, dp(10f), dp(10f), shade)
-            kit.label(canvas, cupName.take(1), badgeRect.centerX(), badgeRect.centerY() + badge * 0.18f, badge * 0.5f,
-                Brand.NAVY, kit.display, Paint.Align.CENTER, shadow = false)
-        }
-        val textLeft = left + badge + dp(14f)
-        kit.label(canvas, cupName.uppercase(), textLeft, card.centerY() + dp(7f), dp(20f), Color.WHITE, kit.display)
-    }
-
-    /**
-     * The game's own 128x78 course picture, whole, at the largest whole-number
-     * scale that fits [bounds] (sharp pixels, never smeared), centred in a
-     * white frame, with its name.
-     */
-    private fun romPreviewCard(canvas: Canvas, picture: Bitmap, bounds: RectF, course: String,
-                               overlay: Bitmap? = null, overlayAlpha: Float = 0f) {
-        val border = dp(4f)
-        val room = minOf((bounds.width() - border * 2) / picture.width, (bounds.height() - border * 2) / picture.height)
-        val scale = if (room >= 1f) kotlin.math.floor(room) else room
-        val pw = picture.width * scale
-        val ph = picture.height * scale
-        val dst = android.graphics.Rect((bounds.centerX() - pw / 2).toInt(), (bounds.centerY() - ph / 2).toInt(), 0, 0)
-        dst.right = dst.left + pw.toInt()
-        dst.bottom = dst.top + ph.toInt()
-        val frame = RectF(dst.left - border, dst.top - border, dst.right + border, dst.bottom + border)
-        shade.style = Paint.Style.FILL
-        shade.color = 0xff0d1530.toInt()
-        canvas.drawRoundRect(frame, dp(6f), dp(6f), shade)
-        canvas.drawBitmap(picture, null, dst, crisp)
-        if (overlay != null) {
-            val alpha = crisp.alpha
-            crisp.alpha = (255 * overlayAlpha).toInt().coerceIn(0, 255)
-            canvas.drawBitmap(overlay, null, dst, crisp)
-            crisp.alpha = alpha
-        }
-        shade.style = Paint.Style.STROKE
-        shade.strokeWidth = dp(2.5f)
-        shade.color = Color.WHITE
-        canvas.drawRoundRect(frame, dp(6f), dp(6f), shade)
-        shade.style = Paint.Style.FILL
-        courseCaption(canvas, course, frame.right - dp(8f), frame.bottom - dp(8f))
-    }
-
-    private fun cupTexture(name: String): Bitmap? {
+    /** 0 Mushroom, 1 Flower, 2 Star, 3 Special: by name, else by place. */
+    private fun cupKind(name: String, index: Int): Int {
         val key = name.lowercase()
         return when {
-            "mushroom" in key -> art.tkmk("gTextureMenuMushroomCup")
-            "flower" in key -> art.tkmk("gTextureMenuFlowerCup")
-            "star" in key -> art.tkmk("gTextureMenuStarCup")
-            "special" in key -> art.tkmk("gTextureMenuSpecialCup")
-            else -> null
+            "mushroom" in key -> 0
+            "flower" in key -> 1
+            "star" in key -> 2
+            "special" in key -> 3
+            else -> index.coerceIn(0, 3)
         }
+    }
+
+    private val cupPath = android.graphics.Path()
+
+    /**
+     * A cup icon drawn at any size, sharp: a gold trophy with the cup's emblem
+     * (mushroom, flower, star, crown) on its bowl. The game's own cup tiles
+     * carry the cup's name inside them, which repeated the name under each
+     * tile, and blur when scaled up; these are drawn for the app.
+     */
+    private fun drawCupIcon(canvas: Canvas, box: RectF, kind: Int) {
+        val s = minOf(box.width(), box.height())
+        val cx = box.centerX()
+        val top = box.centerY() - s / 2
+        fun px(f: Float) = cx + (f - 0.5f) * s
+        fun py(f: Float) = top + f * s
+        val gold = 0xffeab53a.toInt()
+        val goldDark = 0xffa8761c.toInt()
+        val goldLight = 0xfffff0a8.toInt()
+        shade.style = Paint.Style.STROKE
+        shade.strokeCap = Paint.Cap.ROUND
+        // Handles.
+        shade.strokeWidth = s * 0.07f
+        shade.color = goldDark
+        canvas.drawArc(RectF(px(0.08f), py(0.12f), px(0.36f), py(0.46f)), 90f, 180f, false, shade)
+        canvas.drawArc(RectF(px(0.64f), py(0.12f), px(0.92f), py(0.46f)), 270f, 180f, false, shade)
+        shade.style = Paint.Style.FILL
+        // Bowl.
+        cupPath.reset()
+        cupPath.moveTo(px(0.2f), py(0.08f))
+        cupPath.lineTo(px(0.8f), py(0.08f))
+        cupPath.cubicTo(px(0.8f), py(0.5f), px(0.66f), py(0.62f), px(0.5f), py(0.62f))
+        cupPath.cubicTo(px(0.34f), py(0.62f), px(0.2f), py(0.5f), px(0.2f), py(0.08f))
+        cupPath.close()
+        shade.color = gold
+        canvas.drawPath(cupPath, shade)
+        shade.color = goldLight
+        canvas.drawRoundRect(RectF(px(0.18f), py(0.05f), px(0.82f), py(0.11f)), s * 0.03f, s * 0.03f, shade)
+        // Stem and base.
+        shade.color = goldDark
+        canvas.drawRect(px(0.45f), py(0.6f), px(0.55f), py(0.76f), shade)
+        shade.color = gold
+        canvas.drawRoundRect(RectF(px(0.3f), py(0.76f), px(0.7f), py(0.84f)), s * 0.02f, s * 0.02f, shade)
+        shade.color = goldDark
+        canvas.drawRoundRect(RectF(px(0.24f), py(0.84f), px(0.76f), py(0.94f)), s * 0.03f, s * 0.03f, shade)
+        // Emblem on the bowl.
+        val ex = px(0.5f)
+        val ey = py(0.32f)
+        val er = s * 0.15f
+        shade.color = Color.WHITE
+        canvas.drawCircle(ex, ey, er * 1.12f, shade)
+        when (kind) {
+            0 -> { // mushroom: red cap with white spots over a cream stem
+                shade.color = 0xfff3dfb8.toInt()
+                canvas.drawRoundRect(RectF(ex - er * 0.38f, ey - er * 0.05f, ex + er * 0.38f, ey + er * 0.75f), er * 0.2f, er * 0.2f, shade)
+                shade.color = Brand.RED
+                canvas.drawArc(RectF(ex - er * 0.9f, ey - er * 0.85f, ex + er * 0.9f, ey + er * 0.55f), 180f, 180f, true, shade)
+                shade.color = Color.WHITE
+                canvas.drawCircle(ex, ey - er * 0.45f, er * 0.2f, shade)
+                canvas.drawCircle(ex - er * 0.52f, ey - er * 0.08f, er * 0.15f, shade)
+                canvas.drawCircle(ex + er * 0.52f, ey - er * 0.08f, er * 0.15f, shade)
+            }
+            1 -> { // flower: five petals round a yellow centre
+                shade.color = 0xffef6a1f.toInt()
+                for (p in 0 until 5) {
+                    val a = Math.toRadians((p * 72.0) - 90.0)
+                    canvas.drawCircle(ex + (kotlin.math.cos(a) * er * 0.5f).toFloat(),
+                        ey + (kotlin.math.sin(a) * er * 0.5f).toFloat(), er * 0.36f, shade)
+                }
+                shade.color = 0xffffd23a.toInt()
+                canvas.drawCircle(ex, ey, er * 0.32f, shade)
+            }
+            2 -> { // star
+                cupPath.reset()
+                for (p in 0 until 10) {
+                    val a = Math.toRadians(p * 36.0 - 90.0)
+                    val rr = if (p % 2 == 0) er * 0.95f else er * 0.42f
+                    val qx = ex + (kotlin.math.cos(a) * rr).toFloat()
+                    val qy = ey + (kotlin.math.sin(a) * rr).toFloat()
+                    if (p == 0) cupPath.moveTo(qx, qy) else cupPath.lineTo(qx, qy)
+                }
+                cupPath.close()
+                shade.color = 0xfff7c623.toInt()
+                canvas.drawPath(cupPath, shade)
+            }
+            else -> { // special: a crown
+                cupPath.reset()
+                cupPath.moveTo(ex - er * 0.8f, ey + er * 0.5f)
+                cupPath.lineTo(ex - er * 0.8f, ey - er * 0.45f)
+                cupPath.lineTo(ex - er * 0.4f, ey - er * 0.05f)
+                cupPath.lineTo(ex, ey - er * 0.7f)
+                cupPath.lineTo(ex + er * 0.4f, ey - er * 0.05f)
+                cupPath.lineTo(ex + er * 0.8f, ey - er * 0.45f)
+                cupPath.lineTo(ex + er * 0.8f, ey + er * 0.5f)
+                cupPath.close()
+                shade.color = 0xff7a3cc8.toInt()
+                canvas.drawPath(cupPath, shade)
+                shade.color = 0xffffd23a.toInt()
+                canvas.drawCircle(ex, ey + er * 0.2f, er * 0.16f, shade)
+            }
+        }
+        shade.strokeCap = Paint.Cap.BUTT
     }
 
     /** Pause: the race stays frozen behind; one panel of direct actions. */

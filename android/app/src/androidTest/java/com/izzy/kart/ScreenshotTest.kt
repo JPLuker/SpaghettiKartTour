@@ -147,11 +147,19 @@ class ScreenshotTest {
                     TourState.RESULT_OPTIONS to ((1 shl S.RESULT_RETRY) or (1 shl S.RESULT_QUIT))), false)
                 save("08d_results_lost_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
 
-                // First run: the scenery pass's cover.
+                // Setup's last step, over the game: the same setup screen, one bar.
                 ui.update(state(TourState.SCREEN to S.RACE, TourState.SCENERY to 1), false)
-                ui.scenery(0.4f, "Course 3 of 6  ·  Frappe Snowland")
-                save("15_scenery_pass_$label", ui.root, w, h)
-                ui.scenery(1f, null)
+                ui.setupCover(TourUi.ArtCover(SetupScreenView.STEP_ART, "Preparing course art",
+                    "Getting course pictures from your game for the title screen.\n\nCourse 3 of 6  ·  Frappe Snowland",
+                    CourseArt.overallArt(CourseArt.ART_START, 0.4f)))
+                save("15_setup_course_art_$label", ui.root, w, h)
+                // Its intentional fallback when a course couldn't be pictured.
+                ui.setupCover(TourUi.ArtCover(SetupScreenView.STEP_ART, "Course art incomplete",
+                    "Couldn't get pictures of Frappe Snowland. Retry, or continue: the title shows the pictures it " +
+                        "has, and the brand background for the rest.", null, "RETRY" to {}, "CONTINUE" to {}))
+                save("15b_setup_course_art_failed_$label", ui.root, w, h)
+                assertTrue("setup screen shown over the game", ui.setupShown)
+                ui.setupCover(null)
             }
         }
     }
@@ -210,7 +218,10 @@ class ScreenshotTest {
                     }
                     shown = texts(activity.window.decorView).joinToString(" | ")
                 }
-                assertTrue("setup screen shows Preparing: $shown", "Preparing your game" in shown && "42%" in shown)
+                // With course art to follow, extraction fills the first 85% of the one bar.
+                val whole = CourseArt.overall(42)
+                assertTrue("setup screen shows Preparing: $shown", "Preparing your game" in shown && "$whole%" in shown)
+                assertTrue("no Skip anywhere in setup: $shown", "SKIP" !in shown.uppercase())
             } finally {
                 SetupJob.update(SetupJob.State(SetupJob.Phase.IDLE))
                 scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }

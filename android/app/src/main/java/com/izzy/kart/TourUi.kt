@@ -41,8 +41,6 @@ internal class TourUi(context: Context, private val host: Host) {
         fun raceNote(note: String) {}
         /** The item box was used: tap 0, swipe up 1, swipe down -1 (ItemGesture). */
         fun useItem(direction: Int) {}
-        /** First-run course pictures: the player chose Skip. */
-        fun skipScenery() {}
         /** The item box's place, as fractions of the screen; the game draws its item window there. */
         fun itemBoxPlaced(left: Float, top: Float, right: Float, bottom: Float) {}
         /** Where the game's minimap goes (its top-left), as fractions of the screen. */
@@ -113,7 +111,11 @@ internal class TourUi(context: Context, private val host: Host) {
     private val menus = ClassicMenuView(context, host)
     private val coach = PracticeCoach(context, host)
     private val unlockToast = UnlockToastView(context).apply { visibility = View.GONE }
-    private val sceneryCover = SceneryCoverView(context) { host.skipScenery() }.apply { visibility = View.GONE }
+    /** Setup's own screen over the game while course art is prepared (CourseArt, SceneryPass). */
+    internal val setupScreen = SetupScreenView(context).apply {
+        visibility = View.GONE
+        absorbTouches = true
+    }
     private var cups: Array<String> = emptyArray()
     private var tracks: Array<String> = emptyArray()
     private var namedCup = -2
@@ -180,7 +182,7 @@ internal class TourUi(context: Context, private val host: Host) {
 
         root.addView(menus, FrameLayout.LayoutParams(-1, -1))
         root.addView(unlockToast, FrameLayout.LayoutParams(-1, -1))
-        root.addView(sceneryCover, FrameLayout.LayoutParams(-1, -1))
+        root.addView(setupScreen, FrameLayout.LayoutParams(-1, -1))
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
             insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -341,19 +343,33 @@ internal class TourUi(context: Context, private val host: Host) {
     fun itemGesture(direction: Int) = coach.itemGesture(direction)
 
     /**
-     * The first-run scenery pass's cover (SceneryPass): shown over everything
-     * with its progress while [detail] is non-null, gone otherwise.
+     * Setup's screen over the game while the course art is prepared: shown
+     * with [ArtCover]'s step, words, progress and buttons; gone with null.
+     * The title is never seen before it is dropped.
      */
-    fun scenery(progress: Float, detail: String?) {
-        sceneryCover.visibility = visible(detail != null)
-        if (detail == null) return
-        sceneryCover.insetTop = insets.top
-        sceneryCover.insetBottom = insets.bottom
-        sceneryCover.progress = progress
-        sceneryCover.detail = detail
+    fun setupCover(cover: ArtCover?) {
+        setupScreen.visibility = visible(cover != null)
+        if (cover == null) { shownCover = null; return }
+        // Asked every refresh: only a real change touches the views.
+        val key = listOf(cover.step, cover.title, cover.message, cover.percent, cover.primary?.first, cover.secondary?.first)
+        if (key == shownCover) return
+        shownCover = key
+        setupScreen.steps.current = cover.step
+        setupScreen.heading.text = cover.title
+        setupScreen.status.text = cover.message
+        setupScreen.setProgress(cover.percent)
+        setupScreen.button(setupScreen.primary, cover.primary?.first, UiKit.Style.PRIMARY, cover.primary?.second)
+        setupScreen.button(setupScreen.secondary, cover.secondary?.first, UiKit.Style.GLASS, cover.secondary?.second)
     }
 
-    internal val sceneryShown get() = sceneryCover.visibility == View.VISIBLE
+    /** What setup's screen shows over the game; buttons are a label and its action. */
+    data class ArtCover(val step: Int, val title: String, val message: String, val percent: Int?,
+                        val primary: Pair<String, () -> Unit>? = null,
+                        val secondary: Pair<String, () -> Unit>? = null)
+
+    private var shownCover: List<Any?>? = null
+
+    internal val setupShown get() = setupScreen.visibility == View.VISIBLE
 
     /** Achievement unlocks to announce, once each, outside races. */
     fun announce(unlocks: List<Achievement>) = unlockToast.queue(unlocks)

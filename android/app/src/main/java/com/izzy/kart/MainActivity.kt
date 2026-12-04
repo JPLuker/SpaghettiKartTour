@@ -56,6 +56,7 @@ class MainActivity : SDLActivity() {
         ui = TourUi(this, host)
         ui.attach(GestureSurface(this, gesture, { driving }, ::send, ::menuAction))
         findViewById<ViewGroup>(android.R.id.content).addView(ui.root, FrameLayout.LayoutParams(-1, -1))
+        beginCourseArt()
         // The game always fills the display. On a portrait screen the race
         // camera widens its view, and libultraship lays the 2D overlay (HUD,
         // titles, stock screens) out by the screen's width instead (see
@@ -76,10 +77,13 @@ class MainActivity : SDLActivity() {
             revHeld = false
             ui.releaseHeld()
             send()
+            // The course art needs the game running: its clock stops, and the shade says so.
+            artTickAt = 0L
+            notifyArt(paused = true)
             return
         }
         state = TourState(tourState())
-        runSceneryPass()
+        runCourseArt()
         // Touch is the only way to race on Android (TourPad drops controller input).
         // The first-run scenery runs are the app's own, under its cover: no controls.
         val touchRace = state.screen == S.RACE && isTourRace() && !state.scenery
@@ -164,59 +168,154 @@ class MainActivity : SDLActivity() {
         }, 180)
     }
 
-    // ---- First run: course pictures for the title (SceneryPass) ----------------
+    // ---- Setup's last step: course art for the title (CourseArt, SceneryPass) --
 
     private val prefs by lazy { getSharedPreferences("com.izzy.kart.prefs", MODE_PRIVATE) }
     private val sceneryPass by lazy {
         SceneryPass(SceneryPass.DEFAULT_COURSES) { value ->
             val course = CourseNames.cupCourses.getOrNull(value) ?: return@SceneryPass true
-            SceneStore.get(this).usable(course, resources.configuration.orientation ==
-                android.content.res.Configuration.ORIENTATION_PORTRAIT)
+            SceneStore.get(this).usable(course, CourseArt.portrait(this))
         }
     }
-    private var sceneryChecked = false
-    private var sceneryBackToTitle = false
+
+    private enum class Art { OFF, WAIT, RUNNING, READY, FAILED }
+    private var art = Art.OFF
+    /** Where course art starts on setup's bar: after extraction (85) or on its own (0). */
+    private var artBase = 0
+    /** Time that only runs while the game does (resumed and focused): a locked phone times nothing out. */
+    private var artClock = 0L
+    private var artTickAt = 0L
+    private var artReadyAt = 0L
+    private var artNotified = -1
+    private var artNotifiedAt = 0L
+    private var artPausedNotified = false
 
     /**
-     * Once, the first time the title is reached: if the title has no course
-     * pictures yet, visit a few courses for them under the app's cover, then
-     * come back to the title. Skip ends it; either way it is never run again.
+     * Decided before the game shows anything: if the title still needs course
+     * art, setup's screen covers the game from the start (the title is never
+     * seen first), the pass runs once the game's menus are up, and the screen
+     * comes off back on the title, which waits for Play.
      */
-    private fun runSceneryPass() {
-        val now = android.os.SystemClock.uptimeMillis()
-        if (!sceneryChecked && state.screen == S.TITLE) {
-            sceneryChecked = true
-            if (!prefs.getBoolean(SCENERY_PASS_DONE, false) && !sceneryPass.start(now)) {
-                prefs.edit().putBoolean(SCENERY_PASS_DONE, true).apply()
+    private fun beginCourseArt() {
+        if (!CourseArt.needed(this)) return
+        artBase = intent?.getIntExtra(EXTRA_ART_BASE, 0)?.coerceIn(0, 99) ?: 0
+        art = Art.WAIT
+        artClock = 0L
+        artTickAt = 0L
+        coverArt()
+    }
+
+    private fun artPercent() = when (art) {
+        Art.READY -> 100
+        Art.WAIT -> artBase
+        else -> CourseArt.overallArt(artBase, sceneryPass.progress)
+    }
+
+    private fun artNote(note: String) {
+        android.util.Log.i("SpaghettiKart", "Course art: $note")
+        if (settings.raceDiagnostics) runCatching { raceNote("Course art: $note") }
+    }
+
+    /** Called on every active refresh. */
+    private fun runCourseArt() {
+        if (art == Art.OFF) return
+        val real = android.os.SystemClock.uptimeMillis()
+        if (artTickAt != 0L) artClock += (real - artTickAt).coerceIn(0L, 250L)
+        artTickAt = real
+        // Back from the background: the shade stops saying it waits at once.
+        val wasPaused = artPausedNotified
+        artPausedNotified = false
+        when (art) {
+            Art.WAIT -> if (state.screen in setOf(S.TITLE, S.MODE_MENU, S.DRIVER, S.COURSE_MENU)) {
+                CourseArt.started(this)
+                if (sceneryPass.start(artClock)) {
+                    art = Art.RUNNING
+                    artNote("preparing ${sceneryPass.total} course(s), try ${CourseArt.attempts(this)}")
+                } else {
+                    finishCourseArt(emptyList())
+                }
             }
-        }
-        if (sceneryBackToTitle) {
-            when (state.screen) {
-                S.MODE_MENU -> { menuAction(S.B); sceneryBackToTitle = false }
-                S.TITLE, S.RACE -> sceneryBackToTitle = false
+            Art.RUNNING -> when (val action = sceneryPass.step(state, artClock)) {
+                is SceneryPass.Action.Start -> tourGoal(S.GOAL_SCENERY, action.value, false)
+                SceneryPass.Action.Quit -> tourGoal(S.GOAL_QUIT, 0, false)
+                is SceneryPass.Action.Press -> menuAction(action.button)
+                is SceneryPass.Action.Finished -> finishCourseArt(action.failed)
+                SceneryPass.Action.None -> {}
             }
-        }
-        if (!sceneryPass.active) {
-            ui.scenery(1f, null)
-            return
-        }
-        when (val action = sceneryPass.step(state, now)) {
-            is SceneryPass.Action.Start -> tourGoal(S.GOAL_SCENERY, action.value, false)
-            SceneryPass.Action.Quit -> tourGoal(S.GOAL_QUIT, 0, false)
-            SceneryPass.Action.Finished -> {
-                prefs.edit().putBoolean(SCENERY_PASS_DONE, true).apply()
-                sceneryBackToTitle = true
+            Art.READY -> if (artClock - artReadyAt > READY_SHOWN_MS) {
+                art = Art.OFF
+                CourseArt.clearNotification(this)
             }
-            SceneryPass.Action.None -> {}
+            else -> {}
         }
-        if (!sceneryPass.active) {
-            ui.scenery(1f, null)
-            return
+        coverArt()
+        notifyArt(paused = false, force = wasPaused)
+    }
+
+    private fun finishCourseArt(failed: List<Int>) {
+        // Whatever was still queued for the menus is dropped: the title waits for Play.
+        menuAction(0)
+        CourseArt.finished(this, failed)
+        if (failed.isEmpty()) {
+            artNote("done, back on the title (screen ${state.screen})")
+            art = Art.READY
+            artReadyAt = artClock
+        } else {
+            artNote("${failed.size} course(s) got no picture: ${CourseArt.lastFailed(this)} (screen ${state.screen})")
+            art = Art.FAILED
+            CourseArt.clearNotification(this)
         }
+    }
+
+    private fun retryCourseArt() {
+        artNote("retry")
+        art = Art.WAIT
+        coverArt()
+    }
+
+    private fun continueWithoutArt() {
+        artNote("continued without the rest; the title keeps its brand fallback for them")
+        CourseArt.givenUp(this)
+        art = Art.OFF
+        CourseArt.clearNotification(this)
+        coverArt()
+    }
+
+    private fun coverArt() {
+        val step = SetupScreenView.STEP_ART
+        ui.setupCover(when (art) {
+            Art.OFF -> null
+            Art.WAIT, Art.RUNNING -> TourUi.ArtCover(step, "Preparing course art", artMessage(), artPercent())
+            Art.READY -> TourUi.ArtCover(SetupScreenView.STEP_READY, "Ready", "Ready to race.", 100)
+            Art.FAILED -> TourUi.ArtCover(step, "Course art incomplete",
+                "Couldn't get pictures of ${CourseArt.lastFailed(this).ifEmpty { "some courses" }}. Retry, or " +
+                    "continue: the title shows the pictures it has, and the brand background for the rest.",
+                null, "RETRY" to ::retryCourseArt, "CONTINUE" to ::continueWithoutArt)
+        })
+    }
+
+    private fun artMessage(): String {
+        if (art != Art.RUNNING || sceneryPass.total == 0) return "Getting course pictures from your game for the title screen."
         val course = sceneryPass.current?.let { CourseNames.cupCourses.getOrNull(it) }?.let { CourseNames.display(it) }
-        val detail = "Course ${minOf(sceneryPass.done + 1, sceneryPass.total)} of ${sceneryPass.total}" +
+        return "Getting course pictures from your game for the title screen.\n\n" +
+            "Course ${minOf(sceneryPass.done + 1, sceneryPass.total)} of ${sceneryPass.total}" +
             (course?.let { "  ·  $it" } ?: "")
-        ui.scenery(sceneryPass.progress, detail)
+    }
+
+    /** Setup's notification, kept in step with the screen; in the background it says it waits. */
+    private fun notifyArt(paused: Boolean, force: Boolean = false) {
+        if (art != Art.WAIT && art != Art.RUNNING) return
+        val percent = artPercent()
+        val now = android.os.SystemClock.uptimeMillis()
+        if (paused) {
+            if (artPausedNotified) return
+            artPausedNotified = true
+        } else if (!force && (percent == artNotified || now - artNotifiedAt < 500)) {
+            return
+        }
+        artNotified = percent
+        artNotifiedAt = now
+        CourseArt.notify(this, percent, paused)
     }
 
     // ---- What the touch UI can ask of the game -------------------------------
@@ -298,8 +397,6 @@ class MainActivity : SDLActivity() {
 
         override fun shareRaceLog() = this@MainActivity.shareRaceLog()
 
-        override fun skipScenery() = sceneryPass.skip()
-
         override fun raceNote(note: String) {
             if (settings.raceDiagnostics) this@MainActivity.raceNote(note)
         }
@@ -325,6 +422,8 @@ class MainActivity : SDLActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            // Under setup's screen nothing reaches the game.
+            if (art != Art.OFF) return true
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
                 when (state.screen) {
                     S.RACE -> menuAction(S.START)
@@ -370,8 +469,10 @@ class MainActivity : SDLActivity() {
         refresh()
     }
 
-    private companion object {
-        /** The first-run scenery pass has run (or was skipped): never again. */
-        const val SCENERY_PASS_DONE = "sceneryPass1"
+    companion object {
+        /** Where course art starts on setup's bar (LauncherActivity: after extraction). */
+        const val EXTRA_ART_BASE = "artBase"
+        /** "Ready" stays up this long before the title shows. */
+        private const val READY_SHOWN_MS = 700L
     }
 }

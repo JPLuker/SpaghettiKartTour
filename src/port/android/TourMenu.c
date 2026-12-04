@@ -278,7 +278,9 @@ static void start_practice(void) {
 // Time Trials saves nothing until a run is finished, and the app quits it on
 // the grid, so no time, record or ghost is written.
 static void start_scenery(int cup, int course) {
-    if (gMenuSelection != START_MENU && gMenuSelection != MAIN_MENU) return;
+    // Only from Game Select: from the title the game falls into character
+    // select (seen on the Pixel), so SceneryPass presses A there first.
+    if (gMenuSelection != MAIN_MENU) return;
     if (cup < 0 || cup >= android_tour_cup_count() || course < 0 || course > 3) return;
     if (!start_mode(TIME_TRIALS, 0, 0)) return;
     gCharacterSelections[0] = MARIO;
