@@ -2395,6 +2395,49 @@ UNUSED void func_8004E604(s32 arg0, s32 arg1, u8* tlut, u8* texture) {
     func_8004E240(arg0, arg1, tlut, texture, SCREEN_WIDTH, SCREEN_HEIGHT, 6);
 }
 
+#ifdef __ANDROID__
+/**
+ * Android, one player: the held-item window (frame and icon together, one
+ * 40x32 texture) drawn TOUR_ITEM_SCALE times its stock size. It keeps the
+ * stock window's top edge and centre, so it grows down and out, away from
+ * the lap/time row above it, and slides in from the top exactly as before.
+ * Same texture rectangle path as the stock window (only the step per screen
+ * pixel changes), so the Android HUD layout moves it the same way.
+ */
+#define TOUR_ITEM_W 40
+#define TOUR_ITEM_H 32
+#define TOUR_ITEM_SCALE_NUM 3
+#define TOUR_ITEM_SCALE_DEN 2
+static void tour_draw_item_window_large(s32 x, s32 y, u8* tlut, u8* texture) {
+    const s32 w = TOUR_ITEM_W * TOUR_ITEM_SCALE_NUM / TOUR_ITEM_SCALE_DEN;
+    const s32 h = TOUR_ITEM_H * TOUR_ITEM_SCALE_NUM / TOUR_ITEM_SCALE_DEN;
+    s32 left = x - w / 2;
+    s32 top = y - TOUR_ITEM_H / 2; // the stock window's top edge
+    s32 s = 0;
+    s32 t = 0;
+    // Texture step per screen pixel, s5.10: 1/scale.
+    const s32 step = (1 << 10) * TOUR_ITEM_SCALE_DEN / TOUR_ITEM_SCALE_NUM;
+
+    if (top + h <= 0 || left + w <= 0) {
+        return;
+    }
+    // Sliding in from above the screen: start the texture part-way down (s10.5).
+    if (top < 0) {
+        t = (-top * 32 * TOUR_ITEM_SCALE_DEN) / TOUR_ITEM_SCALE_NUM;
+        top = 0;
+    }
+    if (left < 0) {
+        s = (-left * 32 * TOUR_ITEM_SCALE_DEN) / TOUR_ITEM_SCALE_NUM;
+        left = 0;
+    }
+    gSPDisplayList(gDisplayListHead++, D_0D007CB8);
+    func_8004B05C(tlut);
+    rsp_load_texture(texture, TOUR_ITEM_W, TOUR_ITEM_H);
+    gSPTextureRectangle(gDisplayListHead++, left << 2, top << 2, (x - w / 2 + w) << 2, ((y - TOUR_ITEM_H / 2) + h) << 2,
+                        G_TX_RENDERTILE, s, t, step, step);
+}
+#endif
+
 void draw_item_window(s32 playerId) {
     s32 objectIndex;
     Object* object;
@@ -2404,6 +2447,14 @@ void draw_item_window(s32 playerId) {
     object = &gObjectList[objectIndex];
     if (object->state >= 2) {
         temp_v0 = &playerHUD[playerId];
+#ifdef __ANDROID__
+        if (gActiveScreenMode == SCREEN_MODE_1P) {
+            tour_draw_item_window_large(temp_v0->slideItemBoxX + temp_v0->itemBoxX,
+                                        temp_v0->slideItemBoxY + temp_v0->itemBoxY, (u8*) object->activeTLUT,
+                                        (u8*) object->activeTexture);
+            return;
+        }
+#endif
         func_8004E4CC(temp_v0->slideItemBoxX + temp_v0->itemBoxX, temp_v0->slideItemBoxY + temp_v0->itemBoxY,
                       (u8*) object->activeTLUT, object->activeTexture);
     }

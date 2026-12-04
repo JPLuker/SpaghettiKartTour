@@ -128,6 +128,16 @@ jobs:
         gcc -std=gnu11 -O1 -Wall -Wno-unused-function -Wno-unused-variable -I"$RUNNER_TEMP" \
           android/tests/tour_gp_place_test.c -lm -o "$RUNNER_TEMP/tour-gp-place-test"
         "$RUNNER_TEMP/tour-gp-place-test"
+        # Time Trials pause: the game's recording and ghost code, run with pauses.
+        grep -qF '#define REPLAY_MASK (ALL_BUTTONS ^ (A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | L_TRIG))' src/replays.c
+        grep -Pzq '#ifdef __ANDROID__\n(\s*//[^\n]*\n)+\s*if \(0\) \{\n#else\n\s*gPauseTriggered = 1;' src/racing/race_logic.c
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/tt_pause_engine.inc" \
+          src/replays.c replays_loop save_player_replay process_player_ghost_replay
+        for define in -D__ANDROID__ -U__ANDROID__; do
+          gcc -std=gnu11 -Wall -Wno-unused-function -Wno-unused-but-set-variable -I"$RUNNER_TEMP" $define \
+            android/tests/tour_tt_pause_test.c -o "$RUNNER_TEMP/tour-tt-pause-test"
+          "$RUNNER_TEMP/tour-tt-pause-test"
+        done
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4
