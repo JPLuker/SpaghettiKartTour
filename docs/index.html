@@ -119,6 +119,25 @@ footer .art-credit{color:#e8eeff}
 header nav{flex:none}
 @media(max-width:48rem){.hero-wordmark{width:min(100%,30rem);margin-inline:auto}}
 @media(max-width:27rem){.mark{gap:.13rem}.nav-wordmark-main,.nav-wordmark-tour{height:clamp(.72rem,3.55vw,.94rem)}}
+
+/* Keep the tagline under the logo and the character art off readable copy. */
+.hero-heading{width:min(100%,clamp(20rem,47vw,38rem));text-align:center}
+.hero-heading .hero-wordmark{width:100%}
+.cover-title .hero-heading p{margin:.62rem 0 0;font-size:clamp(.95rem,1.65vw,1.24rem);font-weight:850;font-style:italic;letter-spacing:-.025em}
+.course-showcase{border-top:.3rem solid #fff}
+#roadmap .launch-band .wrap{justify-content:flex-start}
+.launch-art{margin-bottom:clamp(1.3rem,4vw,3rem)}
+.roadmap-racer,.faq-racer{display:block;pointer-events:none;height:auto}
+.roadmap-racer{position:absolute;right:-1%;bottom:-12%;width:clamp(7rem,16vw,13rem);padding:.36rem;background:#fff;border:2px solid #ffd65d;border-radius:1rem;transform:rotate(7deg);box-shadow:0 .35rem 0 #244a72,.2rem .65rem .85rem #17284d47}
+.faq-heading{position:relative;min-width:0}
+.faq-racer{width:min(72%,10rem);margin:1.35rem 0 0 .4rem;padding:.4rem;background:#fff;border:2px solid #8cbcff;border-radius:1rem;transform:rotate(-7deg);box-shadow:0 .35rem 0 #275db5,.15rem .6rem .65rem #050d2480}
+@media(max-width:48rem){.hero-heading{width:min(100%,30rem);margin-inline:auto}}
+@media(max-width:47rem){
+ .launch-art{margin:0 1% 1rem}
+ .roadmap-racer{width:clamp(5.5rem,25vw,9rem);bottom:-11%;right:0}
+ .faq-heading{display:flex;align-items:center;justify-content:space-between;min-height:4.4rem}
+ .faq-racer{position:absolute;right:.6rem;bottom:-.35rem;width:clamp(3.5rem,14vw,4.6rem);padding:.18rem;border-radius:.5rem;margin:0}
+}
 </style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
@@ -130,9 +149,8 @@ header nav{flex:none}
  <div class="cover-plate">
   <div class="cover-photo" aria-hidden="true"><img src="assets/courses/mk64-racing-scene.webp" alt="" width="1000" height="627" fetchpriority="high" decoding="async"></div>
   <div class="cover-wash" aria-hidden="true"></div>
-  <div class="wrap cover-title"><h1 id="hero-title" class="title" aria-label="Spaghetti Kart Tour"><svg class="hero-wordmark" viewBox="46 155 2084 485" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></h1><p>Classic kart racing. Built for touch.</p></div>
+  <div class="wrap cover-title"><div class="hero-heading"><h1 id="hero-title" class="title" aria-label="Spaghetti Kart Tour"><svg class="hero-wordmark" viewBox="46 155 2084 485" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></h1><p>Classic kart racing. Built for touch.</p></div></div>
  </div>
- <div class="action-bar"><div class="wrap"><div class="action-note">Android <span class="action-status">In development</span></div><div class="btns"><a class="btn primary" href="#roadmap">See launch status</a><a class="btn" href="#about">About the game</a></div></div></div>
 </section>
 <section id="about" class="course-showcase" aria-labelledby="about-title">
  <span id="setup" class="legacy-anchor"></span>
@@ -153,11 +171,12 @@ header nav{flex:none}
  </div>
 </section>
 <section id="roadmap" class="launch-board" aria-labelledby="roadmap-title">
- <div class="launch-band"><div class="wrap"><h2 id="roadmap-title">Road to launch</h2><p>Core racing is playable in testing. No public release date yet.</p></div></div>
+ <div class="launch-band"><div class="wrap"><h2 id="roadmap-title">Road to launch</h2></div></div>
  <div class="wrap launch-layout">
   <figure class="launch-art">
    <svg viewBox="142 422 1030 504" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/rainbow-road.webp" width="1280" height="1040"/></svg>
    <figcaption class="course-caption">Rainbow Road</figcaption>
+   <img class="roadmap-racer" src="assets/courses/donkey-kong.webp" alt="" loading="lazy" decoding="async">
   </figure>
   <div class="roadmap-copy">
 <ol class="launch-steps" aria-label="Launch milestones">
@@ -169,7 +188,7 @@ header nav{flex:none}
   <li><span class="launch-number" aria-hidden="true">6</span><div><strong>Android alpha</strong><p>Publish the first test build and setup guide.</p></div></li>
 </ol>
 </div></div></section>
-<section id="faq" aria-labelledby="faq-title"><div class="wrap columns"><div><h2 id="faq-title">FAQ</h2></div><div class="faq-list"><details><summary>Where can I download it?</summary><p>The public Android release isn’t out yet. The download will be posted here when it’s ready.</p></details>
+<section id="faq" aria-labelledby="faq-title"><div class="wrap columns"><div class="faq-heading"><h2 id="faq-title">FAQ</h2><img class="faq-racer" src="assets/courses/toad.webp" alt="" loading="lazy" decoding="async"></div><div class="faq-list"><details><summary>Where can I download it?</summary><p>The public Android release isn’t out yet. The download will be posted here when it’s ready.</p></details>
 <details><summary>Is Spaghetti Kart Tour free?</summary><p>Yes. Spaghetti Kart Tour is completely free to download and play when it launches. You’ll still need a compatible ROM dump from your own legally acquired copy of Mario Kart 64.</p></details>
 <details><summary>What do I need to play?</summary><p>An Android phone and a compatible ROM dump from your own legally acquired copy of Mario Kart 64. The current build supports the USA <code>.z64</code> dump. No ROM is included.</p></details>
 <details><summary>Will it work on my phone?</summary><p>Android phones are the first target. Supported versions and device requirements will be posted at launch.</p></details>
