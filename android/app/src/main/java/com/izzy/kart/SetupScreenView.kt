@@ -102,9 +102,19 @@ internal class SetupScreenView(context: Context) : LinearLayout(context) {
         arrange()
     }
 
+    private var arrangedLandscape: Boolean? = null
+
+    /** Laid out by the space it really has (rotation, split screen), not only the configuration. */
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        val h = MeasureSpec.getSize(heightMeasureSpec)
+        if (w > 0 && h > 0 && (w > h) != arrangedLandscape) arrange(w > h)
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
     /** Wordmark above the panel in portrait, beside it in landscape. */
-    fun arrange() {
-        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    fun arrange(landscape: Boolean = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        arrangedLandscape = landscape
         orientation = if (landscape) HORIZONTAL else VERTICAL
         header.layoutParams = if (landscape) LinearLayout.LayoutParams(0, -1, 1f) else LinearLayout.LayoutParams(-1, 0, 0.3f)
         card.layoutParams = FrameLayout.LayoutParams(-1, -2, if (landscape) Gravity.CENTER_VERTICAL else Gravity.TOP)

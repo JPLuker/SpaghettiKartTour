@@ -535,7 +535,9 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         kit.panel(canvas, panel)
         var rowTop = panel.top + pad
         if (portrait) {
-            val band = RectF(panel.left + pad, rowTop, panel.right - pad, rowTop + bandH)
+            // Inside the panel's slanted sides (UiKit.panel slants 14 dp over its height).
+            val slant = dp(14f)
+            val band = RectF(panel.left + slant + pad / 2, rowTop, panel.right - slant - pad / 2, rowTop + bandH)
             previewBand(canvas, band, preview, previewCourse, romPreview, romCourse, cupName)
             rowTop += bandH
         }
