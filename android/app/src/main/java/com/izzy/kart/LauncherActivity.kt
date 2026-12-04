@@ -96,9 +96,8 @@ class LauncherActivity : ComponentActivity() {
             Brand.backdrop(canvas, width, height)
             val markW = minOf(width * 0.72f, dp(320).toFloat())
             val band = dp(16).toFloat()
-            // Wordmark height is about 0.42 of its width; centre it above the band.
-            val markTop = (height - band * 2.5f - markW * 0.42f) / 2f
-            val used = Brand.wordmark(canvas, width / 2f, markTop.coerceAtLeast(dp(12).toFloat()), markW)
+            val markTop = ((height - band * 2.5f - Brand.wordmarkHeight(markW)) / 2f).coerceAtLeast(dp(12).toFloat())
+            val used = Brand.wordmark(resources, canvas, width / 2f, markTop, markW)
             Brand.checkerBand(canvas, (markTop + used + band * 0.6f).coerceAtMost(height - band * 1.2f), band, width)
         }
     }
