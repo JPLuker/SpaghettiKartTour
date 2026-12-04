@@ -32,7 +32,7 @@ html.has-scroll-nav header{position:fixed;inset:0 0 auto;z-index:15;visibility:h
 /* What is Spaghetti Kart Tour? A checkerboard pennant and scenic course ribbon. */
 #about.course-showcase{background:#fbfcff;padding:clamp(2.65rem,5vw,4.9rem) 0 1.5rem}
 #about.course-showcase::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--track-print) 0 0/244px 162px,#fbfcff}
-.course-showcase{--track-print:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='244' height='162' viewBox='0 0 244 162'%3E%3Cg fill='%23ecf0f6'%3E%3Cpath d='M12 43l25-12 13 24-24 13zM23 42l5 8 8-4-4-8zm13 4 4 8 8-4-4-8zm-8 4-8 4 4 8 8-4z' fill-rule='evenodd'/%3E%3Cpath d='M82 110l20-8 10 7-20 8zm12 13 20-8 10 7-20 8zm-24-25 20-8 10 7-20 8zM178 30l22-7 4 10-22 7zm13 14 22-7 4 10-22 7zM210 120l7-14 7 14 15 3-11 10 3 15-14-8-13 8 2-15-11-10zM28 121h25v5H28zm9-8h5v21h-5z'/%3E%3C/g%3E%3C/svg%3E")}
+:root{--track-print:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='244' height='162' viewBox='0 0 244 162'%3E%3Cg fill='%23ecf0f6'%3E%3Cpath d='M12 43l25-12 13 24-24 13zM23 42l5 8 8-4-4-8zm13 4 4 8 8-4-4-8zm-8 4-8 4 4 8 8-4z' fill-rule='evenodd'/%3E%3Cpath d='M82 110l20-8 10 7-20 8zm12 13 20-8 10 7-20 8zm-24-25 20-8 10 7-20 8zM178 30l22-7 4 10-22 7zm13 14 22-7 4 10-22 7zM210 120l7-14 7 14 15 3-11 10 3 15-14-8-13 8 2-15-11-10zM28 121h25v5H28zm9-8h5v21h-5z'/%3E%3C/g%3E%3C/svg%3E")}
 #about .course-title{max-width:calc(100% - 2rem);margin:0 auto clamp(1.65rem,4vw,3rem);text-align:center;color:var(--blue);font-size:clamp(1.85rem,4vw,3.55rem);font-weight:950;font-style:italic;letter-spacing:-.065em;line-height:1.03}
 .course-lead{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(1.15rem,3vw,2.5rem)}
 .course-banner{clip-path:polygon(0 0,100% 0,calc(100% - 2rem) 100%,0 100%);background:repeating-conic-gradient(#0755bf 0 25%,#164b9c 0 50%) 0 0/2.4rem 2.4rem;color:#fff;padding:.77em 2.85rem .77em 1rem;text-align:right;font-size:clamp(1.3rem,3.15vw,2.75rem);font-weight:950;font-style:italic;letter-spacing:-.055em;line-height:1.03}
@@ -65,6 +65,46 @@ footer .art-credit{color:#e8eeff}
 @media(hover:hover){.course-ribbon:hover .course-reel{animation-play-state:paused}}
 @keyframes course-slide{to{transform:translateX(-50%)}}
 @media(prefers-reduced-motion:reduce){.course-reel[data-motion]{animation:none}}
+
+/* Match the checkerboards and angled artwork across the launch page. */
+.action-bar{background:repeating-conic-gradient(#0755bf 0 25%,#0a4aa0 0 50%) 0 0/2.4rem 2.4rem;border-bottom-width:.3rem}
+.action-status{display:inline-block;padding:.37rem .8rem;background:#102751;border:1px solid #8bb5f8;border-radius:3rem;letter-spacing:.08em;font-size:.72rem;font-weight:900;text-transform:uppercase;vertical-align:middle}
+.action-bar .btn.primary{border-color:#fff;box-shadow:0 .18rem 0 #772037}
+#roadmap.launch-board{background:var(--track-print) 0 0/244px 162px,#f8faff;color:var(--ink);border-top:.38rem solid #f4bd3e}
+#roadmap .launch-band{background:repeating-conic-gradient(#0755bf 0 25%,#184b9c 0 50%) 0 0/2.4rem 2.4rem;color:#fff}
+#roadmap .launch-band .wrap{display:flex;justify-content:space-between;min-height:0;padding-block:clamp(.8rem,2.25vw,1.45rem);gap:.8rem;align-items:center}
+.launch-band h2{margin:0;color:#fff;font-weight:950;font-style:italic;font-size:clamp(1.65rem,3.85vw,2.85rem)}
+.launch-band p{margin:0;color:#fff;font-weight:760;font-size:.9rem}
+#roadmap .launch-layout{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(1rem,4vw,4rem);padding-block:clamp(1.7rem,5vw,4rem);align-items:center}
+.launch-art{position:relative;isolation:isolate;margin:0;min-width:0}
+.launch-art::before{content:"";position:absolute;inset:2% 1% -1% -1%;transform:rotate(-4deg);background:#ffd65d;z-index:-1;border-radius:.5rem}
+.launch-art svg{display:block;width:100%;aspect-ratio:1.23;transform:rotate(-4deg);border:.35rem solid #fff;border-radius:.5rem;box-shadow:0 .65rem 1.2rem #15294a36;background:#171b42}
+.launch-art-note{display:inline-block;position:absolute;bottom:-.4rem;left:1.15rem;padding:.28rem .65rem;background:#14264d;color:white;font-size:.78rem;font-weight:850;transform:rotate(-4deg)}
+#roadmap .roadmap-copy{width:100%;background:#fff;border:1px solid #d7e3f4;box-shadow:0 .45rem 0 #dbe5f6;border-radius:.8rem;padding:clamp(.75rem,2vw,1.25rem)}
+#roadmap .launch-steps{margin:0}
+#roadmap .launch-steps li{color:var(--muted);padding:.5rem .55rem}
+#roadmap .launch-steps strong{color:var(--ink)}
+#roadmap .launch-steps li[aria-current="step"]{background:#fff3bd;box-shadow:inset .25rem 0 #e5a718}
+#roadmap .launch-number{background:#e6effc;color:#1552a4}
+#roadmap [aria-current="step"] .launch-number{background:#ffda62;color:#15294a}
+#roadmap .launch-done{background:#d9f4e7;color:#125741}
+#roadmap .launch-now{background:#ffdb69;color:#483300}
+#faq{position:relative;isolation:isolate;background:#111f3d;color:white;padding-block:clamp(2.2rem,5.5vw,4.6rem);border-top:4px solid #fff}
+#faq::before{content:"";position:absolute;inset:0;z-index:-1;background:conic-gradient(#fff 25%,transparent 0 50%,#fff 0 75%,transparent 0) 0 0/2.5rem 2.5rem;opacity:.045}
+#faq .columns{grid-template-columns:.65fr 1.35fr;gap:clamp(1.3rem,4vw,3rem)}
+#faq h2{color:#ffdf63;font-style:italic;font-weight:950;margin:.5rem 0 0}
+#faq .faq-list{background:#fff;color:var(--ink);border:1px solid #b4cff1;box-shadow:0 .35rem 0 #091431;border-radius:.65rem;padding:.2rem 1.05rem}
+#faq details:first-child{border-top:0}
+#faq details p{color:var(--muted)}
+.site-footer{background:repeating-conic-gradient(#141f34 0 25%,#192740 0 50%) 0 0/2.2rem 2.2rem;text-align:center;border-top:1px solid #71819a}
+@media(max-width:47rem){
+ #roadmap .launch-band .wrap{display:block}
+ .launch-band p{margin-top:.38rem}
+ #roadmap .launch-layout{grid-template-columns:1fr;gap:1.1rem}
+ .launch-art{margin-inline:1%;order:2}
+ .launch-art svg{width:100%;aspect-ratio:2.35}
+ #faq .columns{grid-template-columns:1fr}
+}
 </style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
@@ -78,7 +118,7 @@ footer .art-credit{color:#e8eeff}
   <div class="cover-wash" aria-hidden="true"></div>
   <div class="wrap cover-title"><h1 id="hero-title" class="title">Spaghetti Kart<span class="tour"> Tour</span></h1><p>Classic kart racing. Built for touch.</p></div>
  </div>
- <div class="action-bar"><div class="wrap"><div class="action-note">Android · In development</div><div class="btns"><a class="btn primary" href="#roadmap">See launch status</a><a class="btn" href="#about">About the game</a></div></div></div>
+ <div class="action-bar"><div class="wrap"><div class="action-note">Android <span class="action-status">In development</span></div><div class="btns"><a class="btn primary" href="#roadmap">See launch status</a><a class="btn" href="#about">About the game</a></div></div></div>
 </section>
 <section id="about" class="course-showcase" aria-labelledby="about-title">
  <span id="setup" class="legacy-anchor"></span>
@@ -98,8 +138,14 @@ footer .art-credit{color:#e8eeff}
   <img class="course-mario" src="assets/courses/mario-kart.webp" alt="" width="720" height="686" loading="lazy" decoding="async">
  </div>
 </section>
-<section id="roadmap" aria-labelledby="roadmap-title"><div class="wrap"><div class="section-track night-track" aria-hidden="true"><img src="assets/classic/toads-turnpike-pixel-finish.png" alt="" width="918" height="2048" loading="lazy" decoding="async"></div><div class="roadmap-copy"><h2 id="roadmap-title">Road to launch</h2>
-<p class="launch-status">Core racing is playable in testing. No public release date yet.</p>
+<section id="roadmap" class="launch-board" aria-labelledby="roadmap-title">
+ <div class="launch-band"><div class="wrap"><h2 id="roadmap-title">Road to launch</h2><p>Core racing is playable in testing. No public release date yet.</p></div></div>
+ <div class="wrap launch-layout">
+  <figure class="launch-art">
+   <svg viewBox="142 422 1030 504" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/rainbow-road.webp" width="1280" height="1040"/></svg>
+   <figcaption class="course-caption">Rainbow Road</figcaption>
+  </figure>
+  <div class="roadmap-copy">
 <ol class="launch-steps" aria-label="Launch milestones">
   <li><span class="launch-number" aria-hidden="true">1</span><div><strong>Core racing</strong><p>Complete a race with touch controls.</p></div><span class="launch-badge launch-done">Complete</span></li>
   <li aria-current="step"><span class="launch-number" aria-hidden="true">2</span><div><strong>Menus &amp; race screens</strong><p>Make menus, pause, and results feel at home on a phone.</p></div><span class="launch-badge launch-now">In progress</span></li>
@@ -109,7 +155,7 @@ footer .art-credit{color:#e8eeff}
   <li><span class="launch-number" aria-hidden="true">6</span><div><strong>Android alpha</strong><p>Publish the first test build and setup guide.</p></div></li>
 </ol>
 </div></div></section>
-<section id="faq"><div class="wrap columns"><div><h2>FAQ</h2></div><div><details><summary>Where can I download it?</summary><p>The public Android release isn’t out yet. The download will be posted here when it’s ready.</p></details>
+<section id="faq" aria-labelledby="faq-title"><div class="wrap columns"><div><h2 id="faq-title">FAQ</h2></div><div class="faq-list"><details><summary>Where can I download it?</summary><p>The public Android release isn’t out yet. The download will be posted here when it’s ready.</p></details>
 <details><summary>Is Spaghetti Kart Tour free?</summary><p>Yes. Spaghetti Kart Tour is completely free to download and play when it launches. You’ll still need a compatible ROM dump from your own legally acquired copy of Mario Kart 64.</p></details>
 <details><summary>What do I need to play?</summary><p>An Android phone and a compatible ROM dump from your own legally acquired copy of Mario Kart 64. The current build supports the USA <code>.z64</code> dump. No ROM is included.</p></details>
 <details><summary>Will it work on my phone?</summary><p>Android phones are the first target. Supported versions and device requirements will be posted at launch.</p></details>
@@ -121,7 +167,7 @@ footer .art-credit{color:#e8eeff}
 <details><summary>Can I race friends online?</summary><p>Not at launch. The first release focuses on single-player racing.</p></details>
 <details><summary>Is there an iPhone version?</summary><p>There’s no iPhone version announced. The project is focused on Android.</p></details></div></div></section>
 </main>
-<footer><div class="wrap"><p>Unofficial fan project. Not affiliated with Nintendo. Course artwork: Nintendo, via the <a class="art-credit" href="https://www.mariowiki.com/Gallery:Mario_Kart_64#Course_artwork">Super Mario Wiki gallery</a>.</p></div></footer>
+<footer class="site-footer"><div class="wrap"><p>Unofficial fan project. Not affiliated with Nintendo. Course artwork: Nintendo, via the <a class="art-credit" href="https://www.mariowiki.com/Gallery:Mario_Kart_64#Course_artwork">Super Mario Wiki gallery</a>.</p></div></footer>
 <script>
 (() => {
  const reel = document.querySelector(".course-reel");
