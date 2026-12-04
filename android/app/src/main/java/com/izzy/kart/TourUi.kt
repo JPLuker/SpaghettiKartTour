@@ -7,7 +7,6 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
@@ -54,9 +53,9 @@ internal class TourUi(context: Context, private val host: Host) {
     private val hud = RaceHudView(context)
     private val banner = IntroBannerView(context)
     private val pauseButton = HudPauseButton(context)
-    private val driftButton = roundButton(context, "DRIFT")
+    private val driftButton = HudControlView(context, HudControlView.Icon.DRIFT, "DRIFT")
     private val driftZone = DriftZone(context) { host.swipeDrift() }
-    private val reverseButton = AngledButtonView(context, "REVERSE", UiKit.Style.LIGHT)
+    private val reverseButton = HudControlView(context, HudControlView.Icon.REVERSE, "REVERSE")
     private val genericLayer = FrameLayout(context)
     private val genericBack = chip(context, "Back")
     private val resultsNext = AngledButtonView(context, "NEXT RACE")
@@ -85,13 +84,7 @@ internal class TourUi(context: Context, private val host: Host) {
 
         pauseButton.setOnClickListener { host.press(S.START) }
         root.addView(pauseButton, FrameLayout.LayoutParams(dp(PAUSE_SIZE), dp(PAUSE_SIZE), Gravity.TOP or Gravity.START))
-        driftButton.contentDescription = "Drift"
-        driftButton.setOnTouchListener { view, e ->
-            val held = e.actionMasked != MotionEvent.ACTION_UP && e.actionMasked != MotionEvent.ACTION_CANCEL
-            view.isPressed = held
-            host.manualDrift(held)
-            true
-        }
+        driftButton.onHold = { held -> host.manualDrift(held) }
         // Bottom-right cluster, each control with its own hit area: Reverse
         // fixed in the corner, Drift above it, and the (invisible) swipe-drift
         // area to Drift's left with a clear gap, so a thumb aimed at one can't
@@ -180,6 +173,7 @@ internal class TourUi(context: Context, private val host: Host) {
     /** Drops held controls (pause, restart, background). */
     fun releaseHeld() {
         reverseButton.release()
+        driftButton.release()
         reverseHeld = false
     }
 
@@ -270,6 +264,8 @@ internal class TourUi(context: Context, private val host: Host) {
     private fun updateReverse(driving: Boolean) {
         if (!driving && reverseHeld) releaseHeld()
         reverseButton.visibility = visible(driving)
+        // Shown from the grid so the thumb learns where it is; dimmed until GO, when it starts to act.
+        reverseButton.dimmed = !state.started
     }
 
     private fun visible(show: Boolean) = if (show) View.VISIBLE else View.GONE
@@ -323,25 +319,6 @@ internal class TourUi(context: Context, private val host: Host) {
         background = GradientDrawable().apply {
             cornerRadius = dp(24).toFloat()
             setColor(0xd9111b3a.toInt())
-            setStroke(dp(2), 0xccffffff.toInt())
-        }
-        stateListAnimator = null
-    }
-
-    private fun roundButton(context: Context, label: String) = Button(context).apply {
-        text = label
-        isAllCaps = false
-        textSize = 19f
-        typeface = kit.display
-        setTextColor(Color.WHITE)
-        setPadding(0, 0, 0, 0)
-        minWidth = 0
-        minHeight = 0
-        minimumWidth = 0
-        minimumHeight = 0
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(0xb3111b3a.toInt())
             setStroke(dp(2), 0xccffffff.toInt())
         }
         stateListAnimator = null

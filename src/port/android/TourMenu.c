@@ -27,6 +27,7 @@
 #include <string.h>
 
 extern int android_tour_cup_count(void);
+extern void android_tour_result_trace(void); // TourAchievements.c
 
 #define PAUSE_MENU_ITEM 0xC7
 
@@ -510,6 +511,7 @@ void android_tour_frame(void) {
     frame.started = frame.racing && gRaceState == RACE_IN_PROGRESS && !(gPlayerOne->type & PLAYER_START_SEQUENCE);
     frame.pauseReady = pause != NULL && pause->state >= first && pause->state <= last && !is_screen_being_faded();
     apply_scene_capture();
+    android_tour_result_trace();
     // A Practice Drive ends when its race does, and never runs a full lap:
     // after two laps it goes back to Game Select, before the finish saves anything.
     if (gTourPractice) {

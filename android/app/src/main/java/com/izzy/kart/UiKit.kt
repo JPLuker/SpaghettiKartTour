@@ -184,12 +184,18 @@ internal class UiKit private constructor(context: Context) {
         paint.style = Paint.Style.FILL
     }
 
-    /** A heading in the display face, with a small red accent bar before it. */
-    fun heading(canvas: Canvas, label: String, x: Float, baseline: Float, size: Float, color: Int = Color.WHITE) {
-        paint.color = Brand.RED
-        canvas.drawRect(x, baseline - size * 0.72f, x + size * 0.14f, baseline, paint)
+    /**
+     * A screen heading in the display face with its red tick. With [centerX] the tick and text are
+     * centred on it as one group (portrait); otherwise they start at [x].
+     */
+    fun heading(canvas: Canvas, label: String, x: Float, baseline: Float, size: Float, color: Int = Color.WHITE,
+                centerX: Float? = null) {
         paint.typeface = display
         paint.textSize = size
+        @Suppress("NAME_SHADOWING")
+        val x = if (centerX != null) centerX - (size * 0.32f + paint.measureText(label)) / 2 else x
+        paint.color = Brand.RED
+        canvas.drawRect(x, baseline - size * 0.72f, x + size * 0.14f, baseline, paint)
         paint.color = color
         paint.textAlign = Paint.Align.LEFT
         paint.setShadowLayer(dp(2f), 0f, dp(1f), 0x99000000.toInt())

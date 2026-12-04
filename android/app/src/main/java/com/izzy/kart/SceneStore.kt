@@ -32,12 +32,28 @@ internal class SceneStore private constructor(context: Context) {
 
     fun has(course: String, portrait: Boolean) = course.isNotBlank() && file(course, portrait).isFile
 
+    /** True if a usable scene can be shown for [course] (either orientation). */
+    fun usable(course: String, portrait: Boolean) = course.isNotBlank() && scene(course, portrait) != null
+
     /** The scene for [course], preferring the given orientation; null if never captured. */
     fun scene(course: String, portrait: Boolean): Bitmap? = synchronized(cache) {
         val wanted = file(course, portrait)
         val other = file(course, !portrait)
-        val f = if (wanted.isFile) wanted else if (other.isFile) other else return null
-        cache.getOrPut(f.name) { runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull() }
+        for (f in listOf(wanted, other)) {
+            if (!f.isFile) continue
+            cache[f.name]?.let { return it }
+            val bitmap = runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull()
+            if (bitmap != null && bitmap.width >= MIN_SIDE && bitmap.height >= MIN_SIDE) {
+                cache[f.name] = bitmap
+                return bitmap
+            }
+            // Unreadable or too small to be a real capture: drop it so the
+            // menus fall back to the brand background and the next race
+            // captures it again. Only this scene file is touched.
+            runCatching { f.delete() }
+            cache.remove(f.name)
+        }
+        null
     }
 
     /** Every captured course key, best for [portrait] first. */
@@ -47,13 +63,16 @@ internal class SceneStore private constructor(context: Context) {
      * Copies [surface] now and stores it for [course]. The caller has already
      * asked the game to hide its HUD for these frames.
      */
-    fun capture(surface: SurfaceView, course: String, portrait: Boolean, done: (Boolean) -> Unit) {
+    fun capture(surface: SurfaceView, course: String, portrait: Boolean, stillWanted: () -> Boolean = { true },
+                done: (Boolean) -> Unit) {
         val w = surface.width
         val h = surface.height
         if (w <= 0 || h <= 0 || course.isBlank()) return done(false)
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         PixelCopy.request(surface, bitmap, { result ->
-            val ok = result == PixelCopy.SUCCESS && !blank(bitmap)
+            // A copy that lands after the race has moved on (countdown over,
+            // quit, next screen) may hold the HUD or another screen: drop it.
+            val ok = result == PixelCopy.SUCCESS && stillWanted() && !blank(bitmap)
             if (ok) {
                 worker.post {
                     val f = file(course, portrait)
@@ -96,6 +115,8 @@ internal class SceneStore private constructor(context: Context) {
     private fun webp() = if (android.os.Build.VERSION.SDK_INT >= 30) Bitmap.CompressFormat.WEBP_LOSSY else Bitmap.CompressFormat.WEBP
 
     companion object {
+        /** Real captures are full-screen; anything smaller is a broken file. */
+        const val MIN_SIDE = 240
         private val worker by lazy { Handler(HandlerThread("tour-scenes").apply { start() }.looper) }
         @Volatile private var shared: SceneStore? = null
         fun get(context: Context): SceneStore = shared ?: synchronized(this) {

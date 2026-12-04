@@ -191,3 +191,187 @@ internal class UnlockToastView(context: Context) : View(context) {
         const val SHOW_MS = 3500L
     }
 }
+
+/**
+ * A driving control in the race HUD's style, not a menu button: a compact
+ * translucent plate with a white rim and a clear icon, like the pause control
+ * and the item window. Drift is a disc with a curved-arrow-and-sparks icon;
+ * Reverse is a low pill with a backing-up arrow, so the two read apart at a
+ * glance. The view is the hit area and stays generous; the plate is drawn
+ * smaller inside it. Pressed fills gold; disabled dims.
+ */
+internal class HudControlView(context: Context, private val icon: Icon, caption: String) : View(context) {
+    enum class Icon { DRIFT, REVERSE }
+
+    private val kit = UiKit.get(context)
+    private val density = resources.displayMetrics.density
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = android.graphics.Path()
+    private val rect = RectF()
+    private val arc = RectF()
+    var caption: String = caption
+        set(value) { if (field != value) { field = value; invalidate() } }
+    /** Called with true on touch down and false on lift or cancel. */
+    var onHold: ((Boolean) -> Unit)? = null
+    /** Drawn dimmed (e.g. Reverse before GO); touches still report, the game ignores them. */
+    var dimmed = false
+        set(value) { if (field != value) { field = value; invalidate() } }
+    var down = false
+        private set
+
+    init {
+        contentDescription = caption.lowercase().replaceFirstChar { it.uppercase() }
+        isClickable = true
+        isFocusable = true
+    }
+
+    /** The drawn plate inside the hit area (for tests and the coach). */
+    fun plate(out: RectF = RectF()): RectF {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        return when (icon) {
+            Icon.DRIFT -> {
+                val d = minOf(w, h) * 0.8f
+                out.apply { set((w - d) / 2, (h - d) / 2, (w + d) / 2, (h + d) / 2) }
+            }
+            Icon.REVERSE -> {
+                val pw = w * 0.8f
+                val ph = h * 0.78f
+                out.apply { set((w - pw) / 2, (h - ph) / 2, (w + pw) / 2, (h + ph) / 2) }
+            }
+        }
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val p = plate(rect)
+        if (down) {
+            // Pressed: a touch smaller, filled gold, icon in navy.
+            val s = p.width() * 0.04f
+            p.inset(s, s)
+        }
+        val corner = if (icon == Icon.DRIFT) p.width() / 2 else p.height() / 2
+        val saved = if (dimmed && !down) canvas.saveLayerAlpha(null, 110) else canvas.save()
+        paint.style = Paint.Style.FILL
+        paint.shader = null
+        paint.color = if (down) Brand.GOLD else 0x8c000000.toInt()
+        canvas.drawRoundRect(p, corner, corner, paint)
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 2.5f * density
+        paint.color = if (down) Brand.NAVY else 0xe6ffffff.toInt()
+        canvas.drawRoundRect(p, corner, corner, paint)
+        val ink = if (down) Brand.NAVY else Color.WHITE
+        when (icon) {
+            Icon.DRIFT -> drawDrift(canvas, p, ink)
+            Icon.REVERSE -> drawReverse(canvas, p, ink)
+        }
+        canvas.restoreToCount(saved)
+    }
+
+    /** Curved arrow sweeping round a corner, with two spark dashes behind it. */
+    private fun drawDrift(canvas: Canvas, p: RectF, ink: Int) {
+        val s = p.width()
+        val cx = p.centerX()
+        val cy = p.centerY() - s * 0.08f
+        val r = s * 0.22f
+        stroke(canvas, ink, s * 0.075f) {
+            arc.set(cx - r, cy - r, cx + r, cy + r)
+            arcTo(arc, 160f, 220f, true)
+        }
+        // Arrowhead at the arc's end (angle 20 degrees).
+        val a = Math.toRadians(20.0)
+        val ex = cx + r * Math.cos(a).toFloat()
+        val ey = cy + r * Math.sin(a).toFloat()
+        val h = s * 0.12f
+        fill(canvas, ink) {
+            moveTo(ex - h * 0.9f, ey - h * 0.1f)
+            lineTo(ex + h * 0.8f, ey - h * 0.3f)
+            lineTo(ex + h * 0.05f, ey + h * 0.95f)
+            close()
+        }
+        // Sparks.
+        stroke(canvas, ink, s * 0.05f) {
+            moveTo(cx - r * 1.35f, cy + r * 0.55f); lineTo(cx - r * 1.75f, cy + r * 0.9f)
+            moveTo(cx - r * 0.9f, cy + r * 1.05f); lineTo(cx - r * 1.15f, cy + r * 1.5f)
+        }
+        caption(canvas, p, ink, p.bottom - s * 0.14f, s * 0.15f)
+    }
+
+    /** A bent arrow pointing backwards and down: backing up. */
+    private fun drawReverse(canvas: Canvas, p: RectF, ink: Int) {
+        val h = p.height()
+        val iconCx = p.left + h * 0.62f
+        val cy = p.centerY()
+        val u = h * 0.2f
+        stroke(canvas, ink, h * 0.1f) {
+            moveTo(iconCx + u * 1.1f, cy - u * 1.1f)
+            lineTo(iconCx - u * 0.2f, cy - u * 1.1f)
+            quadTo(iconCx - u * 1.1f, cy - u * 1.1f, iconCx - u * 1.1f, cy - u * 0.2f)
+            lineTo(iconCx - u * 1.1f, cy + u * 0.4f)
+        }
+        fill(canvas, ink) {
+            moveTo(iconCx - u * 1.9f, cy + u * 0.2f)
+            lineTo(iconCx - u * 0.3f, cy + u * 0.2f)
+            lineTo(iconCx - u * 1.1f, cy + u * 1.4f)
+            close()
+        }
+        val size = h * 0.36f
+        paint.style = Paint.Style.FILL
+        paint.typeface = kit.display
+        paint.textSize = size
+        paint.textAlign = Paint.Align.LEFT
+        paint.letterSpacing = 0.02f
+        paint.color = ink
+        canvas.drawText(caption, p.left + h * 1.12f, cy + size * 0.36f, paint)
+    }
+
+    private fun caption(canvas: Canvas, p: RectF, ink: Int, baseline: Float, size: Float) {
+        paint.style = Paint.Style.FILL
+        paint.typeface = kit.display
+        paint.textSize = size
+        paint.textAlign = Paint.Align.CENTER
+        paint.letterSpacing = 0.04f
+        paint.color = ink
+        canvas.drawText(caption, p.centerX(), baseline, paint)
+    }
+
+    private inline fun stroke(canvas: Canvas, ink: Int, width: Float, build: android.graphics.Path.() -> Unit) {
+        path.reset(); path.build()
+        paint.style = Paint.Style.STROKE
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.strokeJoin = Paint.Join.ROUND
+        // A thin dark outline under the icon keeps it readable on bright tracks.
+        if (!down) {
+            paint.strokeWidth = width + 2.5f * density
+            paint.color = 0x99000000.toInt()
+            canvas.drawPath(path, paint)
+        }
+        paint.strokeWidth = width
+        paint.color = ink
+        canvas.drawPath(path, paint)
+    }
+
+    private inline fun fill(canvas: Canvas, ink: Int, build: android.graphics.Path.() -> Unit) {
+        path.reset(); path.build()
+        paint.style = Paint.Style.FILL
+        paint.color = ink
+        canvas.drawPath(path, paint)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> if (!down) { down = true; onHold?.invoke(true); invalidate() }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> release()
+        }
+        return true
+    }
+
+    /** Lets go of a held control (pause, restart, background). */
+    fun release() {
+        if (down) {
+            down = false
+            onHold?.invoke(false)
+            invalidate()
+        }
+    }
+}

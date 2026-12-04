@@ -78,6 +78,7 @@ internal object Brand {
     /** Gold wash with diagonal racing stripes. */
     fun backdrop(canvas: Canvas, width: Int, height: Int) {
         paint.shader = null
+        paint.style = Paint.Style.FILL
         paint.color = GOLD
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
         paint.color = 0x25ffffff
@@ -121,6 +122,11 @@ internal object Brand {
      * faint diagonal racing stripes and a checker accent near the bottom.
      */
     fun menuFallback(canvas: Canvas, width: Int, height: Int) {
+        // A shader keeps the paint's alpha. The stripes below leave it at 6%,
+        // which made every later fallback nearly transparent and let the
+        // engine's stock menus show through. Always start fully opaque.
+        paint.style = Paint.Style.FILL
+        paint.color = Color.BLACK
         paint.shader = LinearGradient(0f, 0f, width * 0.3f, height.toFloat(),
             Color.rgb(0x0b, 0x2a, 0x63), Color.rgb(0x12, 0x1a, 0x3a), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
@@ -142,6 +148,8 @@ internal object Brand {
 
     /** A sky-to-gold fade behind the title's race picture. */
     fun skyFade(canvas: Canvas, rect: RectF) {
+        paint.style = Paint.Style.FILL
+        paint.color = Color.BLACK
         paint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, Color.rgb(0x8d, 0xc7, 0xe4), GOLD, Shader.TileMode.CLAMP)
         canvas.drawRect(rect, paint)
         paint.shader = null

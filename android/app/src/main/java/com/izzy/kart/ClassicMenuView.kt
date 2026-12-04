@@ -78,13 +78,17 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
 
     /**
      * Top of a control group [total] tall. The group is placed as a whole:
-     * centred in landscape; in portrait a little below centre, so it's in
-     * thumb reach without leaving the top of the screen empty.
+     * centred in landscape; in portrait just above centre, so it isn't left
+     * floating low with a big empty field over it, and stays in thumb reach.
      */
     private fun groupTop(area: RectF, total: Float): Float {
         val spare = (area.height() - total).coerceAtLeast(0f)
-        return area.top + spare * (if (portrait) 0.6f else 0.5f)
+        return area.top + spare * (if (portrait) 0.45f else 0.5f)
     }
+
+    /** Headings start the column in landscape and are centred over it in portrait. */
+    private fun heading(canvas: Canvas, label: String, area: RectF, baseline: Float, size: Float) =
+        kit.heading(canvas, label, area.left, baseline, size, centerX = if (portrait) area.centerX() else null)
 
     private fun target(rect: RectF, action: () -> Unit): Boolean {
         targets += rect to action
@@ -130,6 +134,11 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
 
     override fun onDraw(canvas: Canvas) {
         targets.clear()
+        // Every menu screen owns the whole display: an opaque base first, so
+        // whatever the engine is still rendering underneath (its stock menus)
+        // can never show through, even if a backdrop draws partly or not at all.
+        // Pause alone keeps the frozen race visible behind its panel.
+        if (state.screen != S.PAUSED) canvas.drawColor(Brand.NAVY)
         when (state.screen) {
             S.INTRO -> intro(canvas)
             S.TITLE -> title(canvas)
@@ -155,7 +164,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
     /** Title: one composed shot from the player's game, the wordmark, one big Play, the gear. */
     private fun title(canvas: Canvas) {
         // A captured scene (Luigi Raceway first, else any raced course), or the bright brand wash.
-        val shot = UiKit.COURSES.firstOrNull { scenes.has(it, portrait) } ?: UiKit.COURSES.firstOrNull { scenes.has(it, !portrait) }
+        val shot = UiKit.COURSES.firstOrNull { scenes.has(it, portrait) && scenes.usable(it, portrait) }
+            ?: UiKit.COURSES.firstOrNull { scenes.usable(it, !portrait) }
         if (shot != null) {
             backdrop.fixed = shot
             backdrop.draw(canvas, width, height, 0x22000000)
@@ -196,7 +206,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             val practiceH = dp(72f)
             val total = headH + modes.size * (bigH + gap) + practiceH
             var y = groupTop(area, total)
-            kit.heading(canvas, "Choose a race", area.left, y + dp(30f), dp(30f))
+            heading(canvas, "Choose a race", area, y + dp(30f), dp(30f))
             y += headH
             modes.forEach { mode ->
                 val (name, sub) = when (mode) {
@@ -226,7 +236,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             val rowGap = dp(12f)
             val total = headH + options.size * rowH + (options.size - 1) * rowGap
             var y = groupTop(area, total)
-            kit.heading(canvas, if (pickedMode == S.GRAND_PRIX) "Grand Prix" else "Time Trials", area.left, y + dp(30f), dp(30f))
+            heading(canvas, if (pickedMode == S.GRAND_PRIX) "Grand Prix" else "Time Trials", area, y + dp(30f), dp(30f))
             y += headH
             options.forEachIndexed { index, (name, sub) ->
                 val style = if (name == "150CC" || name == "BEGIN") UiKit.Style.PRIMARY else UiKit.Style.LIGHT
@@ -244,7 +254,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
     /** Driver select: the eight drivers from the player's game, then Go. */
     private fun driverSelect(canvas: Canvas) {
         backdrop.fixed = null
-        scheduleBackdrop(backdrop.draw(canvas, width, height, 0x77000000))
+        scheduleBackdrop(backdrop.draw(canvas, width, height, 0x55000000))
         chrome(canvas) { host.press(S.B) }
         val area = controlArea()
         val chosen = state.gridCursor
@@ -258,7 +268,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val gridW = cell * columns + gap * (columns - 1)
         val gridH = (cell + nameH) * 2 + gap
         val top = groupTop(area, headH + gridH + gap * 2 + goH)
-        kit.heading(canvas, "Choose your driver", area.left, top + dp(30f), dp(28f))
+        heading(canvas, "Choose your driver", area, top + dp(30f), dp(28f))
         val gridTop = top + headH
         val left = area.left + (area.width() - gridW) / 2
         for (slot in 1..8) {
@@ -322,7 +332,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val focusScene = focus?.let { previewName(it) }
         // Landscape: the selected course is the full-bleed backdrop. Portrait: it gets its own card.
         backdrop.fixed = if (!portrait) focusScene ?: "" else null
-        backdrop.draw(canvas, width, height, 0x77000000)
+        backdrop.draw(canvas, width, height, 0x55000000)
         chrome(canvas) { host.press(S.B) }
         val area = controlArea()
         val headH = dp(48f)
@@ -335,7 +345,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val total = headH + cupCell + cupLabelH + gap + (if (portrait) previewH + gap else 0f) +
             courseCount * rowH + gap + startH
         var y = groupTop(area, total)
-        kit.heading(canvas, if (gp) "Choose a cup" else "Choose a course", area.left, y + dp(30f), dp(28f))
+        heading(canvas, if (gp) "Choose a cup" else "Choose a course", area, y + dp(30f), dp(28f))
         y += headH
 
         // Four cup icons from the player's game, the selected one framed in gold.
@@ -446,7 +456,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val left = (width - panelW) / 2
         val top = ((height - panelH) / 2).coerceAtLeast(insets.top + margin)
         kit.panel(canvas, RectF(left, top, left + panelW, top + panelH))
-        kit.heading(canvas, "Paused", left + dp(22f), top + dp(44f), dp(30f))
+        kit.heading(canvas, "Paused", left, top + dp(44f), dp(30f), centerX = left + panelW / 2)
         var y = top + dp(64f)
         options.forEachIndexed { index, label ->
             val style = when {
@@ -454,7 +464,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
                 index == options.lastIndex -> UiKit.Style.GLASS
                 else -> UiKit.Style.LIGHT
             }
-            button(RectF(left + dp(18f), y, left + panelW - dp(18f), y + rowH), label, style, canvas = canvas) {
+            button(RectF(left + dp(18f), y, left + panelW - dp(18f), y + rowH), label, style,
+                align = Paint.Align.CENTER, canvas = canvas) {
                 if (index == options.lastIndex) host.openSettings() else host.choosePause(index)
             }
             y += rowH + gap

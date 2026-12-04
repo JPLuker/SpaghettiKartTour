@@ -15,6 +15,8 @@
 #include "save.h"
 #include "port/Game.h"
 #include "TourBridge.h"
+#include "code_80005FD0.h"
+#include <android/log.h>
 
 extern int gTourPractice; // TourMenu.c
 
@@ -52,6 +54,66 @@ void android_tour_achievement_facts(int* out) {
     out[i++] = sCupRank;
     out[i++] = sCupPoints;
     out[i++] = sCupDriver;
+}
+
+// ---- Grand Prix finish trace (logcat tag TourResult) ---------------------
+//
+// A Pixel report showed "2nd" after what looked like a first-place finish.
+// The engine's place readout and its points tally both read
+// gGPCurrentRaceRankByPlayerId, which freezes for a racer once they finish
+// (PLAYER_CINEMATIC_MODE). This logs that committed rank the moment player
+// one finishes, and the points actually added on the results screen, so a
+// device run can show whether the display, the finish order or the scoring
+// differ. It reads only; it changes nothing in the race.
+
+static int sTraceRace = -1;      // gCourseIndexInCup of the race being traced
+static int sTraceFinished = 0;   // player one's finish has been logged
+static int sTracePointsBefore = -1;
+static int sTracePointsLogged = 0;
+
+static int player_points(void) {
+    int c = gCharacterSelections[0];
+    return (c >= 0 && c < 8) ? gGPPointsByCharacterId[c] : -1;
+}
+
+void android_tour_result_trace(void) {
+    if (gGamestate != RACING || gModeSelection != GRAND_PRIX || gTourPractice) {
+        sTraceRace = -1;
+        return;
+    }
+    if (gRaceState < RACE_CALCULATE_RANKS && !(gPlayerOne->type & PLAYER_CINEMATIC_MODE)) {
+        if (sTraceRace != gCourseIndexInCup || sTraceFinished) {
+            sTraceRace = gCourseIndexInCup;
+            sTraceFinished = 0;
+            sTracePointsLogged = 0;
+        }
+        sTracePointsBefore = player_points();
+        return;
+    }
+    if (!sTraceFinished && (gPlayerOne->type & PLAYER_CINEMATIC_MODE)) {
+        sTraceFinished = 1;
+        int byRank[4] = { -1, -1, -1, -1 };
+        for (int r = 0; r < 4; r++) byRank[r] = gGPCurrentRacePlayerIdByRank[r];
+        __android_log_print(ANDROID_LOG_INFO, "TourResult",
+                            "race %d finish: rank %d (shown %d), dup %d, progress %.4f; top4 ids %d %d %d %d; "
+                            "points before %d",
+                            gCourseIndexInCup + 1, (int) gGPCurrentRaceRankByPlayerId[0],
+                            (int) gGPCurrentRaceRankByPlayerId[0] + 1, (int) gGPCurrentRaceRankByPlayerIdDup[0],
+                            gCourseCompletionPercentByPlayerId[0], byRank[0], byRank[1], byRank[2], byRank[3],
+                            sTracePointsBefore);
+    }
+    // The results screen counts points up one at a time; log once they stop changing
+    // and the race has been finalised.
+    static int lastPoints = -1, stableFrames = 0;
+    int now = player_points();
+    if (now != lastPoints) { lastPoints = now; stableFrames = 0; } else stableFrames++;
+    if (sTraceFinished && !sTracePointsLogged && gRaceState >= RACE_FINISHED && now != sTracePointsBefore &&
+        stableFrames > 90) {
+        sTracePointsLogged = 1;
+        __android_log_print(ANDROID_LOG_INFO, "TourResult", "race %d points: %d -> %d (+%d), final rank %d",
+                            gCourseIndexInCup + 1, sTracePointsBefore, now, now - sTracePointsBefore,
+                            (int) gGPCurrentRaceRankByPlayerId[0] + 1);
+    }
 }
 
 #endif // __ANDROID__

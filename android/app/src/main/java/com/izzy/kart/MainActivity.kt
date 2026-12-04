@@ -115,6 +115,8 @@ class MainActivity : SDLActivity() {
     // ---- Course scenery for the menus (SceneStore) -----------------------------
 
     private var sceneTried = false
+    /** Bumped whenever the starting grid is left; a capture from an older grid is discarded. */
+    @Volatile private var sceneSerial = 0
     private var stagingSince = 0L
 
     /**
@@ -125,6 +127,7 @@ class MainActivity : SDLActivity() {
      */
     private fun captureScene() {
         val raceState = if (state.screen == S.RACE || state.screen == S.PAUSED) state.raceState else 0
+        if (state.screen != S.RACE || raceState != S.RACE_STAGING || state.started) sceneSerial++
         if (raceState == 0 || raceState == S.RACE_SETUP) {
             sceneTried = false
             stagingSince = 0L
@@ -139,10 +142,12 @@ class MainActivity : SDLActivity() {
         val course = runCatching { tourNames(2).getOrNull(0) }.getOrNull() ?: return
         val portrait = surface.height > surface.width
         val store = SceneStore.get(this)
-        if (store.has(course, portrait)) return
+        if (store.has(course, portrait) && store.usable(course, portrait)) return
+        val serial = sceneSerial
         hideHudFor(12)
         handler.postDelayed({
-            if (state.screen == S.RACE && !state.started) store.capture(surface, course, portrait) {}
+            if (serial == sceneSerial && state.screen == S.RACE && !state.started)
+                store.capture(surface, course, portrait, stillWanted = { serial == sceneSerial }) {}
         }, 180)
     }
 
