@@ -82,7 +82,7 @@ class ScreenshotTest {
                     }
                 }
                 shot("01_title", state(TourState.SCREEN to S.TITLE))
-                shot("02_game_select", state(*modes), tapIndex = 2)   // and Grand Prix's classes
+                shot("02_game_select", state(*modes), tapIndex = 1)   // and Grand Prix's classes
                 shot("03_driver_select", state(TourState.SCREEN to S.DRIVER, TourState.STEP to S.DRIVER_GRID,
                     TourState.GRID_CURSOR to 1))
                 shot("04_course_select", state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.GRAND_PRIX,

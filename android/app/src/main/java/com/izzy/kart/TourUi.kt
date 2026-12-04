@@ -309,7 +309,7 @@ internal class TourUi(context: Context, private val host: Host) {
             bannerRace = true
             stagingAt = 0L
             val names = runCatching { host.names(2) }.getOrDefault(emptyArray())
-            banner.title = if (next.practice) "Practice Drive" else names.getOrElse(0) { "" }
+            banner.title = if (next.practice) "Practice Drive" else CourseNames.display(names.getOrElse(0) { "" })
             banner.subtitle = when {
                 next.practice -> "Time Trials · nothing counts"
                 next.mode == S.GRAND_PRIX -> "${names.getOrElse(1) { "" }} · Race ${next.cupRace + 1}".trim(' ', '·')

@@ -76,15 +76,22 @@ class ClassicMenuTest {
                 TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
                 emptyArray(), emptyArray(), Rect())
             layout(view, 1080, 2400)
-            // No legacy L Option / R Data entries: Back, Settings, the two modes, Practice Drive, Achievements.
+            // No legacy L Option / R Data entries: Back, the two modes, Practice Drive, then
+            // Achievements and Settings in their own labelled row under it.
             assertEquals(6, view.hitTargets().size)
-            val practice = view.hitTargets()[4]
-            assertTrue("Practice Drive sits under Time Trials", practice.top > view.hitTargets()[3].top)
+            val practice = view.hitTargets()[3]
+            assertTrue("Practice Drive sits under Time Trials", practice.top > view.hitTargets()[2].top)
+            val achievements = view.hitTargets()[4]
+            val settings = view.hitTargets()[5]
+            assertTrue("Achievements and Settings sit under Practice Drive",
+                achievements.top > practice.bottom && settings.top > practice.bottom)
+            assertEquals("one row", achievements.top, settings.top, 1f)
+            assertTrue(achievements.right < settings.left)
             tap(view, practice.centerX(), practice.centerY())
             assertEquals(listOf(Triple(S.GOAL_PRACTICE, 0, false)), goals)
             goals.clear()
             layout(view, 1080, 2400)
-            val timeTrials = view.hitTargets()[3] // Back, Settings, Grand Prix, Time Trials
+            val timeTrials = view.hitTargets()[2] // Back, Grand Prix, Time Trials
             tap(view, timeTrials.centerX(), timeTrials.centerY())
             assertEquals(emptyList<Triple<Int, Int, Boolean>>(), goals) // shows Begin / Records first
             layout(view, 1080, 2400)
@@ -93,13 +100,17 @@ class ClassicMenuTest {
             tap(view, begin.centerX(), begin.centerY())
             // One direct action: Time Trials, Begin -> straight to driver select.
             assertEquals(listOf(Triple(S.GOAL_START, S.TIME_TRIALS * 16 + 0, false)), goals)
+            // Until the game moves on, the class page stays (no flash of the mode list).
+            layout(view, 1080, 2400)
+            assertEquals(4, view.hitTargets().size)
+            view.show(state(TourState.SCREEN to S.DRIVER), emptyArray(), emptyArray(), Rect())
 
             goals.clear()
             view.show(state(TourState.SCREEN to S.MODE_MENU, TourState.STEP to S.MAIN_PLAYERS,
                 TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
                 emptyArray(), emptyArray(), Rect())
             layout(view, 2400, 1080)
-            val gp = view.hitTargets()[2]
+            val gp = view.hitTargets()[1]
             assertTrue("landscape controls sit on the left", gp.centerX() < 2400 / 2)
             tap(view, gp.centerX(), gp.centerY())
             layout(view, 2400, 1080)

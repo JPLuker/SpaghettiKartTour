@@ -101,7 +101,7 @@ class LandscapeFitTest {
                 for ((name, s) in screens) check(w, h, safe, "$name, $orientation", s)
                 check(w, h, safe, "classes with Mirror, $orientation",
                     state(TourState.SCREEN to S.MODE_MENU, TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX,
-                        (TourState.MODE_ID0 + 1) to S.TIME_TRIALS, TourState.EXTRA to 1), tapFirst = 2)
+                        (TourState.MODE_ID0 + 1) to S.TIME_TRIALS, TourState.EXTRA to 1), tapFirst = 1)
             }
         }
     }
