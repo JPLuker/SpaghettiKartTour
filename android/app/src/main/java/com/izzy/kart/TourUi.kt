@@ -33,6 +33,8 @@ internal class TourUi(context: Context, private val host: Host) {
         fun manualDrift(held: Boolean)
         fun swipeDrift()
         fun reverse(held: Boolean) {}
+        /** Rocket start: held during the countdown, the accelerator; nothing after GO. */
+        fun rev(held: Boolean) {}
         fun openAchievements() {}
         /** Opt-in race log (RaceLog.kt): share it, and add the app's own steps to it. */
         fun shareRaceLog() {}
@@ -70,6 +72,16 @@ internal class TourUi(context: Context, private val host: Host) {
     private val driftButton = HudControlView(context, HudControlView.Icon.DRIFT, "DRIFT")
     private val driftZone = DriftZone(context) { host.swipeDrift() }
     private val reverseButton = HudControlView(context, HudControlView.Icon.REVERSE, "REVERSE")
+    /**
+     * Countdown only: hold to rev, the game's own rocket start (press as the
+     * second light comes on; revving too early spins out). Bottom centre,
+     * away from Drift and Reverse; gone at GO, when the accelerator is automatic.
+     */
+    private val revButton = AngledButtonView(context, "REV", UiKit.Style.LIGHT).apply {
+        sub = "Hold at the 2nd light"
+        onHold = { held -> host.rev(held) }
+        contentDescription = "Rev for a rocket start"
+    }
     private val genericLayer = FrameLayout(context)
     private val genericBack = chip(context, "Back")
     private val resultsNext = AngledButtonView(context, "NEXT RACE")
@@ -115,6 +127,7 @@ internal class TourUi(context: Context, private val host: Host) {
         root.addView(driftButton, FrameLayout.LayoutParams(dp(DRIFT), dp(DRIFT), Gravity.BOTTOM or Gravity.RIGHT))
         root.addView(driftZone, FrameLayout.LayoutParams(dp(84), dp(DRIFT), Gravity.BOTTOM or Gravity.RIGHT))
         placeControls(dp(10))
+        root.addView(revButton, FrameLayout.LayoutParams(dp(200), dp(76), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         root.addView(coach.layer, FrameLayout.LayoutParams(-1, -1))
 
         genericBack.setOnClickListener { back() }
@@ -160,6 +173,15 @@ internal class TourUi(context: Context, private val host: Host) {
     private fun applyInsets() {
         val m = dp(10)
         placeControls(m)
+        // Rev sits over the road a fifth of the way up, clear of the bottom HUD
+        // group (place, minimap) and of Drift and Reverse in the corner.
+        (revButton.layoutParams as? FrameLayout.LayoutParams)?.let {
+            val bottom = insets.bottom + maxOf(m, root.height / 5)
+            if (it.bottomMargin != bottom) {
+                it.bottomMargin = bottom
+                revButton.layoutParams = it
+            }
+        }
         genericLayer.setPadding(insets.left + m, insets.top + m, insets.right + m, insets.bottom + m)
         val width = root.width
         val height = root.height
@@ -214,11 +236,12 @@ internal class TourUi(context: Context, private val host: Host) {
     internal fun driftButtonBounds(): Rect = Rect().also { driftButton.getHitRect(it) }
 
     fun hideAll() {
-        (listOf(surface, hud, banner, pauseButton, coach.layer, genericLayer, menus) + raceControls).forEach { it.visibility = View.GONE }
+        (listOf(surface, hud, banner, pauseButton, coach.layer, genericLayer, menus, revButton) + raceControls).forEach { it.visibility = View.GONE }
     }
 
     /** Drops held controls (pause, restart, background). */
     fun releaseHeld() {
+        revButton.release()
         reverseButton.release()
         driftButton.release()
         reverseHeld = false
@@ -278,6 +301,7 @@ internal class TourUi(context: Context, private val host: Host) {
         unlockToast.allowed = screen != S.RACE && screen != S.PAUSED
         unlockToast.topInset = insets.top + dp(12)
         updateReverse(driving)
+        updateRev(driving, next)
 
         // Either drift control, both, or neither. Neither moves: the swipe
         // area keeps its own place even when the button is off.
@@ -339,6 +363,12 @@ internal class TourUi(context: Context, private val host: Host) {
     }
 
     /** Reverse is always there in active gameplay, in the same place; it only ever acts after GO (TourPad). */
+    private fun updateRev(driving: Boolean, next: TourState) {
+        val countdown = driving && !next.started && next.raceState == S.RACE_STAGING
+        if (!countdown && revButton.visibility == View.VISIBLE) revButton.release()
+        revButton.visibility = visible(countdown)
+    }
+
     private fun updateReverse(driving: Boolean) {
         if (!driving && reverseHeld) releaseHeld()
         reverseButton.visibility = visible(driving)

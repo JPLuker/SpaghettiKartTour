@@ -18,6 +18,8 @@ class MainActivity : SDLActivity() {
     private var driving = false
     private var manualHeld = false
     private var reverseHeld = false
+    /** Rocket start: the Rev button, during the countdown only (TourPad). */
+    private var revHeld = false
     private var resumed = false
     private var state = TourState(IntArray(0))
     private val handler = Handler(Looper.getMainLooper())
@@ -35,7 +37,7 @@ class MainActivity : SDLActivity() {
     private external fun hideHudFor(frames: Int)
     private external fun achievementFacts(): IntArray
     private external fun backgroundPause()
-    private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int, reverse: Boolean)
+    private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int, reverse: Boolean, rev: Boolean)
     private external fun tourState(): IntArray
     private external fun tourGoal(kind: Int, value: Int, confirm: Boolean)
     private external fun nativeChoosePause(option: Int)
@@ -69,6 +71,7 @@ class MainActivity : SDLActivity() {
             driving = false
             manualHeld = false
             reverseHeld = false
+            revHeld = false
             ui.releaseHeld()
             send()
             return
@@ -80,6 +83,7 @@ class MainActivity : SDLActivity() {
             gesture.reset()
             manualHeld = false
             reverseHeld = false
+            revHeld = false
             ui.releaseHeld()
             ui.surface.clear()
         }
@@ -96,7 +100,8 @@ class MainActivity : SDLActivity() {
         if (item != TourGesture.NONE && driving) ui.itemGesture(item)
         // R (hop/drift) only comes from the Drift button or a swipe in the
         // drift area beside it (latched natively, see swipeDrift); never from steering.
-        updateTour(driving, gesture.steer, settings.driftButton && manualHeld && !reverseHeld, item, driving && reverseHeld)
+        updateTour(driving, gesture.steer, settings.driftButton && manualHeld && !reverseHeld, item, driving && reverseHeld,
+            driving && revHeld && !state.started)
     }
 
     // ---- Local Achievements --------------------------------------------------
@@ -209,6 +214,11 @@ class MainActivity : SDLActivity() {
 
         override fun openAchievements() {
             AchievementsScreen(this@MainActivity, achievements.unlocked).show()
+        }
+
+        override fun rev(held: Boolean) {
+            revHeld = held && driving
+            send()
         }
 
         override fun reverse(held: Boolean) {

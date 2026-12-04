@@ -32,8 +32,9 @@ class TourPad {
     static constexpr int MAX_STEP = 40;
     static constexpr int BLEND_FRAMES = 6;
 
-    void update(bool active, int steering, bool drifting, int item, bool reversing = false) {
+    void update(bool active, int steering, bool drifting, int item, bool reversing = false, bool revving = false) {
         enabled = active;
+        rev = revving;
         steer = steering;
         // The Drift button owns R while it's held, and letting go of it ends
         // the drift there and then: it never leaves (or starts) a swipe latch.
@@ -47,6 +48,7 @@ class TourPad {
             itemFrames = 0;
             latched = false;
             reverse = false;
+            rev = false;
         } else if (racing && itemFrames == 0 && item >= -1 && item <= 1) {
             itemFrames = 4;
             direction = item;
@@ -73,7 +75,7 @@ class TourPad {
     void backgroundPause() {
         pauseWanted = racing;
         steer = itemFrames = 0;
-        drift = latched = reverse = false;
+        drift = latched = reverse = rev = false;
         pending.clear();
         release = false;
         pauseChoice = -1;
@@ -165,6 +167,11 @@ class TourPad {
             return chosen;
         }
         if (!started) latched = reverse = false;  // the grid again after a restart
+        // Rocket start: during the countdown only, the Rev button is the
+        // accelerator, so the game's own start rules apply (A pressed just at
+        // the second light boosts, revving too early spins out). From GO on
+        // the accelerator is automatic and Rev means nothing.
+        if (!started && rev) buttons |= A_BUTTON;
         bool rNow = false;
         if (reverse && started) {
             // Hold to reverse: the game's own brake/back-up input (B with the
@@ -247,6 +254,7 @@ class TourPad {
     bool latched = false;
     bool armed = false;
     bool reverse = false;
+    bool rev = false;
     bool heldR = false;
     int hopFrames = 0;
     int outX = 0;

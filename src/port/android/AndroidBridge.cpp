@@ -215,9 +215,9 @@ JNIEXPORT jboolean JNICALL Java_com_izzy_kart_MainActivity_isTourRace(JNIEnv*, j
 
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_updateTour(JNIEnv*, jobject, jboolean enabled,
                                                                   jint steer, jboolean drift, jint item,
-                                                                  jboolean reverse) {
+                                                                  jboolean reverse, jboolean rev) {
     std::lock_guard lock(tourMutex);
-    tourPad.update(enabled, steer, drift, item, reverse);
+    tourPad.update(enabled, steer, drift, item, reverse, rev);
 }
 
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_backgroundPause(JNIEnv*, jobject) {

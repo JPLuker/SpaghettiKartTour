@@ -458,4 +458,26 @@ int main() {
             assert(x < 0);
         }
     }
+
+    {
+        // Rocket start: Rev is the accelerator during the countdown only.
+        TourPad rev;
+        rev.update(true, 0, false, 2);
+        assert(sample(rev, true, false) == 0);                       // countdown, Rev up: no throttle
+        rev.update(true, 0, false, 2, false, true);
+        assert(sample(rev, true, false) == A_BUTTON);                // countdown, Rev held: A
+        assert(sample(rev, true, false) == A_BUTTON);                // and held as long as the finger is
+        rev.update(true, 0, false, 2, false, false);
+        assert(sample(rev, true, false) == 0);                       // let go: off again
+        rev.update(true, 0, false, 2, false, true);
+        assert(sample(rev, false, false) == 0);                      // paused before GO: nothing
+        assert(sample(rev, true, true) == A_BUTTON);                 // from GO the accelerator is automatic
+        rev.update(true, 0, false, 2, true, true);
+        assert(sample(rev, true, true) == B_BUTTON);                 // Rev never adds A to Reverse after GO
+        rev.update(false, 0, false, 2, false, true);
+        assert(sample(rev, true, false) == 0);                       // touch off (menus): never
+        rev.update(true, 0, false, 2, false, true);
+        rev.backgroundPause();
+        assert(sample(rev, true, false) == START_BUTTON);            // backgrounded: pause, no rev
+    }
 }
