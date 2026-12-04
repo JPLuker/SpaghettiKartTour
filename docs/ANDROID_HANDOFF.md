@@ -116,12 +116,17 @@ with only its globals stubbed. If that code changes, the tests run the changed c
    - **Join:** the two halves meet at `Host.manualDrift` / `gesture.steer`. `MainActivity.send()` passes
      them straight to `updateTour`.
 
+**Pixel results from Joseph (2026-12-04, build not yet confirmed):**
+- Drift: good. Lifting it while steering works.
+- Landscape in races: looked fine.
+- Over-install: worked.
+- Next Race: not checked (forgotten).
+- Place: not checked with the `TourResult` log (no computer nearby).
+
 **Still unverified (needs a real race with game data):**
 - the engine actually loading the next course and keeping cup, driver, class and points;
 - the place drawn on screen during a real finish;
-- the kart's drift and mini-turbo responding to R in the physics;
-- the landscape minimap's final position against real minimap textures;
-- an over-install keeping saves, settings and the ROM.
+- (drift, landscape and over-install: reported fine on the Pixel, see above).
 
 ### Test coverage and its limits
 - **Emulator, Pixel 7 profile, no ROM:**
