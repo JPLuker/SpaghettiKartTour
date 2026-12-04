@@ -378,6 +378,10 @@ static void apply_goal(int kind, int value, int confirm) {
             return;
         }
 
+        case TOUR_GOAL_NEXT_RACE:
+            if (next_race_possible()) sNextRacePending = 1;
+            return;
+
         case TOUR_GOAL_QUIT:
             // Same as the pause menu's Quit: back to Game Select. Saved
             // records, ghosts and cup trophies are already written by then.
@@ -468,6 +472,46 @@ static void apply_goal(int kind, int value, int confirm) {
     }
 }
 
+// ---- Next Race -----------------------------------------------------------
+//
+// The Grand Prix results (MENU_ITEM_TYPE_0AB, func_800AC458) only move on at
+// their last step, state 11, and only when D_8018D9D8 says A is held after a
+// fresh press. That flag is worked out in the render pass (func_80092148),
+// and every press before state 11 is thrown away (func_800921B4). So a tap on
+// NEXT RACE during the finish camera or the points count did nothing, and a
+// one-frame press could fall between renders: "Next Race does not advance".
+//
+// NEXT RACE is a direct action instead: the tap is remembered once, and as
+// soon as the results reach state 11 this does what the stock A does there.
+// Cup, driver, class and points stay with the game (set_next_course). More
+// taps don't queue more advances.
+static int sNextRacePending = 0;
+
+static int next_race_possible(void) {
+    return gGamestate == RACING && gModeSelection == GRAND_PRIX && !gTourPractice &&
+           gRaceState >= RACE_CALCULATE_RANKS && !gIsInQuitToMenuTransition;
+}
+
+static void next_race_step(void) {
+    if (!sNextRacePending) return;
+    if (!next_race_possible()) {
+        sNextRacePending = 0;
+        return;
+    }
+    MenuItem* item = find_menu_items(MENU_ITEM_TYPE_0AB);
+    if (item == NULL || item->state < 11) return; // finish camera or the points count: keep waiting
+    if (item->state == 11 && D_800DDB24 != 0) {
+        item->state = 12;
+        item->param2 = item->row;
+        play_sound2(SOUND_ACTION_NEXT_COURSE);
+    }
+    sNextRacePending = 0;
+}
+
+int android_tour_next_race_pending(void) {
+    return sNextRacePending;
+}
+
 static void walk_menus(void) {
     int value = 0, confirm = 0;
     int kind = android_tour_goal(&value, &confirm);
@@ -546,6 +590,7 @@ void android_tour_frame(void) {
         pause->state = first + choice;
     }
     walk_menus();
+    next_race_step();
 }
 
 #endif // __ANDROID__

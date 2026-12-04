@@ -55,9 +55,18 @@ class ResultsTest {
             val ui = ui()
             ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1), false)
             val next = buttons(ui.root).single { it.text == "NEXT RACE" }
-            next.performClick()
-            assertEquals(listOf(S.GOAL_PRESS to S.A), goals)
+            // One tap is one advance, however early and however many taps follow
+            // (the game moves on once its results are ready: TourMenu.c next_race_step).
+            repeat(4) { next.performClick() }
+            assertEquals(listOf(S.GOAL_NEXT_RACE to 0), goals)
             assertTrue(buttons(ui.root).any { it.text == "Back" })
+
+            // The next race, then its results: NEXT RACE works again, once.
+            goals.clear()
+            ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 2), false)
+            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 2), false)
+            repeat(2) { buttons(ui.root).single { it.text == "NEXT RACE" }.performClick() }
+            assertEquals(listOf(S.GOAL_NEXT_RACE to 0), goals)
 
             ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 3), false)
             assertTrue(buttons(ui.root).any { it.text == "CONTINUE" })

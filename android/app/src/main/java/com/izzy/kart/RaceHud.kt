@@ -359,19 +359,38 @@ internal class HudControlView(context: Context, private val icon: Icon, caption:
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // The control belongs to the finger that pressed it. Any other finger
+        // that reaches it (it shouldn't, see TourUi.raceControls) neither holds
+        // it nor keeps it held: lifting the owner always lets go, whether that
+        // arrives as UP or, with other fingers still down here, POINTER_UP.
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> if (!down) { down = true; onHold?.invoke(true); invalidate() }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> release()
+            MotionEvent.ACTION_DOWN -> press(event.getPointerId(0))
+            MotionEvent.ACTION_POINTER_DOWN -> if (!down) press(event.getPointerId(event.actionIndex))
+            MotionEvent.ACTION_POINTER_UP -> if (event.getPointerId(event.actionIndex) == owner) release()
+            MotionEvent.ACTION_UP -> if (owner == NO_OWNER || event.getPointerId(0) == owner) release()
+            MotionEvent.ACTION_CANCEL -> release()
         }
         return true
     }
 
+    private var owner = NO_OWNER
+
+    private fun press(pointer: Int) {
+        owner = pointer
+        if (!down) { down = true; onHold?.invoke(true); invalidate() }
+    }
+
     /** Lets go of a held control (pause, restart, background). */
     fun release() {
+        owner = NO_OWNER
         if (down) {
             down = false
             onHold?.invoke(false)
             invalidate()
         }
+    }
+
+    private companion object {
+        const val NO_OWNER = -1
     }
 }

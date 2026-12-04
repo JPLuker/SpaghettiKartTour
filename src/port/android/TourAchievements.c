@@ -92,15 +92,23 @@ void android_tour_result_trace(void) {
     }
     if (!sTraceFinished && (gPlayerOne->type & PLAYER_CINEMATIC_MODE)) {
         sTraceFinished = 1;
-        int byRank[4] = { -1, -1, -1, -1 };
-        for (int r = 0; r < 4; r++) byRank[r] = gGPCurrentRacePlayerIdByRank[r];
         __android_log_print(ANDROID_LOG_INFO, "TourResult",
-                            "race %d finish: rank %d (shown %d), dup %d, progress %.4f; top4 ids %d %d %d %d; "
-                            "points before %d",
-                            gCourseIndexInCup + 1, (int) gGPCurrentRaceRankByPlayerId[0],
-                            (int) gGPCurrentRaceRankByPlayerId[0] + 1, (int) gGPCurrentRaceRankByPlayerIdDup[0],
-                            gCourseCompletionPercentByPlayerId[0], byRank[0], byRank[1], byRank[2], byRank[3],
-                            sTracePointsBefore);
+                            "race %d finish: place %d (rank %d, dup %d, currentRank %d), lap %d, progress %.4f, "
+                            "timer %.2f, points before %d",
+                            gCourseIndexInCup + 1, (int) gGPCurrentRaceRankByPlayerId[0] + 1,
+                            (int) gGPCurrentRaceRankByPlayerId[0], (int) gGPCurrentRaceRankByPlayerIdDup[0],
+                            (int) gPlayerOne->currentRank, (int) gPlayerOne->lapCount,
+                            gCourseCompletionPercentByPlayerId[0], gCourseTimer, sTracePointsBefore);
+        // Who the engine has ahead of and just behind player one, and why.
+        for (int r = 0; r < 4; r++) {
+            int id = gGPCurrentRacePlayerIdByRank[r];
+            if (id < 0 || id >= NUM_PLAYERS) continue;
+            __android_log_print(ANDROID_LOG_INFO, "TourResult",
+                                "  rank %d: player %d%s char %d, lap %d, progress %.4f, finished %d",
+                                r + 1, id, id == 0 ? " (you)" : "", (int) gPlayers[id].characterId,
+                                (int) gPlayers[id].lapCount, gCourseCompletionPercentByPlayerId[id],
+                                (gPlayers[id].type & PLAYER_CINEMATIC_MODE) ? 1 : 0);
+        }
     }
     // The results screen counts points up one at a time; log once they stop changing
     // and the race has been finalised.

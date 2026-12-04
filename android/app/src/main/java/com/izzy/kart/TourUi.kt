@@ -49,7 +49,17 @@ internal class TourUi(context: Context, private val host: Host) {
     lateinit var surface: GestureSurface
         private set
 
-    private val raceLayer = FrameLayout(context)
+    /**
+     * The bottom-right driving controls. They are direct children of [root],
+     * each with only its own bounds, never inside a full-screen layer: a
+     * full-screen parent that already holds the Drift finger is handed every
+     * later finger that lands anywhere on screen (Android's split-touch rule
+     * for a pointer inside a group that is already a target). The steering
+     * finger then went to the Drift button instead of the steering surface,
+     * and lifting the Drift finger arrived as a POINTER_UP, so the drift held
+     * until the last finger lifted.
+     */
+    private val raceControls get() = listOf<View>(reverseButton, driftButton, driftZone)
     private val hud = RaceHudView(context)
     private val banner = IntroBannerView(context)
     private val pauseButton = HudPauseButton(context)
@@ -61,6 +71,8 @@ internal class TourUi(context: Context, private val host: Host) {
     private val resultsNext = AngledButtonView(context, "NEXT RACE")
     private val resultsOptions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var shownOptions = -1
+    /** NEXT RACE was tapped on this results screen. */
+    private var nextRequested = false
     private var shownCursor = -1
     private var state = TourState(IntArray(0))
     private val menus = ClassicMenuView(context, host)
@@ -93,22 +105,27 @@ internal class TourUi(context: Context, private val host: Host) {
             reverseHeld = held
             host.reverse(held)
         }
-        raceLayer.addView(reverseButton, FrameLayout.LayoutParams(dp(REVERSE_W), dp(REVERSE_H), Gravity.BOTTOM or Gravity.END))
-        raceLayer.addView(driftButton, FrameLayout.LayoutParams(dp(DRIFT), dp(DRIFT), Gravity.BOTTOM or Gravity.END).apply {
-            bottomMargin = dp(REVERSE_H + CLUSTER_GAP)
-            marginEnd = dp((REVERSE_W - DRIFT) / 2)
-        })
-        raceLayer.addView(driftZone, FrameLayout.LayoutParams(dp(84), dp(DRIFT), Gravity.BOTTOM or Gravity.END).apply {
-            bottomMargin = dp(REVERSE_H + CLUSTER_GAP)
-            marginEnd = dp((REVERSE_W - DRIFT) / 2 + DRIFT + ZONE_GAP)
-        })
-        root.addView(raceLayer, FrameLayout.LayoutParams(-1, -1))
+        root.addView(reverseButton, FrameLayout.LayoutParams(dp(REVERSE_W), dp(REVERSE_H), Gravity.BOTTOM or Gravity.RIGHT))
+        root.addView(driftButton, FrameLayout.LayoutParams(dp(DRIFT), dp(DRIFT), Gravity.BOTTOM or Gravity.RIGHT))
+        root.addView(driftZone, FrameLayout.LayoutParams(dp(84), dp(DRIFT), Gravity.BOTTOM or Gravity.RIGHT))
+        placeControls(dp(10))
         root.addView(coach.layer, FrameLayout.LayoutParams(-1, -1))
 
         genericBack.setOnClickListener { back() }
         genericLayer.addView(genericBack, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
         // Results: one obvious way on, and Time Trials' end menu as direct taps.
-        resultsNext.setOnClickListener { host.press(S.A) }
+        resultsNext.setOnClickListener {
+            if (state.mode == S.GRAND_PRIX) {
+                // A direct action, remembered once: the game moves on as soon as
+                // its results are ready (TourMenu.c, next_race_step). More taps do nothing.
+                if (!nextRequested) host.goal(S.GOAL_NEXT_RACE, 0)
+                nextRequested = true
+                resultsNext.style = UiKit.Style.LIGHT
+                resultsNext.sub = "Loading…"
+            } else {
+                host.press(S.A)
+            }
+        }
         genericLayer.addView(resultsNext, FrameLayout.LayoutParams(dp(240), dp(64), Gravity.BOTTOM or Gravity.END))
         genericLayer.addView(resultsOptions, FrameLayout.LayoutParams(dp(280), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(64)
@@ -129,7 +146,7 @@ internal class TourUi(context: Context, private val host: Host) {
 
     private fun applyInsets() {
         val m = dp(10)
-        raceLayer.setPadding(insets.left + m, insets.top + m, insets.right + m, insets.bottom + m)
+        placeControls(m)
         genericLayer.setPadding(insets.left + m, insets.top + m, insets.right + m, insets.bottom + m)
         val width = root.width
         val height = root.height
@@ -158,16 +175,33 @@ internal class TourUi(context: Context, private val host: Host) {
         coach.place(top + size + dp(12), width - dp(32))
     }
 
+    /** Reverse in the safe bottom-right corner, Drift above it, the swipe area to Drift's left. */
+    private fun placeControls(m: Int) {
+        fun set(view: View, bottom: Int, right: Int) {
+            val lp = view.layoutParams as FrameLayout.LayoutParams
+            if (lp.bottomMargin != bottom || lp.rightMargin != right) {
+                lp.bottomMargin = bottom
+                lp.rightMargin = right
+                view.layoutParams = lp
+            }
+        }
+        val bottom = insets.bottom + m
+        val right = insets.right + m
+        set(reverseButton, bottom, right)
+        set(driftButton, bottom + dp(REVERSE_H + CLUSTER_GAP), right + dp((REVERSE_W - DRIFT) / 2))
+        set(driftZone, bottom + dp(REVERSE_H + CLUSTER_GAP), right + dp((REVERSE_W - DRIFT) / 2 + DRIFT + ZONE_GAP))
+    }
+
     /** The swipe-drift area, in root coordinates (for tests). */
-    internal fun driftZoneBounds(): Rect = Rect().also { driftZone.getHitRect(it); it.offset(raceLayer.left, raceLayer.top) }
+    internal fun driftZoneBounds(): Rect = Rect().also { driftZone.getHitRect(it) }
 
     /** The Reverse control's state and place (for tests). */
     internal val reverseShown get() = reverseButton.visibility == View.VISIBLE
-    internal fun reverseBounds(): Rect = Rect().also { reverseButton.getHitRect(it); it.offset(raceLayer.left, raceLayer.top) }
-    internal fun driftButtonBounds(): Rect = Rect().also { driftButton.getHitRect(it); it.offset(raceLayer.left, raceLayer.top) }
+    internal fun reverseBounds(): Rect = Rect().also { reverseButton.getHitRect(it) }
+    internal fun driftButtonBounds(): Rect = Rect().also { driftButton.getHitRect(it) }
 
     fun hideAll() {
-        listOf(surface, hud, banner, raceLayer, pauseButton, coach.layer, genericLayer, menus).forEach { it.visibility = View.GONE }
+        (listOf(surface, hud, banner, pauseButton, coach.layer, genericLayer, menus) + raceControls).forEach { it.visibility = View.GONE }
     }
 
     /** Drops held controls (pause, restart, background). */
@@ -184,8 +218,7 @@ internal class TourUi(context: Context, private val host: Host) {
             host.driftButton -> "Hold DRIFT while you turn; let go to stop."
             else -> "Swipe down in the lit area while you turn. It lets go when you straighten out."
         }
-        coach.driftCenter(driftButton.left + driftButton.width / 2f + raceLayer.left,
-            driftButton.top + driftButton.height / 2f + raceLayer.top)
+        coach.driftCenter(driftButton.left + driftButton.width / 2f, driftButton.top + driftButton.height / 2f)
         coach.update(next, steer, host.driftButton || host.driftSwipe, label)
         // Practice reveals where the swipe starts, and lights it when the drift registers.
         driftZone.reveal = coach.step == PracticeCoach.Step.DRIFT && next.practice
@@ -206,7 +239,6 @@ internal class TourUi(context: Context, private val host: Host) {
         // On results the buttons are the controls; the swipe/tap layer only
         // stays for the stock sub-screens without buttons (ghost saving).
         surface.visibility = visible(driving || screen == S.OTHER || (screen == S.RESULTS && options == 0))
-        raceLayer.visibility = visible(race)
         pauseButton.visibility = visible(race)
         hud.visibility = visible(race)
         if (race) hud.set(next.lap, next.time, next.lapTime)
@@ -221,6 +253,11 @@ internal class TourUi(context: Context, private val host: Host) {
         driftZone.visibility = visible(driving && host.driftSwipe)
         genericLayer.visibility = visible(screen == S.OTHER || screen == S.RESULTS)
         resultsNext.visibility = visible(screen == S.RESULTS && options == 0)
+        if (screen != S.RESULTS && nextRequested) {
+            nextRequested = false
+            resultsNext.style = UiKit.Style.PRIMARY
+            resultsNext.sub = null
+        }
         resultsNext.label = if (next.mode == S.GRAND_PRIX && next.cupRace < 3) "NEXT RACE" else "CONTINUE"
         resultsOptions.visibility = visible(options != 0)
         if (options != shownOptions || next.resultCursor != shownCursor) showOptions(options, next.resultCursor)

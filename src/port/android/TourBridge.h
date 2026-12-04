@@ -80,6 +80,7 @@ enum TourGoalKind {
     TOUR_GOAL_START = 13,        // value: mode * 16 + sub (GP: class 0..3; TT: 0 Begin, 1 Records) -> driver select
     TOUR_GOAL_DRIVER_START = 14, // value: grid slot 1..8 -> course select
     TOUR_GOAL_COURSE_START = 15, // value: cup * 16 + course (course ignored in Grand Prix) -> race
+    TOUR_GOAL_NEXT_RACE = 16,    // Grand Prix results: on to the next race (or the cup's end), once
 };
 
 // Local Achievements facts (TourAchievements.c, Achievements.kt): 16 trophies

@@ -64,6 +64,7 @@ internal class TourState(private val slots: IntArray) {
         const val GOAL_PRACTICE = 11; const val GOAL_PRACTICE_ITEM = 12
         // Direct game actions (TOUR_GOAL_START etc.): no stock cursor walking.
         const val GOAL_START = 13; const val GOAL_DRIVER_START = 14; const val GOAL_COURSE_START = 15
+        const val GOAL_NEXT_RACE = 16 // Grand Prix results: next race / cup end, once
 
         /** Time Trials end-menu options, in the game's order (TOUR_SLOT_RESULT_OPTIONS bits). */
         val RESULT_OPTION_NAMES = listOf("Retry", "Change course", "Change driver", "Quit", "Replay", "Save ghost")

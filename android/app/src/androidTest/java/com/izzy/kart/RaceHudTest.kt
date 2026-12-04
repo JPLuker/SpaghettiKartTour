@@ -2,6 +2,7 @@ package com.izzy.kart
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.view.MotionEvent
 import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -96,9 +97,9 @@ class RaceHudTest {
             ui.root.layout(0, 0, 1080, 2400)
             val zone = ui.driftZoneBounds()
             assertTrue(zone.width() > 0)               // there, and takes touches...
-            val view = (0 until ui.root.childCount).map { ui.root.getChildAt(it) }
-                .filterIsInstance<android.widget.FrameLayout>()
-                .flatMap { g -> (0 until g.childCount).map { g.getChildAt(it) } }
+            val children = (0 until ui.root.childCount).map { ui.root.getChildAt(it) }
+            val view = (children + children.filterIsInstance<android.widget.FrameLayout>()
+                .flatMap { g -> (0 until g.childCount).map { g.getChildAt(it) } })
                 .filterIsInstance<DriftZone>().single()
             assertFalse(drawsAnything(view, 1080, 2400)) // ...but invisible
             view.reveal = true                          // Practice Drive shows it
@@ -129,6 +130,83 @@ class RaceHudTest {
                     reverses.clear()
                     touch(ui.reverseBounds(), android.view.MotionEvent.ACTION_DOWN, end)
                     assertEquals(listOf(true, false), reverses)
+                }
+            }
+        }
+    }
+
+    /**
+     * Pixel report: steer with one finger, hold Drift with another, lift only
+     * the Drift finger: the drift must end then, not when the last finger
+     * lifts, and the steering finger must keep steering. Both press orders,
+     * both lift orders, both orientations, through the real view dispatch.
+     */
+    @Test fun driftEndsWithItsOwnFingerWhileSteeringContinues() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            for ((w, h) in listOf(1080 to 2400, 2400 to 1080)) {
+                for (driftFirst in listOf(false, true)) {
+                    for (driftLiftsFirst in listOf(true, false)) {
+                        val context = InstrumentationRegistry.getInstrumentation().targetContext
+                        val gesture = TourGesture()
+                        val ui = TourUi(context, host)
+                        ui.attach(GestureSurface(context, gesture, { true }, {}, {}))
+                        ui.update(state(TourState.SCREEN to S.RACE, TourState.STARTED to 1,
+                            TourState.RACE_STATE to S.RACE_IN_PROGRESS, TourState.LAP to 1), true)
+                        ui.root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+                        ui.root.layout(0, 0, w, h)
+                        val drift = ui.driftButtonBounds()
+                        val dx = drift.exactCenterX()
+                        val dy = drift.exactCenterY()
+                        val sx = w * 0.25f
+                        val sy = h * 0.6f
+                        val DRIFT = 0
+                        val STEER = 1
+                        val down = mutableMapOf<Int, Pair<Float, Float>>()
+                        var time = 0L
+                        fun send(action: Int, index: Int) {
+                            val ids = down.keys.sorted()
+                            val props = ids.map { id -> MotionEvent.PointerProperties().apply { this.id = id; toolType = MotionEvent.TOOL_TYPE_FINGER } }
+                            val coords = ids.map { id -> MotionEvent.PointerCoords().apply { x = down[id]!!.first; y = down[id]!!.second; pressure = 1f; size = 1f } }
+                            val masked = if (ids.size > 1 && action != MotionEvent.ACTION_MOVE)
+                                (if (action == MotionEvent.ACTION_DOWN) MotionEvent.ACTION_POINTER_DOWN else MotionEvent.ACTION_POINTER_UP) or
+                                    (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+                            else action
+                            val e = MotionEvent.obtain(0, time, masked, ids.size, props.toTypedArray(), coords.toTypedArray(),
+                                0, 0, 1f, 1f, 0, 0, android.view.InputDevice.SOURCE_TOUCHSCREEN, 0)
+                            ui.root.dispatchTouchEvent(e)
+                            e.recycle()
+                            time += 16
+                        }
+                        fun press(id: Int, x: Float, y: Float) {
+                            down[id] = x to y
+                            send(MotionEvent.ACTION_DOWN, down.keys.sorted().indexOf(id))
+                        }
+                        fun lift(id: Int) {
+                            send(MotionEvent.ACTION_UP, down.keys.sorted().indexOf(id))
+                            down.remove(id)
+                        }
+                        fun steerTo(x: Float) { down[STEER] = x to sy; send(MotionEvent.ACTION_MOVE, 0) }
+
+                        drifts.clear()
+                        if (driftFirst) { press(DRIFT, dx, dy); press(STEER, sx, sy) } else { press(STEER, sx, sy); press(DRIFT, dx, dy) }
+                        val case = "${w}x$h driftFirst=$driftFirst driftLiftsFirst=$driftLiftsFirst"
+                        assertTrue("$case: steering finger reaches the steering surface", gesture.isSteering(STEER))
+                        assertEquals(case, listOf(true), drifts)
+                        if (driftLiftsFirst) {
+                            lift(DRIFT)
+                            assertEquals("$case: drift ends on its own finger", listOf(true, false), drifts)
+                            steerTo(sx - w * 0.15f)
+                            assertTrue("$case: still steering after Drift lifts", gesture.steer != 0)
+                            assertEquals("$case: steering alone never holds drift", listOf(true, false), drifts)
+                            lift(STEER)
+                        } else {
+                            lift(STEER)
+                            assertEquals("$case: lifting the steering finger leaves Drift held", listOf(true), drifts)
+                            lift(DRIFT)
+                            assertEquals(case, listOf(true, false), drifts)
+                        }
+                    }
                 }
             }
         }
