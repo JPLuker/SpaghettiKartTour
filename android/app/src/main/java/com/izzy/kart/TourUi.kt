@@ -362,7 +362,10 @@ internal class TourUi(context: Context, private val host: Host) {
         if (!race || next.raceState == S.RACE_IN_PROGRESS || next.raceState == 0) bannerRace = loading
         if (next.raceState == S.RACE_STAGING && stagingAt == 0L) stagingAt = now
         // Up while the race loads; gone within a moment of staging, before Lakitu counts.
-        val show = loading && (stagingAt == 0L || now - stagingAt < BANNER_STAGING_MS)
+        // Grand Prix keeps the game's own course intro (letterbox, cup and
+        // course name) over the grid and drive-in, so no second banner there.
+        val stockIntro = next.mode == S.GRAND_PRIX && !next.practice
+        val show = loading && !stockIntro && (stagingAt == 0L || now - stagingAt < BANNER_STAGING_MS)
         banner.visibility = visible(show && banner.title.isNotEmpty())
     }
 

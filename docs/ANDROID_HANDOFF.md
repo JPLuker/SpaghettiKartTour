@@ -28,11 +28,19 @@ test in CI, without game data.
 | Achievements | Persist across a restart; not announced twice | `AchievementPersistenceTest` | — |
 
 Not done / open:
-- **Pre-race course cinematic.** No Android change touches the stock race
-  intro (`spawn_players.c`, `camera.c`, the staging camera), and the
-  port's `TourCamera` only plays for custom tracks with a scene file. I
-  couldn't identify what is missing without seeing it; a description or
-  screenshot of what used to play is needed.
+- **Pre-race course intro: cause found and reverted, device check pending.**
+  The note here before was wrong: an earlier Android change in
+  `func_80091FA4` (`src/menu_items.c`) replaced the stock course-intro items
+  with `if (false)` and drew a compact app banner instead. Those items are the
+  letterbox bars, the cup name and the course name, shown over the grid on
+  race 1 and the drive-in on races 2-4. Android now uses the stock
+  condition again, and the app banner stays out of Grand Prix; Time Trials and
+  Practice keep the banner. Checks: `tour_course_intro_test` runs the real
+  function and intro items as built for Android (a reintroduced `if (false)`
+  fails it); `IntroBannerTest`. Per the stock code, race 1's names slide off
+  within about a second, while races 2-4 hold them for the drive-in. Not
+  verified on a device: how it looks over the 3D view in portrait and
+  landscape, and that it matches what you remember.
 - 2nd/3rd placement reports stay open until a device log shows finish order,
   place and points agreeing.
 - Time Trials records surviving a restart live in the game's own save

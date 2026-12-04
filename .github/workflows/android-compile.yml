@@ -138,6 +138,13 @@ jobs:
             android/tests/tour_tt_pause_test.c -o "$RUNNER_TEMP/tour-tt-pause-test"
           "$RUNNER_TEMP/tour-tt-pause-test"
         done
+        # Grand Prix course intro: the race's own menu setup and intro items, as built for Android.
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/course_intro_engine.inc" \
+          src/menu_items.c func_80091FA4 func_800A2D1C func_800ABC38 func_800ABCF4 func_800ABEAC \
+          func_800ABF68 func_800A9208
+        gcc -std=gnu11 -Wall -Wno-unused-function -I"$RUNNER_TEMP" -D__ANDROID__ \
+          android/tests/tour_course_intro_test.c -o "$RUNNER_TEMP/tour-course-intro-test"
+        "$RUNNER_TEMP/tour-course-intro-test"
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4
