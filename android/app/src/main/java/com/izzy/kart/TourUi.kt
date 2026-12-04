@@ -66,7 +66,7 @@ internal class TourUi(context: Context, private val host: Host) {
     private var state = TourState(IntArray(0))
     private val menus = ClassicMenuView(context, host)
     private val coach = PracticeCoach(context, host)
-    private val unlockToast = UnlockToastView(context)
+    private val unlockToast = UnlockToastView(context).apply { visibility = View.GONE }
     private var cups: Array<String> = emptyArray()
     private var tracks: Array<String> = emptyArray()
     private var namedCup = -2

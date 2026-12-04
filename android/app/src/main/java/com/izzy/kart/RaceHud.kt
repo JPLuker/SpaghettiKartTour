@@ -161,6 +161,7 @@ internal class UnlockToastView(context: Context) : View(context) {
     fun queue(unlocks: List<Achievement>) {
         if (unlocks.isEmpty()) return
         pending.addAll(unlocks)
+        visibility = VISIBLE
         invalidate()
     }
 
@@ -171,7 +172,8 @@ internal class UnlockToastView(context: Context) : View(context) {
             current = pending.removeFirst()
             shownAt = now
         }
-        val a = current ?: return
+        // Idle: step out of the way so it never counts as something on screen.
+        val a = current ?: run { if (pending.isEmpty()) visibility = GONE else postInvalidateDelayed(250); return }
         if (!allowed) { postInvalidateDelayed(250); return }
         val h = kit.dp(72f)
         val w = minOf(width - kit.dp(32f), kit.dp(460f))
