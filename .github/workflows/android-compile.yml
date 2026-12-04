@@ -108,6 +108,8 @@ jobs:
         "$RUNNER_TEMP/tour-guide-test"
         gcc -std=c11 android/tests/tour_hud_test.c -lm -o "$RUNNER_TEMP/tour-hud-test"
         "$RUNNER_TEMP/tour-hud-test"
+        gcc -std=c11 -Wall android/tests/tour_next_race_test.c -o "$RUNNER_TEMP/tour-next-race-test"
+        "$RUNNER_TEMP/tour-next-race-test"
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4

@@ -266,6 +266,27 @@ internal class MenuArt private constructor(private val zip: ZipFile?) {
             canvas.drawBitmap(bitmap, Rect(left, top, left + w, top + h), dst, paint)
         }
 
+        /**
+         * Fills [dst] from [bitmap] without distortion, like [drawCover], but
+         * from a window that ends at [bottom] (a fraction of the bitmap's height)
+         * and is as large as possible: the title uses it to leave the player's
+         * own kart, low in a starting-grid capture, out of frame and keep the
+         * scale near 1:1. The window is centred horizontally.
+         */
+        fun drawCrop(canvas: Canvas, bitmap: Bitmap, dst: Rect, bottom: Float, paint: Paint) {
+            val aspect = dst.width().toFloat() / dst.height()
+            val maxH = (bitmap.height * bottom.coerceIn(0.3f, 1f)).toInt()
+            var w = bitmap.width
+            var h = (w / aspect).toInt()
+            if (h > maxH) {
+                h = maxH
+                w = (h * aspect).toInt().coerceAtMost(bitmap.width)
+            }
+            val left = (bitmap.width - w) / 2
+            val top = maxH - h
+            canvas.drawBitmap(bitmap, Rect(left, top, left + w, top + h), dst, paint)
+        }
+
         /** Draws [bitmap] whole inside [dst], centred, without distortion (icons). */
         fun drawContain(canvas: Canvas, bitmap: Bitmap, dst: RectF, paint: Paint) {
             val scale = minOf(dst.width() / bitmap.width, dst.height() / bitmap.height)

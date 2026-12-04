@@ -18,6 +18,7 @@
 #include "audio/external.h"
 #include <sounds.h>
 #include "TourBridge.h"
+#include "TourNextRace.h"
 #include "replays.h"
 #include "racing/race_logic.h"
 #include "code_80057C60.h"
@@ -496,19 +497,21 @@ static int next_race_possible(void) {
 }
 
 static void next_race_step(void) {
-    if (!sNextRacePending) return;
-    if (!next_race_possible()) {
-        sNextRacePending = 0;
-        return;
+    MenuItem* item = sNextRacePending ? find_menu_items(MENU_ITEM_TYPE_0AB) : NULL;
+    switch (tour_next_race_decide(sNextRacePending, next_race_possible(), item != NULL, item ? item->state : 0,
+                                  D_800DDB24 != 0)) {
+        case TOUR_NEXT_ADVANCE:
+            item->state = 12;
+            item->param2 = item->row;
+            play_sound2(SOUND_ACTION_NEXT_COURSE);
+            sNextRacePending = 0;
+            break;
+        case TOUR_NEXT_DROP:
+            sNextRacePending = 0;
+            break;
+        default:
+            break;
     }
-    MenuItem* item = find_menu_items(MENU_ITEM_TYPE_0AB);
-    if (item == NULL || item->state < 11) return; // finish camera or the points count: keep waiting
-    if (item->state == 11 && D_800DDB24 != 0) {
-        item->state = 12;
-        item->param2 = item->row;
-        play_sound2(SOUND_ACTION_NEXT_COURSE);
-    }
-    sNextRacePending = 0;
 }
 
 int android_tour_next_race_pending(void) {

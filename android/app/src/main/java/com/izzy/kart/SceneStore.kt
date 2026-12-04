@@ -23,7 +23,8 @@ import java.io.FileOutputStream
  */
 internal class SceneStore private constructor(context: Context) {
     private val dir = File(context.filesDir, "scenes").apply { mkdirs() }
-    private val cache = HashMap<String, Bitmap?>()
+    /** Decoded scenes by file name, with the file's timestamp so a replaced file is decoded again. */
+    private val cache = HashMap<String, Pair<Long, Bitmap>>()
 
     /** Course name ("Luigi Raceway") to its file key ("luigiraceway"). */
     fun key(course: String) = course.lowercase().filter { it.isLetterOrDigit() }
@@ -41,10 +42,11 @@ internal class SceneStore private constructor(context: Context) {
         val other = file(course, !portrait)
         for (f in listOf(wanted, other)) {
             if (!f.isFile) continue
-            cache[f.name]?.let { return it }
+            val stamp = f.lastModified()
+            cache[f.name]?.let { (at, bitmap) -> if (at == stamp) return bitmap }
             val bitmap = runCatching { BitmapFactory.decodeFile(f.path) }.getOrNull()
             if (bitmap != null && bitmap.width >= MIN_SIDE && bitmap.height >= MIN_SIDE) {
-                cache[f.name] = bitmap
+                cache[f.name] = stamp to bitmap
                 return bitmap
             }
             // Unreadable or too small to be a real capture: drop it so the
@@ -54,6 +56,18 @@ internal class SceneStore private constructor(context: Context) {
             cache.remove(f.name)
         }
         null
+    }
+
+    /**
+     * The most recently captured course key that has a usable scene, preferring
+     * [portrait]'s orientation; null if none. The title shows the player's latest race.
+     */
+    fun latest(portrait: Boolean): String? {
+        val files = dir.listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".webp") }
+            .sortedByDescending { it.lastModified() }
+        val suffix = if (portrait) "_p.webp" else "_l.webp"
+        val ordered = files.filter { it.name.endsWith(suffix) } + files.filterNot { it.name.endsWith(suffix) }
+        return ordered.map { it.name.substringBefore('_') }.firstOrNull { usable(it, portrait) }
     }
 
     /** Every captured course key, best for [portrait] first. */

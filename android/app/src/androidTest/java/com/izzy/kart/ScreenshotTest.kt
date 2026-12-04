@@ -117,4 +117,100 @@ class ScreenshotTest {
             }
         }
     }
+
+    /**
+     * The same menus with captured scenes present. There is no ROM here, so the
+     * "captures" are synthetic stand-ins drawn below (sky, track, karts ahead,
+     * the player's kart low in frame, stamped TEST SCENE), written where
+     * SceneStore keeps real captures and removed afterwards. They show the
+     * layout and crops: the title's hero crop must leave the low kart out; the
+     * Flower Cup preview must be Toad's Turnpike, not Luigi Raceway; Star Cup,
+     * with nothing captured, gets the compact placeholder.
+     */
+    @Test fun captureMenusWithScenes() {
+        val store = SceneStore.get(context)
+        val scenesDir = File(context.filesDir, "scenes").apply { mkdirs() }
+        val written = mutableListOf<File>()
+        fun fake(course: String, portrait: Boolean, sky: Int, ground: Int) {
+            val (w, h) = if (portrait) 1080 to 2400 else 2400 to 1080
+            val f = File(scenesDir, "${store.key(course)}_${if (portrait) "p" else "l"}.webp")
+            FileOutputStream(f).use { syntheticScene(w, h, sky, ground, course).compress(Bitmap.CompressFormat.WEBP, 90, it) }
+            written += f
+        }
+        try {
+            for (portrait in listOf(true, false)) {
+                fake("Luigi Raceway", portrait, Color.rgb(0x8d, 0xc7, 0xe4), Color.rgb(0x3f, 0x9b, 0x3a))
+                fake("Toad's Turnpike", portrait, Color.rgb(0x1b, 0x23, 0x4a), Color.rgb(0x2b, 0x3a, 0x2b))
+            }
+            // Luigi Raceway is the most recent capture: the title shows it.
+            written.filter { it.name.startsWith("luigiraceway") }.forEach { it.setLastModified(System.currentTimeMillis() + 5000) }
+            val modes = arrayOf(TourState.SCREEN to S.MODE_MENU, TourState.MODE_COUNT to 2,
+                TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS)
+            val cupTracks = mapOf(
+                0 to arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert"),
+                1 to arrayOf("Toad's Turnpike", "Frappe Snowland", "Choco Mountain", "Mario Raceway"),
+                2 to arrayOf("Wario Stadium", "Sherbet Land", "Royal Raceway", "Bowser's Castle"))
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                for ((label, size) in sizes) {
+                    val (w, h) = size
+                    val portrait = h > w
+                    fun shot(name: String, s: TourState, tracks: Array<String> = emptyArray()) {
+                        val view = ClassicMenuView(context, host)
+                        view.show(s, host.names(0), tracks, safe(portrait))
+                        save("${name}_$label", view, w, h)
+                    }
+                    shot("11_title_scene", state(TourState.SCREEN to S.TITLE))
+                    shot("12_game_select_scene", state(*modes))
+                    shot("13_driver_select_scene", state(TourState.SCREEN to S.DRIVER, TourState.STEP to S.DRIVER_GRID,
+                        TourState.GRID_CURSOR to 1))
+                    for ((cup, name) in listOf(0 to "14_cup_mushroom_scene", 1 to "15_cup_flower_scene", 2 to "16_cup_star_none")) {
+                        shot(name, state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.GRAND_PRIX,
+                            TourState.CUP_COUNT to 4, TourState.CUP to cup), cupTracks.getValue(cup))
+                    }
+                }
+            }
+        } finally {
+            written.forEach { it.delete() }
+        }
+    }
+
+    /** An original stand-in for a starting-grid capture (no game art). */
+    private fun syntheticScene(w: Int, h: Int, sky: Int, ground: Int, course: String): Bitmap {
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val horizon = h * 0.42f
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, horizon, sky, Color.WHITE, android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), horizon, p)
+        p.shader = null
+        p.color = ground
+        c.drawRect(0f, horizon, w.toFloat(), h.toFloat(), p)
+        // Hills on the horizon.
+        p.color = Color.rgb(0x2e, 0x6b, 0x34)
+        c.drawOval(-w * 0.2f, horizon - h * 0.06f, w * 0.5f, horizon + h * 0.04f, p)
+        c.drawOval(w * 0.45f, horizon - h * 0.08f, w * 1.2f, horizon + h * 0.04f, p)
+        // The road narrowing to the horizon, with a start line.
+        p.color = Color.rgb(0x5b, 0x5f, 0x66)
+        c.drawPath(android.graphics.Path().apply {
+            moveTo(w * 0.47f, horizon); lineTo(w * 0.53f, horizon); lineTo(w * 1.1f, h.toFloat()); lineTo(-w * 0.1f, h.toFloat()); close()
+        }, p)
+        p.color = Color.WHITE
+        c.drawRect(w * 0.12f, h * 0.70f, w * 0.88f, h * 0.715f, p)
+        // Karts ahead on the grid, small, and the player's kart big and low.
+        val kart = { cx: Float, cy: Float, s: Float, color: Int ->
+            p.color = color; c.drawRoundRect(cx - s, cy - s * 0.5f, cx + s, cy + s * 0.5f, s * 0.3f, s * 0.3f, p)
+            p.color = Color.BLACK; c.drawCircle(cx - s * 0.7f, cy + s * 0.5f, s * 0.25f, p); c.drawCircle(cx + s * 0.7f, cy + s * 0.5f, s * 0.25f, p)
+        }
+        val unit = minOf(w, h) / 40f
+        kart(w * 0.42f, h * 0.52f, unit * 1.2f, Color.rgb(0xd0, 0x30, 0x30))
+        kart(w * 0.58f, h * 0.55f, unit * 1.4f, Color.rgb(0x30, 0x90, 0xd0))
+        kart(w * 0.38f, h * 0.62f, unit * 2f, Color.rgb(0xe0, 0xc0, 0x20))
+        kart(w * 0.64f, h * 0.66f, unit * 2.3f, Color.rgb(0x80, 0x40, 0xa0))
+        kart(w * 0.5f, h * 0.9f, unit * 6f, Color.rgb(0xe0, 0x60, 0x20)) // the player's, low in frame
+        p.color = 0x99ffffff.toInt()
+        p.textSize = unit * 1.6f
+        p.textAlign = android.graphics.Paint.Align.CENTER
+        c.drawText("TEST SCENE · $course", w / 2f, h * 0.2f, p)
+        return b
+    }
 }

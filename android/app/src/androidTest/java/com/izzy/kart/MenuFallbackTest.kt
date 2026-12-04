@@ -104,4 +104,58 @@ class MenuFallbackTest {
             file.delete()
         }
     }
+
+    /**
+     * Pixel report: Flower Cup showed the Luigi Raceway scene. The preview must
+     * belong to the selected cup (a raced course of that cup), and with none
+     * raced there's no scene at all, never another cup's.
+     */
+    @Test fun cupPreviewBelongsToTheSelectedCup() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = SceneStore.get(context)
+        val dir = File(context.filesDir, "scenes").apply { mkdirs() }
+        val made = mutableListOf<File>()
+        fun capture(course: String) {
+            for (o in listOf("p", "l")) {
+                val f = File(dir, "${store.key(course)}_$o.webp")
+                val b = android.graphics.Bitmap.createBitmap(640, 480, android.graphics.Bitmap.Config.ARGB_8888)
+                b.eraseColor(android.graphics.Color.rgb(40, 120, 60))
+                java.io.FileOutputStream(f).use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                made += f
+            }
+        }
+        val cups = arrayOf("Mushroom Cup", "Flower Cup", "Star Cup", "Special Cup")
+        val flower = arrayOf("Toad's Turnpike", "Frappe Snowland", "Choco Mountain", "Mario Raceway")
+        val mushroom = arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert")
+        fun preview(cup: Int, tracks: Array<String>, width: Int, height: Int): String? {
+            var shown: String? = "unset"
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                val view = ClassicMenuView(context, host)
+                view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                view.layout(0, 0, width, height)
+                view.show(state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.GRAND_PRIX,
+                    TourState.CUP_COUNT to 4, TourState.CUP to cup), cups, tracks, Rect())
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                view.draw(Canvas(bitmap))
+                bitmap.recycle()
+                shown = view.shownPreview
+            }
+            return shown
+        }
+        try {
+            capture("Luigi Raceway")
+            for ((w, h) in listOf(540 to 1200, 1200 to 540)) {
+                assertEquals("Luigi Raceway", preview(0, mushroom, w, h))
+                assertNull("only Luigi Raceway raced: Flower Cup shows no scene", preview(1, flower, w, h))
+            }
+            capture("Choco Mountain")
+            capture("Toad's Turnpike")
+            for ((w, h) in listOf(540 to 1200, 1200 to 540)) {
+                assertEquals("first raced course of the cup", "Toad's Turnpike", preview(1, flower, w, h))
+            }
+        } finally {
+            made.forEach { it.delete() }
+        }
+    }
 }

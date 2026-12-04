@@ -16,6 +16,8 @@ import android.graphics.Typeface
 /** The approved logo and shared interface styling. No ROM art is used for the logo. */
 internal object Brand {
     val NAVY = Color.rgb(0x16, 0x21, 0x48)
+    /** The menu fallback's colour about two thirds down the screen (title seam). */
+    val NAVY_DEEP = Color.rgb(0x0f, 0x22, 0x4e)
     val CREAM = Color.rgb(0xff, 0xfc, 0xde)
     val RED = Color.rgb(0xc6, 0x18, 0x34)
     val RED_DARK = Color.rgb(0x86, 0x14, 0x27)
