@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="SpaghettiKartTour is a touch-first kart racer for Android. Follow the road to launch and learn what you’ll need to play.">
+<meta name="description" content="Spaghetti Kart Tour is a touch-first kart racer for Android. Follow the road to launch and learn what you’ll need to play.">
 <meta name="theme-color" content="#ba1933">
-<title>SpaghettiKartTour | Kart racing on Android</title>
+<title>Spaghetti Kart Tour | Kart racing on Android</title>
 <style>
 :root{color-scheme:light;--ink:#15294a;--muted:#3b5275;--blue:#074fae;--red:#bf1b35;--red-dark:#8e1428;--paper:#fffefa;--gold:#fff090;font:100%/1.5 system-ui,sans-serif}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink)}a{color:#0846a9;text-underline-offset:.2em}a:focus-visible,summary:focus-visible{outline:3px solid currentColor;outline-offset:4px}.wrap{width:min(72rem,calc(100% - 2.4rem));margin-inline:auto}.skip{position:absolute;top:-5rem;left:1rem;padding:.7rem;background:#fff;color:var(--ink);z-index:9}.skip:focus{top:.6rem}
 header{background:var(--red);color:white;border-bottom:3px solid var(--red-dark)}header .wrap{display:flex;align-items:center;justify-content:space-between;gap:.8rem;min-height:3.5rem}.mark{display:inline-flex;align-items:center;gap:.55rem;color:inherit;font-weight:900;text-decoration:none;letter-spacing:-.03em}.flag{width:1.34rem;height:1.34rem;display:inline-block;border:1px solid currentColor;background:conic-gradient(currentColor 25%,transparent 0 50%,currentColor 0 75%,transparent 0) 0 0/.65rem .65rem;transform:skew(-10deg);flex:none}nav{display:flex;gap:clamp(.65rem,3vw,1.5rem)}nav a{font-size:.9rem;font-weight:800;color:white;text-decoration:none;padding:.6rem 0}nav a:hover{text-decoration:underline}
@@ -29,7 +29,7 @@ html.has-scroll-nav header{position:fixed;inset:0 0 auto;z-index:15;visibility:h
 .launch-badge{padding:.15rem .38rem;border-radius:.3rem;font-size:.7rem;font-weight:850;white-space:nowrap}
 .launch-done{background:#274744;color:#d4ffec}.launch-now{background:#ffdb49;color:#121b3b}
 @media(max-width:25rem){.launch-steps li{grid-template-columns:1.5rem minmax(0,1fr);column-gap:.45rem;row-gap:.24rem}.launch-badge{grid-column:2;justify-self:start}}
-/* What is SpaghettiKartTour? A checkerboard pennant and scenic course ribbon. */
+/* What is Spaghetti Kart Tour? A checkerboard pennant and scenic course ribbon. */
 #about.course-showcase{background:#fbfcff;padding:clamp(2.65rem,5vw,4.9rem) 0 1.5rem}
 #about.course-showcase::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--track-print) 0 0/244px 162px,#fbfcff}
 .course-showcase{--track-print:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='244' height='162' viewBox='0 0 244 162'%3E%3Cg fill='%23ecf0f6'%3E%3Cpath d='M12 43l25-12 13 24-24 13zM23 42l5 8 8-4-4-8zm13 4 4 8 8-4-4-8zm-8 4-8 4 4 8 8-4z' fill-rule='evenodd'/%3E%3Cpath d='M82 110l20-8 10 7-20 8zm12 13 20-8 10 7-20 8zm-24-25 20-8 10 7-20 8zM178 30l22-7 4 10-22 7zm13 14 22-7 4 10-22 7zM210 120l7-14 7 14 15 3-11 10 3 15-14-8-13 8 2-15-11-10zM28 121h25v5H28zm9-8h5v21h-5z'/%3E%3C/g%3E%3C/svg%3E")}
@@ -42,8 +42,6 @@ html.has-scroll-nav header{position:fixed;inset:0 0 auto;z-index:15;visibility:h
 .course-ribbon figure{position:relative;overflow:hidden;margin:0;min-width:0;height:clamp(11.5rem,25vw,27rem)}
 .course-ribbon figure+figure{border-inline-start:.15rem solid #fff}
 .course-ribbon svg{display:block;position:absolute;width:100%;height:100%;inset:0;transform:skewY(5deg) scale(1.14)}
-.course-ribbon figure:first-child figcaption{left:calc(2vw + .65rem)}
-.course-ribbon figcaption{position:absolute;z-index:1;top:.78rem;left:clamp(.45rem,2vw,1.7rem);padding:.28rem .52rem;background:#112246ee;color:#fff;font-size:clamp(.63rem,1.45vw,.89rem);line-height:1.2;font-weight:850;transform:skewY(5deg)}
 .course-mario{display:block;position:absolute;pointer-events:none;width:clamp(9rem,29vw,30rem);height:auto;right:clamp(1rem,13vw,13rem);bottom:0;filter:drop-shadow(0 .65rem .45rem #11224635)}
 #about .about-meta{width:min(72rem,calc(100% - 2.4rem));margin:auto;padding-block:.8rem;display:flex;flex-wrap:wrap;gap:.4rem 1.1rem;align-items:baseline;font-size:.91rem}
 #about .about-meta p{max-width:none;margin:0;color:var(--muted)}
@@ -55,42 +53,53 @@ footer .art-credit{color:#e8eeff}
  #about .course-lead p{padding-inline:1.2rem;max-width:38ch}
  .course-art{padding-bottom:3.8rem}
  .course-ribbon{width:108%;margin-inline:-4%;grid-template-columns:1.12fr 1fr 1fr}
- .course-ribbon figure:first-child figcaption{left:calc(4vw + .35rem)}
- .course-ribbon figcaption{max-width:calc(100% - .9rem)}
- .course-ribbon figure:last-child figcaption{max-width:calc(100% - 4vw - .7rem)}
  .course-mario{right:3%}
 }
+
+.course-ribbon{display:block;overflow:hidden}
+.course-reel{width:100%;display:flex}
+.course-frames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:0 0 100%;min-width:0}
+.course-caption{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.course-reel[data-motion]{width:200%;animation:course-slide 28s linear infinite;animation-play-state:paused}
+.course-reel[data-motion] .course-frames{flex-basis:50%}
+.course-reel[data-playing="true"]{animation-play-state:running}
+.course-motion{border:1px solid #bccde1;border-radius:.35rem;background:#fff;color:var(--blue);font:inherit;font-weight:800;padding:.34rem .65rem;cursor:pointer}
+.course-motion:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+@keyframes course-slide{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.course-reel[data-motion]{animation:none}.course-motion{display:none}}
 </style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
 <body id="top">
 <a href="#content" class="skip">Skip to content</a>
-<header><div class="wrap"><a class="mark" href="#top"><span class="flag" aria-hidden="true"></span>SpaghettiKartTour</a><nav aria-label="Main navigation"><a href="#about">About</a><a href="#roadmap">Launch</a><a href="#faq">FAQ</a></nav></div></header>
+<header><div class="wrap"><a class="mark" href="#top"><span class="flag" aria-hidden="true"></span>Spaghetti Kart Tour</a><nav aria-label="Main navigation"><a href="#about">About</a><a href="#roadmap">Launch</a><a href="#faq">FAQ</a></nav></div></header>
 <main id="content">
 <section class="hero" aria-labelledby="hero-title">
  <div class="cover-plate">
   <div class="cover-photo" aria-hidden="true"><img src="assets/classic/mario-jungle-race.jpg" alt="" width="1256" height="664" fetchpriority="high" decoding="async"></div>
   <div class="cover-wash" aria-hidden="true"></div>
-  <div class="wrap cover-title"><h1 id="hero-title" class="title">SpaghettiKart<span class="tour">Tour</span></h1><p>Classic kart racing. Built for touch.</p></div>
+  <div class="wrap cover-title"><h1 id="hero-title" class="title">Spaghetti Kart<span class="tour"> Tour</span></h1><p>Classic kart racing. Built for touch.</p></div>
  </div>
  <div class="action-bar"><div class="wrap"><div class="action-note">Android · In development</div><div class="btns"><a class="btn primary" href="#roadmap">See launch status</a><a class="btn" href="#about">About the game</a></div></div></div>
 </section>
 <section id="about" class="course-showcase" aria-labelledby="about-title">
  <span id="setup" class="legacy-anchor"></span>
- <h2 id="about-title" class="course-title">What is SpaghettiKartTour?</h2>
+ <h2 id="about-title" class="course-title">What is Spaghetti Kart Tour?</h2>
  <div class="course-lead">
   <div class="course-banner">Race the classics</div>
-  <p>Race Mario Kart 64’s original courses on Android with swipe steering, touch drifting, and no separate emulator.</p>
+  <p>Spaghetti Kart Tour runs natively on Android, with controls built for touch. Race Mario Kart 64’s original courses without a separate emulator.</p>
  </div>
  <div class="course-art">
-  <div class="course-ribbon" aria-label="Featured Mario Kart 64 courses">
-   <figure><svg viewBox="141 468 1120 598" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/mario-raceway.webp" width="1400" height="1179"/></svg><figcaption>Mario Raceway</figcaption></figure>
-   <figure><svg viewBox="141 458 1118 592" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/kalimari-desert.webp" width="1400" height="1156"/></svg><figcaption>Kalimari Desert</figcaption></figure>
-   <figure><svg viewBox="160 416 1070 618" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/koopa-troopa-beach.webp" width="1400" height="1137"/></svg><figcaption>Koopa Troopa Beach</figcaption></figure>
+  <div class="course-ribbon" role="group" aria-label="Featured Mario Kart 64 courses">
+   <div class="course-reel" id="course-reel"><div class="course-frames">
+   <figure><svg viewBox="141 468 1120 598" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/mario-raceway.webp" width="1400" height="1179"/></svg><figcaption class="course-caption">Mario Raceway</figcaption></figure>
+   <figure><svg viewBox="141 458 1118 592" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/kalimari-desert.webp" width="1400" height="1156"/></svg><figcaption class="course-caption">Kalimari Desert</figcaption></figure>
+   <figure><svg viewBox="160 416 1070 618" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/koopa-troopa-beach.webp" width="1400" height="1137"/></svg><figcaption class="course-caption">Koopa Troopa Beach</figcaption></figure>
+   </div></div>
   </div>
   <img class="course-mario" src="assets/courses/mario-kart.webp" alt="" width="720" height="686" loading="lazy" decoding="async">
  </div>
- <div class="about-meta"><p>Free and open source. Bring a ROM dump from your own legally acquired copy.</p><a href="https://github.com/JPLuker/SpaghettiKartTour">View source on GitHub ↗</a></div>
+ <div class="about-meta"><button type="button" class="course-motion" aria-controls="course-reel" hidden>Pause course slideshow</button><p>Free and open source. Bring a ROM dump from your own legally acquired copy.</p><a href="https://github.com/JPLuker/SpaghettiKartTour">View source on GitHub ↗</a></div>
 </section>
 <section id="roadmap" aria-labelledby="roadmap-title"><div class="wrap"><div class="section-track night-track" aria-hidden="true"><img src="assets/classic/toads-turnpike-pixel-finish.png" alt="" width="918" height="2048" loading="lazy" decoding="async"></div><div class="roadmap-copy"><h2 id="roadmap-title">Road to launch</h2>
 <p class="launch-status">Core racing is playable in testing. No public release date yet.</p>
@@ -104,11 +113,11 @@ footer .art-credit{color:#e8eeff}
 </ol>
 </div></div></section>
 <section id="faq"><div class="wrap columns"><div><h2>FAQ</h2></div><div><details><summary>Where can I download it?</summary><p>The public Android release isn’t out yet. The download will be posted here when it’s ready.</p></details>
-<details><summary>Is SpaghettiKartTour free?</summary><p>Yes. SpaghettiKartTour is completely free to download and play when it launches. You’ll still need a compatible ROM dump from your own legally acquired copy of Mario Kart 64.</p></details>
+<details><summary>Is Spaghetti Kart Tour free?</summary><p>Yes. Spaghetti Kart Tour is completely free to download and play when it launches. You’ll still need a compatible ROM dump from your own legally acquired copy of Mario Kart 64.</p></details>
 <details><summary>What do I need to play?</summary><p>An Android phone and a compatible ROM dump from your own legally acquired copy of Mario Kart 64. The current build supports the USA <code>.z64</code> dump. No ROM is included.</p></details>
 <details><summary>Will it work on my phone?</summary><p>Android phones are the first target. Supported versions and device requirements will be posted at launch.</p></details>
 <details><summary>Do I need a computer or emulator?</summary><p>No separate emulator is needed. Once you have your ROM dump, setup happens on your phone.</p></details>
-<details><summary>Can I play with a controller?</summary><p>No. SpaghettiKartTour on Android is designed for touch controls only.</p></details>
+<details><summary>Can I play with a controller?</summary><p>No. Spaghetti Kart Tour on Android is designed for touch controls only.</p></details>
 <details><summary>Can I play in portrait or landscape?</summary><p>Both orientations are planned for the Android release.</p></details>
 <details><summary>Can I play offline?</summary><p>The base game is designed for offline play after setup, with no account required.</p></details>
 <details><summary>Is it Mario Kart Tour?</summary><p>No. It’s a separate, unofficial fan project based on Mario Kart 64. Mario Kart Tour is an inspiration for the touch controls.</p></details>
@@ -118,6 +127,31 @@ footer .art-credit{color:#e8eeff}
 <footer><div class="wrap"><p>Unofficial fan project. Not affiliated with Nintendo. Course artwork: Nintendo, via the <a class="art-credit" href="https://www.mariowiki.com/Gallery:Mario_Kart_64#Course_artwork">Super Mario Wiki gallery</a>.</p></div></footer>
 <script>
 (() => {
+ const reel = document.querySelector(".course-reel");
+ const motionButton = document.querySelector(".course-motion");
+ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+ if (reel && motionButton) {
+   const duplicate = reel.firstElementChild.cloneNode(true);
+   duplicate.setAttribute("aria-hidden", "true");
+   reel.append(duplicate);
+   reel.dataset.motion = "";
+   let visible = !("IntersectionObserver" in window);
+   let paused = false;
+   const syncMotion = () => {
+     reel.dataset.playing = String(visible && !paused && !reduceMotion.matches);
+     motionButton.textContent = paused ? "Play course slideshow" : "Pause course slideshow";
+     motionButton.hidden = reduceMotion.matches;
+   };
+   if ("IntersectionObserver" in window) {
+     new IntersectionObserver(([entry]) => {
+       visible = entry.isIntersecting;
+       syncMotion();
+     }).observe(reel.parentElement);
+   }
+   motionButton.addEventListener("click", () => { paused = !paused; syncMotion(); });
+   reduceMotion.addEventListener("change", syncMotion);
+   syncMotion();
+ }
  const hero = document.querySelector(".hero");
  if (!hero) return;
  const root = document.documentElement;
