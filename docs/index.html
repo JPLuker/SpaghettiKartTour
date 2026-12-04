@@ -105,6 +105,13 @@ footer .art-credit{color:#e8eeff}
  .launch-art svg{width:100%;aspect-ratio:2.35}
  #faq .columns{grid-template-columns:1fr}
 }
+/* Frame the classic racing illustration for wide and narrow displays. */
+.cover-photo{inset:0 0 0 30%}
+.cover-photo img{inset:0;width:100%;height:100%;object-position:63% 52%;transform:none;filter:saturate(1.04)}
+@media(max-width:48rem){
+ .cover-photo{inset:30% 0 0}
+ .cover-photo img{object-position:67% 45%}
+}
 </style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
@@ -114,7 +121,7 @@ footer .art-credit{color:#e8eeff}
 <main id="content">
 <section class="hero" aria-labelledby="hero-title">
  <div class="cover-plate">
-  <div class="cover-photo" aria-hidden="true"><img src="assets/classic/mario-jungle-race.jpg" alt="" width="1256" height="664" fetchpriority="high" decoding="async"></div>
+  <div class="cover-photo" aria-hidden="true"><img src="assets/courses/mk64-racing-scene.webp" alt="" width="1000" height="627" fetchpriority="high" decoding="async"></div>
   <div class="cover-wash" aria-hidden="true"></div>
   <div class="wrap cover-title"><h1 id="hero-title" class="title">Spaghetti Kart<span class="tour"> Tour</span></h1><p>Classic kart racing. Built for touch.</p></div>
  </div>
@@ -167,7 +174,7 @@ footer .art-credit{color:#e8eeff}
 <details><summary>Can I race friends online?</summary><p>Not at launch. The first release focuses on single-player racing.</p></details>
 <details><summary>Is there an iPhone version?</summary><p>There’s no iPhone version announced. The project is focused on Android.</p></details></div></div></section>
 </main>
-<footer class="site-footer"><div class="wrap"><p>Unofficial fan project. Not affiliated with Nintendo. Course artwork: Nintendo, via the <a class="art-credit" href="https://www.mariowiki.com/Gallery:Mario_Kart_64#Course_artwork">Super Mario Wiki gallery</a>.</p></div></footer>
+<footer class="site-footer"><div class="wrap"><p>Unofficial fan project. Not affiliated with Nintendo. Scene and course artwork: Nintendo, via the <a class="art-credit" href="https://www.mariowiki.com/Gallery:Mario_Kart_64#Scenes">Super Mario Wiki gallery</a>.</p></div></footer>
 <script>
 (() => {
  const reel = document.querySelector(".course-reel");
