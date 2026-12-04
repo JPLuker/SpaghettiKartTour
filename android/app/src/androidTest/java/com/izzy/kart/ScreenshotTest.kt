@@ -171,6 +171,10 @@ class ScreenshotTest {
             }
             try {
                 SetupJob.update(SetupJob.State(SetupJob.Phase.EXTRACTING, 42))
+                // The screen follows the job from onResume (as when coming back
+                // to a running setup): pause and resume it so it shows this state.
+                scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+                scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
                 for ((label, orientation) in listOf("portrait" to android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
                         "landscape" to android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)) {
                     scenario.onActivity { it.requestedOrientation = orientation }
@@ -185,6 +189,18 @@ class ScreenshotTest {
                         bitmap.recycle()
                     }
                 }
+                // The job state is the test's own: put it back and check the
+                // screen really showed the Preparing state.
+                var shown = ""
+                scenario.onActivity { activity ->
+                    fun texts(v: View): List<String> = when (v) {
+                        is android.widget.TextView -> listOf(v.text.toString())
+                        is android.view.ViewGroup -> (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
+                        else -> emptyList()
+                    }
+                    shown = texts(activity.window.decorView).joinToString(" | ")
+                }
+                assertTrue("setup screen shows Preparing: $shown", "Preparing your game" in shown && "42%" in shown)
             } finally {
                 SetupJob.update(SetupJob.State(SetupJob.Phase.IDLE))
                 scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
