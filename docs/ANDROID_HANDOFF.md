@@ -3,6 +3,49 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Round of 2026-12-04 (branch `claude/hopeful-ramanujan-vo0m8l`, on top of `tour-controls`)
+
+Works through the Dec 3 Claude handoff (Pixel menu regression, course art, alpha checklist). **Not yet on a Pixel.**
+
+**P0, wrong layer behind the menus: root cause found and fixed.**
+- `Brand.menuFallback` sets a gradient shader on a shared `Paint`. A shader keeps the paint's *alpha*, and the
+  same function's stripe loop leaves that alpha at `0x0f` (6%). The first draw was opaque; every later draw of
+  the fallback was ~94% transparent, so the live engine surface (still rendering its stock GAME SELECT /
+  PLAYER SELECT / MAP SELECT) showed through. That's why each screen showed *its own* stock menu, and why
+  screens with a captured scene (opaque bitmap) looked right. It was not a cached capture or a load failure.
+  The emulator's landscape driver screenshot (near-black instead of navy) shows the same thing.
+- Fix: the fallback (and `skyFade`) start from an opaque paint. `ClassicMenuView` also paints an opaque navy
+  base before every non-pause screen, so nothing underneath can show even if a backdrop draws nothing.
+- `SceneStore`: an unreadable or tiny scene file is deleted (that file only) and the brand fallback is used;
+  the next race recaptures it. Saves, ROM data, settings and mods are not touched.
+- Late captures: a PixelCopy that completes after the starting grid is left is discarded (`sceneSerial`).
+- Regression: `MenuFallbackTest` (fallback opaque on repeated draws; title, Game Select, driver and cup
+  screens opaque on two passes in both orientations; a broken scene falls back and is removed).
+
+**P0, "2nd" after an apparent first: instrumented, not changed.**
+- The place readout (`render_objects.c`, `common_texture_hud_place[gGPCurrentRaceRankByPlayerId[...]]`)
+  and the points count-up (`menu_items.c`, `gGPCurrentRacePlayerIdByRank`) read the same arrays, which freeze
+  for a racer once `PLAYER_CINEMATIC_MODE` is set at the finish. No Android edit touches ranking or scoring.
+  So a display-vs-points mismatch isn't visible in the code; the likeliest explanation is MK64's own
+  finish order (path progress, not the visual line). Unconfirmed without a device run.
+- New logcat tag **`TourResult`** (always on, Grand Prix only, read-only): at player one's finish, the
+  committed rank, progress and top four; after the results count-up, points before → after.
+  Pixel step: `adb logcat -s TourResult` during a clear 1st, a clear 2nd and a close finish.
+  Expect +9 for 1st and +6 for 2nd, matching the shown place.
+
+**Race controls:** Drift and Reverse are `HudControlView`s: a translucent dark plate with a white rim and icon
+(Drift is a disc with a curved arrow and sparks; Reverse is a low pill with a backing-up arrow and label).
+They fill gold when pressed, and Reverse is dimmed until GO. Hit areas and positions are unchanged
+(Reverse 132×56 dp at the bottom-right corner, Drift 76 dp above it); the drawn plate is about 80% of the
+hit area. Pause keeps its existing HUD icon. There is no separate item button: items stay as flicks.
+
+**Layout:** portrait groups sit just above centre (was 60% down), headings centred in portrait, pause labels
+centred, lighter scrim (0x55) over captured scenes on driver/cup. Landscape stays one rule: left column,
+scenery right.
+
+**Not done this round:** no Pixel testing. The landscape/portrait balance, control contrast on bright and dark
+courses, the full four-race cup and the Time Trial records still need the device (list below).
+
 ## Where things stand (2026-12-03, late)
 
 This round works through `docs/ANDROID_HANDOFF_ADDENDUM_2026-12-03.md`.
