@@ -143,8 +143,12 @@ internal class TourUi(context: Context, private val host: Host) {
                 // the request while the results stay up, so a request can't be
                 // lost in the bridge's single goal slot.
                 host.raceNote(if (nextRequested) "Next Race tapped again" else "Next Race tapped, cup race ${state.cupRace + 1}")
-                nextRequested = true
-                nextSentAt = 0L
+                // The first tap sends at once; more taps ride the same request
+                // (resent at most every NEXT_RESEND_MS while the results stay up).
+                if (!nextRequested) {
+                    nextRequested = true
+                    nextSentAt = 0L
+                }
                 sendNextRace()
             } else {
                 host.press(S.A)
