@@ -37,6 +37,22 @@ declaration, fixed in `3350bb7`. Signed ARM64 debug APK: artifact `spaghetti-kar
 ([15804922227](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47256646649/artifacts/15804922227)),
 SHA-256 `92886fead167e161a810fe008408a93f441df923cfb3552f36c3d078e29e9c4d`, same debug cert. **Not on a Pixel yet.**
 
+**Latest build:** code `7dfcd9f`, which adds a cleaner Drift icon and names the cup when its art is
+missing. [Android Build run 47259076488](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47259076488)
+green: 24/24 emulator tests, host and JVM tests. Signed ARM64 debug APK: artifact `spaghetti-kart-debug-apk`
+([15806715071](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47259076488/artifacts/15806715071)),
+SHA-256 `784d69ab097c5c1a7f5dedcb6864ec6e1fb1d0e8ba18a4ae52be943cf1c0ce63`, same debug cert. The emulator
+screenshots in `docs/android-screenshots/` are from this run. They were decoded from the job log's
+`SHOT-BEGIN` blocks, which is a way to get them without downloading the artifact. They were reviewed:
+- the menus now sit on solid navy (the old landscape driver shot was near-black, which was this bug);
+- landscape uses a left column on every screen;
+- portrait groups are centred;
+- pause labels are centred;
+- Reverse is dimmed on the grid;
+- the cup card names the cup when there's no art.
+
+The emulator renders at a low density, so the controls look small there. Check their size on the Pixel.
+
 **Placement (2nd, then 3rd, after an apparent first): still unexplained, more logging.**
 - No Android change touches ranking or scoring. Place display, points and the trophy save all read the
   rank arrays frozen at the finish. `TourResult` now also logs `currentRank`, and the top four with lap,
