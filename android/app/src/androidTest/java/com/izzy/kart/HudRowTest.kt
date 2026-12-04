@@ -39,6 +39,9 @@ class HudRowTest {
         this[TourState.LAP] = 2
         this[TourState.TIME] = 59999
         this[TourState.PLACE] = place
+        // A banana held, so the item box is up and laid out like the other controls.
+        this[TourState.USABLE_ITEM] = TourState.ITEM_BANANA
+        this[TourState.ITEM_COUNT] = 1
     })
 
     @Test fun rowFitsAndMinimapIsLeft() {
@@ -70,6 +73,10 @@ class HudRowTest {
                 assertTrue("minimap at the left ($where): $mx", mx * width < 24 * dp)
                 assertTrue("minimap under the row ($where)", my * height >= lap.bottom)
                 // The item box is at the right edge, clear of the minimap's spot.
+                ui.root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                ui.root.layout(0, 0, width, height)
+                assertTrue("item box shown with a banana ($where)", ui.itemBoxShown)
                 val box = ui.itemBoxBounds()
                 assertTrue("item box at the right ($where)", box.left > width / 2)
                 // Not in a Grand Prix: no place.
