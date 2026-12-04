@@ -92,12 +92,15 @@ class FirstRunTest {
             }
             var screen = ""
             var retry = false
+            // Every ask below is for the one run setup is about to make: once
+            // it has started (and maybe already failed), they are answered.
+            val askedAt = SetupJob.runs
             ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
                 // A ROM is already imported: the screen carries on with it by itself.
                 val deadline = SystemClock.uptimeMillis() + 60_000
                 while (SetupJob.state.phase != SetupJob.Phase.FAILED && SystemClock.uptimeMillis() < deadline) {
                     // Asking again while it runs never starts a second job.
-                    scenario.onActivity { SetupService.start(it, null) }
+                    scenario.onActivity { SetupService.start(it, null, askedAt) }
                     SystemClock.sleep(100)
                 }
                 SystemClock.sleep(300)

@@ -61,21 +61,23 @@ class HudRowTest {
                     View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
                 ui.root.layout(0, 0, width, height)
                 ui.update(racing(2), true)
+                // As in the app: laid out again once the race shows the HUD and
+                // the item box (a hidden view has no size).
+                ui.root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                ui.root.layout(0, 0, width, height)
                 val (lap, place, time) = ui.hudRow()
                 assertTrue("place shown ($where)", !place.isEmpty)
                 assertTrue("LAP before the place ($where): $lap $place", lap.right <= place.left)
                 assertTrue("the place before TIME ($where): $place $time", place.right <= time.left)
                 assertTrue("TIME inside the screen ($where)", time.right <= width)
-                assertTrue("the place near the centre ($where)", kotlin.math.abs(place.centerX() - width / 2f) < width * 0.12f)
+                assertTrue("the place near the centre ($where): $place in $width", kotlin.math.abs(place.centerX() - width / 2f) < width * 0.12f)
                 assertTrue("LAP and TIME on one baseline ($where)", lap.top == time.top && place.top == lap.top)
                 // The minimap's spot: left edge, under the row, left half.
                 val (mx, my) = minimap!!
                 assertTrue("minimap at the left ($where): $mx", mx * width < 24 * dp)
                 assertTrue("minimap under the row ($where)", my * height >= lap.bottom)
                 // The item box is at the right edge, clear of the minimap's spot.
-                ui.root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
-                ui.root.layout(0, 0, width, height)
                 assertTrue("item box shown with a banana ($where)", ui.itemBoxShown)
                 val box = ui.itemBoxBounds()
                 assertTrue("item box at the right ($where)", box.left > width / 2)

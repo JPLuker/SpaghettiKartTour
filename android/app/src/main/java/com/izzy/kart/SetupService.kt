@@ -226,11 +226,15 @@ class SetupService : Service() {
         /** Never hold the phone awake longer than this, whatever happens. */
         private const val WAKE_LIMIT_MS = 30 * 60 * 1000L
 
-        /** Starts the job, checking [rom] first if given. Does nothing if one is running. */
-        fun start(context: Context, rom: Uri?) {
+        /**
+         * Starts the job, checking [rom] first if given. Does nothing if one is
+         * running, or if a run has been claimed since run [askedAtRun] (the
+         * ask has had its answer).
+         */
+        fun start(context: Context, rom: Uri?, askedAtRun: Int = SetupJob.runs) {
             if (SetupJob.running) return
             val intent = Intent(context, SetupService::class.java)
-            intent.putExtra(EXTRA_ASKED_AT_RUN, SetupJob.runs) // see onStartCommand
+            intent.putExtra(EXTRA_ASKED_AT_RUN, askedAtRun) // see onStartCommand
             if (rom != null) {
                 intent.putExtra(EXTRA_ROM, rom)
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
