@@ -435,7 +435,7 @@ internal class TourUi(context: Context, private val host: Host) {
         stateListAnimator = null
     }
 
-    private companion object {
+    internal companion object {
         const val PAUSE_SIZE = 52
         const val NEXT_RESEND_MS = 500L
         const val BANNER_STAGING_MS = 900L
