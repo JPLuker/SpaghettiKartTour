@@ -62,7 +62,14 @@ enum TourSlot {
     // Grand Prix results, by this race's finishing order: TOUR_STANDING_FIELDS
     // values per place (character, flags, points this race, cup total).
     TOUR_SLOT_STANDINGS,
-    TOUR_SLOT_COUNT = TOUR_SLOT_STANDINGS + 8 * 4
+    // Player one's item box (TourUi's item control): what can still be used,
+    // counting what has already been put out (orbiting triple shells, a
+    // trailing banana bunch), how many of it are left (0: one, or not known),
+    // and whether the item roulette is spinning.
+    TOUR_SLOT_USABLE_ITEM = TOUR_SLOT_STANDINGS + 8 * 4,
+    TOUR_SLOT_ITEM_COUNT,
+    TOUR_SLOT_ITEM_ROLLING,
+    TOUR_SLOT_COUNT
 };
 
 #define TOUR_STANDING_FIELDS 4

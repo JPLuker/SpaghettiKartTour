@@ -3,14 +3,11 @@
 // SpaghettiKartTour (Android): where the race minimap goes. Pure, host-tested
 // (android/tests/tour_minimap_test.c).
 //
-// Landscape keeps the stock 0-240 canvas height and anchors the minimap to the
-// right edge, which put it right behind the Drift button (Reverse below it).
-// There it is lifted as a whole (map, finish line and racer dots) until its
-// bottom clears the bottom-right control cluster, whose top Android reports as
-// the safe bottom fraction. Portrait is left alone: the portrait 2D layout
-// already moves the tagged group above that band. On the results the minimap
-// is hidden in both orientations: the place, standings and the Next Race and
-// Back controls need that space.
+// With the app's layout the minimap goes to the left, under Pause and LAP
+// (tour_minimap_place). Without it (before the app has reported a spot),
+// landscape lifts the right-edge minimap clear of the bottom-right controls
+// (tour_minimap_y). On the results the minimap is hidden in both orientations:
+// the app's results need that space.
 
 #define TOUR_MINIMAP_HIDDEN (-1000)
 #define TOUR_MINIMAP_CANVAS_H 240.0f
@@ -43,21 +40,39 @@ static inline int tour_minimap_y(int y, int height, float safeTop, float safeBot
     return (int) moved;
 }
 
-// Landscape only: the app's item box (TourUi.kt) sits at the right safe edge,
-// just above Drift, where the lifted minimap would be. The minimap moves left
-// until its right edge clears the box's left edge, keeping its height.
+// The minimap at the left (TourUi.kt reserves its spot under Pause and LAP;
+// the right edge belongs to Item, Drift and Reverse). Map, finish line and
+// racer dots share the centre this returns, so they move together.
 //
-// x: the stock centre (0-320, drawn from the right edge); width: the map's
-// width in canvas units; itemLeft: the box's left edge as a fraction of the
-// window's width, negative when there is no box; aspect: window width/height.
-// The minimap is drawn right-edge anchored: canvas x + (240 * aspect - 320) / 2.
-static inline int tour_minimap_x(int x, int width, float itemLeft, float aspect, int wide) {
-    if (!wide || itemLeft < 0.0f || itemLeft > 1.0f) {
-        return x;
+// width/height: the map in canvas units; left/top: where the app wants the
+// map's top-left corner, as fractions of the window (negative: stock place);
+// aspect: window width/height; safeTop: the window fraction the portrait
+// layout keeps clear at the top. Writes the centre to *x / *y in the stock
+// coordinates the game draws the map from, and returns 1 (0: stock place).
+//
+// Portrait (narrower than 4:3): tagged groups are fitted to the width (canvas
+// 0-320 across the window) and a TOP group's canvas y 0 meets the safe top
+// edge, one canvas unit being width/320 pixels. Landscape: the stock 240-high
+// canvas spans the window's height, and the map is drawn right-edge anchored
+// (screen x = canvas x + 120 * aspect - 160, the window's left edge being
+// canvas 160 - 120 * aspect).
+// Nearest whole unit, for negative values too (landscape x can be < 0).
+static inline int tour_minimap_round(float v) {
+    return v >= 0.0f ? (int) (v + 0.5f) : -(int) (-v + 0.5f);
+}
+
+static inline int tour_minimap_place(int width, int height, float left, float top, float aspect, float safeTop,
+                                     int* x, int* y) {
+    if (left < 0.0f || top < 0.0f || left > 1.0f || top > 1.0f || !(aspect > 0.1f)) {
+        return 0;
     }
-    const float limit = 320.0f - TOUR_MINIMAP_CANVAS_H * aspect * (1.0f - itemLeft) - TOUR_MINIMAP_GAP - width * 0.5f;
-    if ((float) x <= limit) {
-        return x;
+    if (aspect < 4.0f / 3.0f) {
+        *x = tour_minimap_round(left * 320.0f + width * 0.5f);
+        *y = tour_minimap_round((top - safeTop) * 320.0f / aspect + height * 0.5f);
+    } else {
+        *x = tour_minimap_round(320.0f - TOUR_MINIMAP_CANVAS_H * aspect + left * TOUR_MINIMAP_CANVAS_H * aspect +
+                                width * 0.5f);
+        *y = tour_minimap_round(top * TOUR_MINIMAP_CANVAS_H + height * 0.5f);
     }
-    return (int) limit;
+    return 1;
 }

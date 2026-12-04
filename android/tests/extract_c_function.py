@@ -18,7 +18,8 @@ def extract(path, name):
     lines = open(path, encoding="utf-8").read().split("\n")
     sig = re.compile(r"^(static\s+)?(inline\s+)?[A-Za-z_][\w\s\*:]*\b" + re.escape(name) + r"\s*\(")
     for i, line in enumerate(lines):
-        if sig.match(line) and not line.rstrip().endswith(";"):
+        code = line.split("//")[0].rstrip()  # a prototype may carry a trailing comment
+        if sig.match(line) and not code.endswith(";"):
             for j in range(i, len(lines)):
                 if lines[j].startswith("}"):
                     return '#line %d "%s"\n' % (i + 1, path) + "\n".join(lines[i:j + 1]) + "\n"

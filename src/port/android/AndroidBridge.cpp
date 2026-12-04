@@ -282,6 +282,15 @@ JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setItemBox(JNIEnv*, jobje
     gTourItemBox[0] = left; // last: the game reads it to decide
 }
 
+extern float gTourMinimap[2]; // TourMenu.c
+
+// Where the minimap's top-left goes (TourUi.kt), as fractions of the window;
+// a negative left puts it back where the game draws it.
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setMinimapSpot(JNIEnv*, jobject, jfloat left, jfloat top) {
+    gTourMinimap[1] = top;
+    gTourMinimap[0] = left; // last: the game reads it to decide
+}
+
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setRaceDiagnostics(JNIEnv*, jobject, jboolean enabled) {
     gTourDiagEnabled = enabled ? 1 : 0;
 }

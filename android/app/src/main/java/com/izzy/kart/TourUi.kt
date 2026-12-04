@@ -45,6 +45,8 @@ internal class TourUi(context: Context, private val host: Host) {
         fun skipScenery() {}
         /** The item box's place, as fractions of the screen; the game draws its item window there. */
         fun itemBoxPlaced(left: Float, top: Float, right: Float, bottom: Float) {}
+        /** Where the game's minimap goes (its top-left), as fractions of the screen. */
+        fun minimapPlaced(left: Float, top: Float) {}
         val raceDiagnostics: Boolean get() = false
         /** Space the race HUD should leave clear at each edge, in pixels of a [width]x[height] screen. */
         fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float)
@@ -104,8 +106,8 @@ internal class TourUi(context: Context, private val host: Host) {
     private val resultsShare = chip(context, "Share Race Log")
     private val resultsOptions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var shownOptions = -1
-    /** NEXT RACE was tapped on this results screen. */
-    private var nextRequested = false
+    /** When NEXT RACE was last tapped (0: not on these results). */
+    private var nextTappedAt = 0L
     private var shownCursor = -1
     private var state = TourState(IntArray(0))
     private val menus = ClassicMenuView(context, host)
@@ -153,21 +155,15 @@ internal class TourUi(context: Context, private val host: Host) {
         genericLayer.addView(genericBack, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
         // Results: one obvious way on, and Time Trials' end menu as direct taps.
         resultsNext.setOnClickListener {
-            if (state.mode == S.GRAND_PRIX && state.resultsPhase == S.RESULTS_ADVANCING) return@setOnClickListener
             if (state.mode == S.GRAND_PRIX) {
-                // A direct action: the game moves on as soon as its results are
-                // ready (TourMenu.c, next_race_step), exactly once however often
-                // it is asked. The label says so at once, and refresh() repeats
-                // the request while the results stay up, so a request can't be
-                // lost in the bridge's single goal slot.
-                host.raceNote(if (nextRequested) "Next Race tapped again" else "Next Race tapped, cup race ${state.cupRace + 1}")
-                // The first tap sends at once; more taps ride the same request
-                // (resent at most every NEXT_RESEND_MS while the results stay up).
-                if (!nextRequested) {
-                    nextRequested = true
-                    nextSentAt = 0L
-                }
-                sendNextRace()
+                // Only ever shown when the game's results wait for the player
+                // (RESULTS_READY), so this one tap moves on at once (TourMenu.c,
+                // next_race_tap). Nothing is queued or repeated.
+                if (state.resultsPhase != S.RESULTS_READY || nextTappedAt != 0L) return@setOnClickListener
+                nextTappedAt = SystemClock.uptimeMillis()
+                host.raceNote("Next Race tapped, cup race ${state.cupRace + 1}")
+                host.goal(S.GOAL_NEXT_RACE, 0)
+                resultsNext.visibility = View.GONE
             } else {
                 host.press(S.A)
             }
@@ -229,26 +225,55 @@ internal class TourUi(context: Context, private val host: Host) {
         hud.timeRight = (width - insets.right - m).toFloat()
         hud.invalidate()
         banner.bannerTop = (top + size + dp(14)).toFloat()
-        // The game's top group starts below the row; the bottom group (place,
-        // minimap, speedometer) stays above Drift and Reverse, and in portrait
-        // above the item box too. In landscape the box is beside the lifted
-        // minimap instead (TourMinimap.h, tour_minimap_x): there is no height
-        // to stack them.
+        // The minimap at the left, under Pause and LAP (TourMinimap.h): the
+        // right edge is Item, Drift and Reverse's.
+        host.minimapPlaced(left / width.toFloat(), (top + size + dp(MINIMAP_GAP)) / height.toFloat())
+        // The game's bottom group (speedometer) stays above the right column.
         val portrait = height > width
         val cluster = dp(REVERSE_H + CLUSTER_GAP + DRIFT)
-        val clear = cluster + if (portrait) dp(ITEM_GAP + ITEM_H) else 0
+        val clear = cluster + if (portrait) itemGap + itemH else 0
         host.safeArea(top + size + dp(6), insets.bottom + m + clear + dp(8), insets.left,
             insets.right, width, height, -1f)
         // The item window is drawn by the game where the box is.
         val boxRight = width - (insets.right + m)
-        val boxBottom = height - (insets.bottom + m + cluster + dp(ITEM_GAP))
-        host.itemBoxPlaced((boxRight - dp(ITEM_W)) / width.toFloat(), (boxBottom - dp(ITEM_H)) / height.toFloat(),
+        val boxBottom = height - (insets.bottom + m + cluster + itemGap)
+        host.itemBoxPlaced((boxRight - itemW) / width.toFloat(), (boxBottom - itemH) / height.toFloat(),
             boxRight / width.toFloat(), boxBottom / height.toFloat())
         coach.place(top + size + dp(12), width - dp(32))
     }
 
-    /** Reverse in the safe bottom-right corner, Drift above it, the swipe area to Drift's left. */
+    // The item box's size and its gap above Drift, in pixels (placeControls).
+    private var itemW = 0
+    private var itemH = 0
+    private var itemGap = 0
+
+    /**
+     * The right column, bottom up: Reverse in the safe bottom-right corner,
+     * Drift above it (the swipe area to Drift's left), the item box on top.
+     * Portrait has the height for the full-size box; landscape has its own,
+     * smaller box and gap, fitted to the height left under the top row so it
+     * never reaches Pause, LAP or TIME.
+     */
     private fun placeControls(m: Int) {
+        val portrait = root.height >= root.width
+        itemGap = dp(if (portrait) ITEM_GAP else ITEM_GAP_LANDSCAPE)
+        itemW = dp(if (portrait) ITEM_W else ITEM_W_LANDSCAPE)
+        itemH = dp(if (portrait) ITEM_H else ITEM_H_LANDSCAPE)
+        if (!portrait && root.height > 0) {
+            val room = root.height - (insets.top + m + dp(PAUSE_SIZE) + dp(MINIMAP_GAP)) - (insets.bottom + m) -
+                dp(REVERSE_H + CLUSTER_GAP + DRIFT) - itemGap
+            if (room < itemH) {
+                itemH = maxOf(room, dp(ITEM_H_MIN))
+                itemW = itemH * ITEM_W / ITEM_H
+            }
+        }
+        (itemBox.layoutParams as? FrameLayout.LayoutParams)?.let {
+            if (it.width != itemW || it.height != itemH) {
+                it.width = itemW
+                it.height = itemH
+                itemBox.layoutParams = it
+            }
+        }
         fun set(view: View, bottom: Int, right: Int) {
             val lp = view.layoutParams as FrameLayout.LayoutParams
             if (lp.bottomMargin != bottom || lp.rightMargin != right) {
@@ -262,7 +287,7 @@ internal class TourUi(context: Context, private val host: Host) {
         set(reverseButton, bottom, right)
         set(driftButton, bottom + dp(REVERSE_H + CLUSTER_GAP), right + dp((REVERSE_W - DRIFT) / 2))
         set(driftZone, bottom + dp(REVERSE_H + CLUSTER_GAP), right + dp((REVERSE_W - DRIFT) / 2 + DRIFT + ZONE_GAP))
-        set(itemBox, bottom + dp(REVERSE_H + CLUSTER_GAP + DRIFT + ITEM_GAP), right)
+        set(itemBox, bottom + dp(REVERSE_H + CLUSTER_GAP + DRIFT) + itemGap, right)
     }
 
     /** The swipe-drift area, in root coordinates (for tests). */
@@ -274,6 +299,12 @@ internal class TourUi(context: Context, private val host: Host) {
     internal fun driftButtonBounds(): Rect = Rect().also { driftButton.getHitRect(it) }
     internal fun itemBoxBounds(): Rect = Rect().also { itemBox.getHitRect(it) }
     internal val itemBoxShown get() = itemBox.visibility == View.VISIBLE
+    internal val itemCount get() = itemBox.count
+    /** The top row's laid-out panels (for tests): LAP, place, TIME. */
+    internal fun hudRow(): Triple<android.graphics.RectF, android.graphics.RectF, android.graphics.RectF> {
+        hud.layoutRow()
+        return Triple(hud.lapRect, hud.placeRect, hud.timeRect)
+    }
     internal val revShown get() = revButton.visibility == View.VISIBLE
 
     fun hideAll() {
@@ -306,15 +337,6 @@ internal class TourUi(context: Context, private val host: Host) {
 
     /** The game has reached its first menu since the app started. */
     private var startedUp = false
-
-    private var nextSentAt = 0L
-    /** Next Race's request, sent at most every [NEXT_RESEND_MS] while the results are up. */
-    private fun sendNextRace() {
-        val now = SystemClock.uptimeMillis()
-        if (nextSentAt != 0L && now - nextSentAt < NEXT_RESEND_MS) return
-        nextSentAt = now
-        host.goal(S.GOAL_NEXT_RACE, 0)
-    }
 
     fun itemGesture(direction: Int) = coach.itemGesture(direction)
 
@@ -362,7 +384,8 @@ internal class TourUi(context: Context, private val host: Host) {
         // until the first countdown light: LAP and TIME wait; Pause stays.
         val stockIntro = race && next.mode == S.GRAND_PRIX && !next.practice && !next.started && next.lights == 0
         hud.visibility = visible(race && !stockIntro)
-        if (race) hud.set(next.lap, next.time, next.lapTime)
+        if (race) hud.set(next.lap, next.time, next.lapTime,
+            if (next.mode == S.GRAND_PRIX && !next.practice) next.place else 0)
         updateBanner(next, race)
         unlockToast.allowed = screen != S.RACE && screen != S.PAUSED
         unlockToast.topInset = insets.top + dp(12)
@@ -373,8 +396,13 @@ internal class TourUi(context: Context, private val host: Host) {
         // area keeps its own place even when the button is off.
         driftButton.visibility = visible(driving && host.driftButton)
         driftZone.visibility = visible(driving && host.driftSwipe)
-        itemBox.visibility = visible(driving)
-        itemBox.armed = driving && next.heldItem != 0
+        // The item control is there while something can still be used (orbiting
+        // triple shells and a trailing bunch included) or the roulette spins,
+        // and takes touches only when there is something to use.
+        val usable = next.usableItem != 0
+        itemBox.visibility = visible(driving && (usable || next.itemRolling))
+        itemBox.armed = driving && usable
+        itemBox.count = if (driving && usable) next.itemCount else 0
         genericLayer.visibility = visible(screen == S.OTHER || screen == S.RESULTS)
         updateResults(next, screen, grandPrixResults, phase, options)
         resultsShare.visibility = visible(screen == S.RESULTS && host.raceDiagnostics)
@@ -397,19 +425,18 @@ internal class TourUi(context: Context, private val host: Host) {
     }
 
     /**
-     * Results controls. Grand Prix: NEXT RACE can be tapped from the moment
-     * the race ends; the tap is remembered and the game moves on once, when
-     * its scoreboard is ready (TourMenu.c). The button only says LOADING once
-     * the game has actually started moving on. A lost race gets RETRY and
-     * QUIT CUP, the game's own two choices. Time Trials: its end menu as taps.
+     * Results controls. Grand Prix: no button while the game finishes the race
+     * and counts the points (it does both on its own); NEXT RACE (CONTINUE
+     * after the cup's last race) appears only once the game's results wait for
+     * the player, and one tap moves on. A lost race gets RETRY and QUIT CUP,
+     * the game's own two choices. Time Trials: its end menu as taps.
      */
     private fun updateResults(next: TourState, screen: Int, grandPrixResults: Boolean, phase: Int, options: Int) {
         val lost = phase == S.RESULTS_LOST
-        val advancing = phase == S.RESULTS_ADVANCING
-        if (screen != S.RESULTS && nextRequested) nextRequested = false
-        // Resent while waiting, in case one was lost in the bridge's single
-        // goal slot; never once the game is moving on.
-        if (nextRequested && !advancing) sendNextRace()
+        val ready = phase == S.RESULTS_READY
+        // A tap is offered again only if, a moment later, the game is somehow
+        // still waiting on the same results (the tap never reached it).
+        if (!ready || SystemClock.uptimeMillis() - nextTappedAt > NEXT_REOFFER_MS) nextTappedAt = 0L
 
         // The app's own results once the game's scoreboard is up; during the
         // finish camera the race itself stays on screen.
@@ -427,22 +454,13 @@ internal class TourUi(context: Context, private val host: Host) {
             resultsView.show(next)
         }
 
-        resultsNext.visibility = visible(if (grandPrixResults) !lost else screen == S.RESULTS && options == 0)
-        val waiting = grandPrixResults && (phase == S.RESULTS_FINISHING || phase == S.RESULTS_COUNTING)
-        resultsNext.label = when {
-            advancing -> "LOADING…"
-            next.mode == S.GRAND_PRIX && next.cupRace < 3 -> "NEXT RACE"
-            else -> "CONTINUE"
-        }
-        resultsNext.sub = when {
-            !waiting -> null
-            nextRequested -> "Starts when the points are in"
-            phase == S.RESULTS_FINISHING -> "Race finishing"
-            else -> "Counting points"
-        }
-        resultsNext.style = if (waiting || advancing) UiKit.Style.LIGHT else UiKit.Style.PRIMARY
-        resultsNext.isEnabled = !advancing
-        resultsNext.contentDescription = listOfNotNull(resultsNext.label, resultsNext.sub).joinToString(", ")
+        resultsNext.visibility = visible(
+            if (grandPrixResults) ready && nextTappedAt == 0L else screen == S.RESULTS && options == 0)
+        resultsNext.label = if (next.mode == S.GRAND_PRIX && next.cupRace < 3) "NEXT RACE" else "CONTINUE"
+        resultsNext.sub = null
+        resultsNext.style = UiKit.Style.PRIMARY
+        resultsNext.isEnabled = true
+        resultsNext.contentDescription = resultsNext.label
 
         resultsOptions.visibility = visible(options != 0)
         if (options != shownOptions || next.resultCursor != shownCursor || lost != shownLost) {
@@ -593,7 +611,7 @@ internal class TourUi(context: Context, private val host: Host) {
 
     internal companion object {
         const val PAUSE_SIZE = 52
-        const val NEXT_RESEND_MS = 500L
+        const val NEXT_REOFFER_MS = 1500L
         const val BANNER_STAGING_MS = 900L
         /** Stand-in snapshot while the game starts: the branded intro screen. */
         private val STARTING = TourState(IntArray(TourState.SLOT_COUNT).also { it[TourState.SCREEN] = S.INTRO })
@@ -608,6 +626,13 @@ internal class TourUi(context: Context, private val host: Host) {
         const val ITEM_W = 136
         const val ITEM_H = 108
         const val ITEM_GAP = 18
+        // Landscape's own: a little smaller, closer to Drift.
+        const val ITEM_W_LANDSCAPE = 126
+        const val ITEM_H_LANDSCAPE = 100
+        const val ITEM_GAP_LANDSCAPE = 12
+        const val ITEM_H_MIN = 80
+        /** Below the top row, to the minimap's top edge. */
+        const val MINIMAP_GAP = 12
         // Results actions, in dp.
         const val NEXT_W = 260
         const val NEXT_H = 76

@@ -1,5 +1,6 @@
-// Host test for TourNextRace.h: one NEXT RACE tap advances exactly once, at
-// the results' last step, however early or often it's tapped.
+// Host test for TourNextRace.h: NEXT RACE is offered only when one tap can
+// move on, a tap then acts at once and exactly once, and a tap at any other
+// moment is ignored rather than remembered.
 #include <stdio.h>
 #include <stdlib.h>
 #include "../../src/port/android/TourNextRace.h"
@@ -7,93 +8,68 @@
 static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { printf("FAIL: %s\n", msg); failures++; } } while (0)
 
-// A tiny model of TourMenu.c's loop: pending flag + decide + apply.
-typedef struct { int pending, advances, state, hasItem, possible, ready; } Sim;
+// TourMenu.c in miniature: the results item, the tap, and what the app shows.
+typedef struct { int state, hasItem, possible, ready, advanced, advances; } Sim;
 
-static void tap(Sim* s) { if (s->possible) s->pending = 1; }
-
-static void frame(Sim* s) {
-    switch (tour_next_race_decide(s->pending, s->possible, s->hasItem, s->state, s->ready)) {
-        case TOUR_NEXT_ADVANCE: s->advances++; s->state = 12; s->pending = 0; break;
-        case TOUR_NEXT_DROP: s->pending = 0; break;
-        default: break;
-    }
+static int phase(const Sim* s) {
+    return tour_results_phase(s->possible, 0, !s->hasItem && s->possible, s->hasItem, s->state, s->ready, s->advanced);
 }
+// TourUi.updateResults: the button is there only at READY.
+static int button_shown(const Sim* s) { return phase(s) == TOUR_RESULTS_READY; }
 
-// The stock results walk: no item during the finish camera, then states 0..11.
-static void results_sequence(Sim* s, int tapAtStep, int extraTaps) {
-    int step = 0;
-    s->hasItem = 0;
-    for (int f = 0; f < 30; f++, step++) { if (step == tapAtStep) { tap(s); for (int i = 0; i < extraTaps; i++) tap(s); } frame(s); }
-    s->hasItem = 1;
-    for (int st = 0; st <= 11; st++) {
-        s->state = st;
-        for (int f = 0; f < 10; f++, step++) {
-            if (step == tapAtStep) { tap(s); for (int i = 0; i < extraTaps; i++) tap(s); }
-            frame(s);
-            if (s->state == 12) return;
-        }
-    }
+static int tap(Sim* s) {
+    int r = tour_next_race_tap(s->possible, s->hasItem, s->state, s->ready, s->advanced);
+    if (r == TOUR_NEXT_ACT) { s->state = 12; s->advanced = 1; s->advances++; }
+    return r;
 }
 
 int main(void) {
-    // Tapped during the finish camera, mid-count, and at the last step; with repeated taps.
-    int taps[] = { 0, 15, 45, 90, 125 };
-    for (unsigned i = 0; i < sizeof taps / sizeof taps[0]; i++) {
-        for (int extra = 0; extra <= 5; extra += 5) {
-            Sim s = { 0, 0, 0, 1, 1, 1 }; // the scoreboard is up
-            results_sequence(&s, taps[i], extra);
-            char msg[96];
-            snprintf(msg, sizeof msg, "tap at step %d (+%d taps) advances exactly once", taps[i], extra);
-            CHECK(s.advances == 1, msg);
-            CHECK(s.pending == 0, "nothing left queued after the advance");
-            // Frames after the advance do nothing more, even with more taps.
-            tap(&s); frame(&s); frame(&s);
-            CHECK(s.advances == 1, "no second advance once the game has moved on");
-        }
-    }
-    // Never tapped: never advances.
-    { Sim s = { 0, 0, 0, 0, 1, 1 }; results_sequence(&s, -1, 0); CHECK(s.advances == 0, "no tap, no advance"); }
-    // The stock gate closed at state 11: wait, then go when it opens.
-    { Sim s = { 1, 0, 11, 1, 1, 0 }; frame(&s); CHECK(s.advances == 0 && s.pending, "waits for D_800DDB24");
-      s.ready = 1; frame(&s); CHECK(s.advances == 1, "goes when the gate opens"); }
-    // Leaving the results (quit, Time Trials, practice) forgets the request.
-    { Sim s = { 1, 0, 5, 1, 0, 1 }; frame(&s); CHECK(s.pending == 0 && s.advances == 0, "dropped when not possible"); }
-    // A tap when results aren't up isn't remembered.
-    { Sim s = { 0, 0, 0, 0, 0, 1 }; tap(&s); CHECK(s.pending == 0, "no request outside GP results"); }
-    // Already past state 11 (stock A got there first): dropped, no double advance.
-    { Sim s = { 1, 0, 13, 1, 1, 1 }; frame(&s); CHECK(s.pending == 0 && s.advances == 0, "dropped past the last step"); }
-
-    // What the results screen shows (tour_results_phase): LOADING only once the
-    // game is really moving on, never while it is still counting.
-    {
-        // grandPrix, lostMenu, raceCard, board, boardState, ready, advanced
-        CHECK(tour_results_phase(0, 0, 0, 1, 11, 1, 0) == TOUR_RESULTS_NONE, "not Grand Prix: nothing");
-        CHECK(tour_results_phase(1, 0, 0, 0, 0, 0, 0) == TOUR_RESULTS_FINISHING, "finish camera");
-        CHECK(tour_results_phase(1, 0, 1, 0, 0, 0, 0) == TOUR_RESULTS_COUNTING, "race card up: counting");
+    // A whole stock walk, with a tap attempted on every frame of every step:
+    // nothing happens until state 11, where the first tap moves on, once.
+    for (int ready = 0; ready <= 1; ready++) {
+        Sim s = { 0, 0, 1, 1, 0, 0 };
+        int shownBefore11 = 0, actedBefore11 = 0;
+        for (int f = 0; f < 20; f++) { if (button_shown(&s)) shownBefore11 = 1; if (tap(&s) == TOUR_NEXT_ACT) actedBefore11 = 1; }
+        s.hasItem = 1;
         for (int st = 0; st < 11; st++) {
-            CHECK(tour_results_phase(1, 0, 1, 1, st, 1, 0) == TOUR_RESULTS_COUNTING, "scoreboard before state 11: counting");
-        }
-        CHECK(tour_results_phase(1, 0, 1, 1, 11, 0, 0) == TOUR_RESULTS_COUNTING, "state 11 before its gate: still counting");
-        CHECK(tour_results_phase(1, 0, 1, 1, 11, 1, 0) == TOUR_RESULTS_READY, "state 11 with the gate open: ready");
-        CHECK(tour_results_phase(1, 0, 1, 1, 11, 1, 1) == TOUR_RESULTS_ADVANCING, "acted on: advancing");
-        CHECK(tour_results_phase(1, 0, 1, 1, 12, 0, 0) == TOUR_RESULTS_ADVANCING, "past state 11: advancing");
-        CHECK(tour_results_phase(1, 1, 0, 0, 0, 0, 0) == TOUR_RESULTS_LOST, "lose menu: lost");
-        // An early tap through a whole stock walk: ADVANCING appears only after READY.
-        Sim s = { 0, 0, 0, 1, 1, 1 }; // the scoreboard is up
-        int sawReady = 0, advancingBeforeReady = 0, advanced = 0;
-        tap(&s);
-        for (int st = 0; st <= 13 && !advanced; st++) {
             s.state = st;
-            int phase = tour_results_phase(1, 0, 1, 1, s.state, s.ready, s.advances > 0);
-            if (phase == TOUR_RESULTS_READY) sawReady = 1;
-            if (phase == TOUR_RESULTS_ADVANCING && !sawReady) advancingBeforeReady = 1;
-            frame(&s);
-            if (s.advances) advanced = 1;
+            for (int f = 0; f < 5; f++) {
+                if (button_shown(&s)) shownBefore11 = 1;
+                if (tap(&s) != TOUR_NEXT_NOT_READY) actedBefore11 = 1;
+            }
         }
-        CHECK(sawReady && !advancingBeforeReady, "an early tap shows LOADING only once the game moves on");
-        CHECK(s.advances == 1, "and it moves on exactly once");
+        CHECK(!shownBefore11, "no NEXT RACE during the finish and the points count");
+        CHECK(!actedBefore11 && s.advances == 0, "an early tap does nothing and is not remembered");
+        s.state = 11;
+        s.ready = ready;
+        if (!ready) {
+            CHECK(!button_shown(&s) && tap(&s) == TOUR_NEXT_NOT_READY, "state 11 before its gate: no button, tap ignored");
+            s.ready = 1;
+        }
+        CHECK(s.advances == 0, "still nothing queued when the results get there");
+        CHECK(button_shown(&s), "NEXT RACE appears at state 11");
+        CHECK(tap(&s) == TOUR_NEXT_ACT && s.advances == 1, "one tap moves on");
+        CHECK(!button_shown(&s) && phase(&s) == TOUR_RESULTS_ADVANCING, "the button goes once the game moves on");
+        for (int i = 0; i < 10; i++) CHECK(tap(&s) == TOUR_NEXT_ALREADY, "more taps are ignored");
+        s.state = 13;
+        CHECK(tap(&s) == TOUR_NEXT_ALREADY && s.advances == 1, "exactly one advance");
     }
+    // No tap: the results wait at state 11 (the stock game waits for A too).
+    { Sim s = { 11, 1, 1, 1, 0, 0 }; for (int f = 0; f < 1000; f++) CHECK(button_shown(&s), "waits with the button up"); }
+    // Not Grand Prix results (practice, Time Trials, racing, quitting): ignored.
+    { Sim s = { 11, 1, 0, 1, 0, 0 }; CHECK(tap(&s) == TOUR_NEXT_NOT_RESULTS && s.advances == 0, "outside GP results: ignored");
+      CHECK(phase(&s) == TOUR_RESULTS_NONE, "and no results phase"); }
+    // The stock A got there first (past state 11): no second advance.
+    { Sim s = { 12, 1, 1, 1, 0, 0 }; CHECK(tap(&s) == TOUR_NEXT_ALREADY, "past state 11: ignored"); }
+
+    // The phases themselves.
+    CHECK(tour_results_phase(0, 0, 0, 1, 11, 1, 0) == TOUR_RESULTS_NONE, "not Grand Prix: nothing");
+    CHECK(tour_results_phase(1, 0, 0, 0, 0, 0, 0) == TOUR_RESULTS_FINISHING, "finish camera");
+    CHECK(tour_results_phase(1, 0, 1, 0, 0, 0, 0) == TOUR_RESULTS_COUNTING, "race card up: counting");
+    CHECK(tour_results_phase(1, 0, 1, 1, 10, 1, 0) == TOUR_RESULTS_COUNTING, "scoreboard before state 11: counting");
+    CHECK(tour_results_phase(1, 0, 1, 1, 11, 1, 0) == TOUR_RESULTS_READY, "state 11 with the gate open: ready");
+    CHECK(tour_results_phase(1, 0, 1, 1, 12, 0, 0) == TOUR_RESULTS_ADVANCING, "past state 11: advancing");
+    CHECK(tour_results_phase(1, 1, 0, 0, 0, 0, 0) == TOUR_RESULTS_LOST, "lose menu: lost");
 
     if (failures) { printf("%d failure(s)\n", failures); return 1; }
     printf("tour_next_race_test: all passed\n");

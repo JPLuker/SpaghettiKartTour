@@ -47,6 +47,7 @@
 #include "port/Engine.h"
 extern float gTourHudSafeTop, gTourHudSafeBottom; // TourMenu.c
 extern float gTourItemBox[4];                      // TourMenu.c
+extern float gTourMinimap[2];                      // TourMenu.c
 #endif
 
 //! @warning this macro is undef'd at the end of this file
@@ -842,19 +843,26 @@ void func_800591B4(void) {
 
         if (gIsHUDVisible != 0) {
 #ifdef __ANDROID__
-            // Android: in landscape the minimap is lifted clear of the Drift and
-            // Reverse cluster; on the results it is hidden (TourMinimap.h). Its
-            // centre is moved for this draw only, so map, finish line and dots
-            // move together, and restored after.
+            // Android: the minimap at the left, under Pause and LAP, where the
+            // app reserves it (gTourMinimap, TourMinimap.h); hidden on the
+            // results. Its centre is moved for this draw only, so map, finish
+            // line and dots move together, and restored after.
             const s32 tourMinimapStockY = CM_GetProps()->Minimap.Pos[0].Y;
-            const s32 tourMinimapY = tour_minimap_y(tourMinimapStockY, CM_GetProps()->Minimap.Height, gTourHudSafeTop,
-                                                    gTourHudSafeBottom,
-                                                    OTRGetDimensionFromRightEdge(SCREEN_WIDTH) > SCREEN_WIDTH + 1,
-                                                    gRaceState >= RACE_CALCULATE_RANKS);
             const s32 tourMinimapStockX = CM_GetProps()->Minimap.Pos[0].X;
-            const s32 tourMinimapX =
-                tour_minimap_x(tourMinimapStockX, CM_GetProps()->Minimap.Width, gTourItemBox[0], OTRGetAspectRatio(),
-                               OTRGetDimensionFromRightEdge(SCREEN_WIDTH) > SCREEN_WIDTH + 1);
+            s32 tourMinimapY = tour_minimap_y(tourMinimapStockY, CM_GetProps()->Minimap.Height, gTourHudSafeTop,
+                                              gTourHudSafeBottom,
+                                              OTRGetDimensionFromRightEdge(SCREEN_WIDTH) > SCREEN_WIDTH + 1,
+                                              gRaceState >= RACE_CALCULATE_RANKS);
+            s32 tourMinimapX = tourMinimapStockX;
+            s32 placedX, placedY;
+            const int tourMinimapPlaced =
+                tourMinimapY != TOUR_MINIMAP_HIDDEN &&
+                tour_minimap_place(CM_GetProps()->Minimap.Width, CM_GetProps()->Minimap.Height, gTourMinimap[0],
+                                   gTourMinimap[1], OTRGetAspectRatio(), gTourHudSafeTop, &placedX, &placedY);
+            if (tourMinimapPlaced) {
+                tourMinimapX = placedX;
+                tourMinimapY = placedY;
+            }
             if ((D_801657D8 == 0) && (tourMinimapY != TOUR_MINIMAP_HIDDEN)) {
                 CM_GetProps()->Minimap.Pos[0].Y = tourMinimapY;
                 CM_GetProps()->Minimap.Pos[0].X = tourMinimapX;
@@ -863,7 +871,11 @@ void func_800591B4(void) {
 #endif
                 // Android portrait: the minimap, its finish line and every racer
                 // dot share one anchor, so they always move together.
+#ifdef __ANDROID__
+                TOUR_HUD_BEGIN(tourMinimapPlaced ? TOUR_HUD_TOP : TOUR_HUD_FOR_Y(CM_GetProps()->Minimap.Pos[0].Y));
+#else
                 TOUR_HUD_BEGIN(TOUR_HUD_FOR_Y(CM_GetProps()->Minimap.Pos[0].Y));
+#endif
                 if (D_801657F0 != false) {
                     func_800514BC();
                 }
@@ -897,9 +909,14 @@ void func_800591B4(void) {
             // Android races show only the player's own place; the live ranking
             // portrait stack is left out (full standings stay on the results).
 #endif
+#ifndef __ANDROID__
             TOUR_HUD_BEGIN(TOUR_HUD_BOTTOM);
             func_800590D4();
             TOUR_HUD_END();
+#else
+            // Android shows the place itself, compact at the top centre
+            // (TourUi, TOUR_SLOT_PLACE): the stock big place is left out.
+#endif
         }
         func_8005902C();
         func_80057DD0();

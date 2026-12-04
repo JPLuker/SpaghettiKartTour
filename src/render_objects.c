@@ -2409,6 +2409,8 @@ UNUSED void func_8004E604(s32 arg0, s32 arg1, u8* tlut, u8* texture) {
 #define TOUR_ITEM_SCALE_NUM 3
 #define TOUR_ITEM_SCALE_DEN 2
 extern float gTourItemBox[4]; // TourMenu.c: the app's item box, fractions of the window
+int tour_usable_item(int* count); // TourMenu.c
+int tour_item_rolling(void);      // TourMenu.c
 float OTRGetAspectRatio(void);
 
 // The item window drawn into the box the app placed at the right safe edge:
@@ -2477,6 +2479,26 @@ void draw_item_window(s32 playerId) {
 
     objectIndex = gItemWindowObjectByPlayerId[playerId];
     object = &gObjectList[objectIndex];
+#ifdef __ANDROID__
+    // Android, one player, with the app's item box (TourUi): the box shows
+    // what can still be used. The roulette and a held item are the game's own
+    // window; once triple shells or a banana bunch are out (the held item is
+    // already cleared) it keeps showing their window until the last is gone;
+    // and with nothing usable nothing is drawn, never an empty frame.
+    if (gActiveScreenMode == SCREEN_MODE_1P && playerId == PLAYER_ONE && gTourItemBox[0] >= 0.0f) {
+        int count;
+        const int usable = tour_usable_item(&count);
+        temp_v0 = &playerHUD[playerId];
+        if (object->state >= 2 && (gPlayerOne->currentItemCopy != ITEM_NONE || tour_item_rolling())) {
+            tour_draw_item_window_large(temp_v0->slideItemBoxX + temp_v0->itemBoxX,
+                                        temp_v0->slideItemBoxY + temp_v0->itemBoxY, (u8*) object->activeTLUT,
+                                        (u8*) object->activeTexture);
+        } else if (usable > ITEM_NONE && usable <= ITEM_SUPER_MUSHROOM) {
+            tour_draw_item_window_placed((u8*) gItemWindowTLUTs[usable], gItemWindowTextures[usable]);
+        }
+        return;
+    }
+#endif
     if (object->state >= 2) {
         temp_v0 = &playerHUD[playerId];
 #ifdef __ANDROID__

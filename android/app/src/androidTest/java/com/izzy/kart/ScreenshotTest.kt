@@ -36,9 +36,12 @@ class ScreenshotTest {
         override fun manualDrift(held: Boolean) {}
         override fun swipeDrift() {}
         override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float) {}
+        override fun minimapPlaced(left: Float, top: Float) { minimapSpot = left to top }
         override val driftButton = true
         override val driftSwipe = true
     }
+    /** Where the game would draw its minimap (top-left, fractions), for the stand-in. */
+    private var minimapSpot: Pair<Float, Float>? = null
     private val sizes = listOf("portrait" to (1080 to 2400), "landscape" to (2400 to 1080))
     // A Pixel's status bar and cutout, so safe areas show.
     private fun safe(portrait: Boolean) = if (portrait) Rect(0, 132, 0, 63) else Rect(132, 0, 0, 63)
@@ -106,8 +109,9 @@ class ScreenshotTest {
                     ui.update(state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_SETUP,
                         TourState.MODE to S.GRAND_PRIX, TourState.LAP to 1), true)
                 }, w, h, Color.rgb(0x3a, 0x44, 0x52))
-                val racing = arrayOf(TourState.SCREEN to S.RACE, TourState.STARTED to 1,
-                    TourState.RACE_STATE to S.RACE_IN_PROGRESS, TourState.LAP to 2, TourState.TIME to 8345)
+                val racing = arrayOf(TourState.SCREEN to S.RACE, TourState.STARTED to 1, TourState.MODE to S.GRAND_PRIX,
+                    TourState.RACE_STATE to S.RACE_IN_PROGRESS, TourState.LAP to 2, TourState.TIME to 8345,
+                    TourState.PLACE to 2)
                 ui.update(state(*racing, TourState.SPEED to 0), true)
                 Thread.sleep(450)
                 ui.update(state(*racing, TourState.SPEED to 0), true)
@@ -117,11 +121,17 @@ class ScreenshotTest {
                 ui.update(state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_STAGING,
                     TourState.MODE to S.GRAND_PRIX, TourState.LIGHTS to 1, TourState.LAP to 1), true)
                 saveWithItem("06b_countdown_rev_$label", ui, w, h)
-                ui.update(state(*racing, TourState.SPEED to 40, TourState.HELD_ITEM to S.ITEM_GREEN_SHELL), true)
+                ui.update(state(*racing, TourState.SPEED to 40, TourState.HELD_ITEM to S.ITEM_GREEN_SHELL,
+                    TourState.USABLE_ITEM to S.ITEM_GREEN_SHELL), true)
                 saveWithItem("07b_race_hud_item_box_$label", ui, w, h)
+                // Triple shells out and orbiting: the box stays, with the count.
+                ui.update(state(*racing, TourState.SPEED to 40, TourState.USABLE_ITEM to S.ITEM_TRIPLE_RED_SHELL,
+                    TourState.ITEM_COUNT to 2), true)
+                saveWithItem("07c_race_hud_triple_shells_$label", ui, w, h)
 
-                // Grand Prix results, the app's own layout: counting (Next Race
-                // waits, says why), ready, and a lost race (Retry / Quit Cup).
+                // Grand Prix results, the app's own layout: counting (no button),
+                // ready (Next Race), moving on (no button), and a lost race
+                // (Retry / Quit Cup).
                 fun results(phase: Int, place: Int, vararg more: Pair<Int, Int>) =
                     state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1,
                         TourState.RESULTS_PHASE to phase, TourState.PLACE to place, *standings(place), *more)
@@ -131,7 +141,7 @@ class ScreenshotTest {
                 ui.update(results(S.RESULTS_READY, 2), false)
                 save("08b_results_ready_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
                 ui.update(results(S.RESULTS_ADVANCING, 2), false)
-                save("08c_results_loading_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                save("08c_results_moving_on_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
                 ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX), true)
                 ui.update(results(S.RESULTS_LOST, 6,
                     TourState.RESULT_OPTIONS to ((1 shl S.RESULT_RETRY) or (1 shl S.RESULT_QUIT))), false)
@@ -251,6 +261,19 @@ class ScreenshotTest {
             paint.textSize = scale * 4.5f
             paint.textAlign = android.graphics.Paint.Align.CENTER
             canvas.drawText("game's item window", r.centerX(), r.bottom - scale * 2.5f, paint)
+        }
+        // The game's minimap, a stand-in at the spot the overlay reserves for it
+        // (about 64 canvas units: a third of the 4:3 canvas's height).
+        minimapSpot?.let { (fx, fy) ->
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            val unit = if (h > w) w / 320f else h / 240f
+            val r = android.graphics.RectF(fx * w, fy * h, fx * w + 64 * unit, fy * h + 64 * unit)
+            paint.color = 0x55ffffff
+            canvas.drawRoundRect(r, 12f, 12f, paint)
+            paint.color = Color.WHITE
+            paint.textSize = 10 * unit
+            paint.textAlign = android.graphics.Paint.Align.CENTER
+            canvas.drawText("minimap", r.centerX(), r.centerY(), paint)
         }
         ui.root.draw(canvas)
         FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }

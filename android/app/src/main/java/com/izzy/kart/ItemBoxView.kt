@@ -20,8 +20,14 @@ import android.view.View
  * use it while the first keeps steering, and a steering drag that slides over
  * it stays with the steering surface (Android keeps a pointer with the view it
  * went down on). With nothing in the box it takes no touches at all.
+ *
+ * TourUi shows it only while something can still be used (the game's item
+ * window is drawn in it; orbiting triple shells and a trailing banana bunch
+ * keep it up until the last is gone) or the roulette spins, and [count] adds
+ * how many are left, where the game knows exactly.
  */
 internal class ItemBoxView(context: Context, private val onItem: (Int) -> Unit) : View(context) {
+    private val kit = UiKit.get(context)
     private val gesture = ItemGesture()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
@@ -33,8 +39,18 @@ internal class ItemBoxView(context: Context, private val onItem: (Int) -> Unit) 
             if (!value) cancel()
         }
 
+    /** How many of the item are left; shown from 2 up. */
+    var count = 0
+        set(value) {
+            if (field != value) {
+                field = value
+                contentDescription = DESCRIPTION + if (value >= 2) ". $value left" else ""
+                invalidate()
+            }
+        }
+
     init {
-        contentDescription = "Item: tap to use, swipe up to throw forward, swipe down to throw behind"
+        contentDescription = DESCRIPTION
     }
 
     fun cancel() {
@@ -75,11 +91,30 @@ internal class ItemBoxView(context: Context, private val onItem: (Int) -> Unit) 
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (!pressed) return
-        val inset = width * 0.04f
-        box.set(inset, inset, width - inset, height - inset)
-        paint.style = Paint.Style.FILL
-        paint.color = 0x33ffffff
-        canvas.drawRoundRect(box, width * 0.12f, width * 0.12f, paint)
+        if (pressed) {
+            val inset = width * 0.04f
+            box.set(inset, inset, width - inset, height - inset)
+            paint.style = Paint.Style.FILL
+            paint.color = 0x33ffffff
+            canvas.drawRoundRect(box, width * 0.12f, width * 0.12f, paint)
+        }
+        if (count >= 2) {
+            // A small gold badge at the bottom-right corner: "x3", "x2".
+            val r = minOf(width, height) * 0.2f
+            val cx = width - r * 1.05f
+            val cy = height - r * 1.05f
+            paint.style = Paint.Style.FILL
+            paint.color = Brand.GOLD
+            canvas.drawCircle(cx, cy, r, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = r * 0.14f
+            paint.color = 0xff111b3a.toInt()
+            canvas.drawCircle(cx, cy, r, paint)
+            kit.label(canvas, "×$count", cx, cy + r * 0.38f, r * 1.05f, 0xff111b3a.toInt(), kit.display, Paint.Align.CENTER)
+        }
+    }
+
+    private companion object {
+        const val DESCRIPTION = "Item: tap to use, swipe up to throw forward, swipe down to throw behind"
     }
 }

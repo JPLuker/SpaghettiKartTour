@@ -45,6 +45,7 @@ class MainActivity : SDLActivity() {
     private external fun setDrivingGuide(enabled: Boolean)
     private external fun setHudSafeArea(top: Float, bottom: Float, left: Float, right: Float, rowY: Float)
     private external fun setItemBox(left: Float, top: Float, right: Float, bottom: Float)
+    private external fun setMinimapSpot(left: Float, top: Float)
     override fun getLibraries() = arrayOf("SDL2", "Spaghettify")
     override fun setOrientationBis(w: Int, h: Int, resizable: Boolean, hint: String?) = settings.orient()
 
@@ -286,11 +287,14 @@ class MainActivity : SDLActivity() {
 
         override fun useItem(direction: Int) {
             // Only the directions the held item really has (ItemGesture.resolve).
-            if (driving) send(ItemGesture.resolve(direction, state.heldItem))
+            // usableItem: also orbiting triple shells and a trailing bunch.
+            if (driving) send(ItemGesture.resolve(direction, state.usableItem))
         }
 
         override fun itemBoxPlaced(left: Float, top: Float, right: Float, bottom: Float) =
             setItemBox(left, top, right, bottom)
+
+        override fun minimapPlaced(left: Float, top: Float) = setMinimapSpot(left, top)
 
         override fun shareRaceLog() = this@MainActivity.shareRaceLog()
 

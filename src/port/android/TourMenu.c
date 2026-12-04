@@ -27,6 +27,7 @@
 #include "update_objects.h"
 #include "engine/TrackBrowser.h"
 #include "engine/tracks/Track.h"
+#include <actor_types.h>
 #include <string.h>
 
 extern int android_tour_cup_count(void);
@@ -64,6 +65,8 @@ int gTourCountdownLights = 0;
 // The item box the app places at the right safe edge (TourUi.kt), as fractions
 // of the window: left, top, right, bottom. Negative: the stock position.
 float gTourItemBox[4] = { -1.0f, -1.0f, -1.0f, -1.0f };
+// The minimap's top-left as window fractions (TourUi.kt); negative: stock place.
+float gTourMinimap[2] = { -1.0f, -1.0f };
 
 // While the app copies the course for the menus, or during a course-art run,
 // the race's own on-screen text (the intro's names, ghost notices) stays off.
@@ -131,13 +134,54 @@ void tour_hud_end(void) {
     gDPNoOpTag(gDisplayListHead++, 0x544F55FFu);
 }
 
+static int menu_screen(void);
+
+// Leaving a race for the menus (Quit from pause or results, a lost race's
+// Quit, Change driver / course): the screen is reported as the menu being
+// returned to from the moment the quit starts, and held until the game is
+// really on it, so the app's own opaque menu covers the fade and the menu's
+// first frames. The race, its HUD, the stock intro's bars and the course and
+// cup names are never left showing under a menu.
+static int sLeavingTo = -1;
+static int sLeavingFrames = 0;
+
+static int leaving_to(void) {
+    if (gGamestate != RACING || !gIsInQuitToMenuTransition) return -1;
+    switch (gGotoMode) {
+        case MAIN_MENU_FROM_QUIT: return TOUR_SCREEN_MODE;
+        case PLAYER_SELECT_MENU_FROM_QUIT: return TOUR_SCREEN_DRIVER;
+        case COURSE_SELECT_MENU_FROM_QUIT: return TOUR_SCREEN_COURSE;
+        default: return -1; // the next course, a retry or the cup's end: not a menu
+    }
+}
+
 static int tour_screen(void) {
+    int leaving = leaving_to();
+    if (leaving >= 0) {
+        if (sLeavingTo != leaving) android_tour_diag("leaving the race for menu screen %d", leaving);
+        sLeavingTo = leaving;
+        sLeavingFrames = 0;
+        return leaving;
+    }
+    if (sLeavingTo >= 0) {
+        int now = gGamestate == RACING ? -1 : menu_screen();
+        // Held until the game is on that menu; never for more than ~4 s.
+        if (now == sLeavingTo || ++sLeavingFrames > 240 || (gGamestate == RACING && !gIsInQuitToMenuTransition)) {
+            sLeavingTo = -1;
+        } else {
+            return sLeavingTo;
+        }
+    }
     if (gGamestate == RACING) {
         if (gDemoMode != DEMO_MODE_INACTIVE) return TOUR_SCREEN_OTHER;
         if (gIsGamePaused) return TOUR_SCREEN_PAUSED;
         if (gRaceState >= RACE_CALCULATE_RANKS) return TOUR_SCREEN_RESULTS;
         return TOUR_SCREEN_RACE;
     }
+    return menu_screen();
+}
+
+static int menu_screen(void) {
     if (gGamestate == ENDING || gGamestate == CREDITS_SEQUENCE) return TOUR_SCREEN_OTHER;
     switch (gMenuSelection) {
         case HARBOUR_MASTERS_MENU:
@@ -303,6 +347,60 @@ static int results_phase(void) {
                               board ? board->state : 0, D_800DDB24 != 0, sNextRaceAdvanced);
 }
 
+// ---- The item box (TourUi's item control) --------------------------------
+//
+// What player one can still use. A held item is currentItemCopy, but using
+// triple shells or a banana bunch clears it (consume_item) while the shells
+// keep orbiting and the bananas keep trailing, each still fired or dropped by
+// Z (the parent actor's update reads it). So the box follows those parents
+// too, until the last shell or banana is gone. *count: how many are left
+// where the game says so exactly (0 otherwise).
+int tour_usable_item(int* count) {
+    *count = 0;
+    if (gGamestate != RACING) return ITEM_NONE;
+    const s32 held = gPlayerOne->currentItemCopy;
+    if (held != ITEM_NONE) {
+        switch (held) {
+            case ITEM_DOUBLE_MUSHROOM: *count = 2; break;
+            case ITEM_TRIPLE_MUSHROOM:
+            case ITEM_TRIPLE_GREEN_SHELL:
+            case ITEM_TRIPLE_RED_SHELL: *count = 3; break;
+            default: break;
+        }
+        return held;
+    }
+    const size_t actors = CM_GetActorSize();
+    for (size_t i = 0; i < actors; i++) {
+        struct Actor* actor = CM_GetActor(i);
+        if (actor == NULL || !(actor->flags & 0x8000)) continue;
+        if (actor->type == ACTOR_TRIPLE_GREEN_SHELL || actor->type == ACTOR_TRIPLE_RED_SHELL) {
+            TripleShellParent* parent = (TripleShellParent*) actor;
+            // Still appearing (state < ORBIT_PLAYER) counts as usable, so the
+            // box doesn't blink out between the use and the first shell.
+            if (parent->playerId != PLAYER_ONE || (parent->shellsAvailable <= 0 && parent->state >= ORBIT_PLAYER)) {
+                continue;
+            }
+            *count = parent->shellsAvailable > 0 ? parent->shellsAvailable : 0;
+            return actor->type == ACTOR_TRIPLE_GREEN_SHELL ? ITEM_TRIPLE_GREEN_SHELL : ITEM_TRIPLE_RED_SHELL;
+        }
+        if (actor->type == ACTOR_BANANA_BUNCH) {
+            struct BananaBunchParent* bunch = (struct BananaBunchParent*) actor;
+            if (bunch->playerId != PLAYER_ONE || bunch->bananasAvailable <= 0) continue;
+            *count = bunch->bananasAvailable;
+            return ITEM_BANANA_BUNCH;
+        }
+    }
+    return ITEM_NONE;
+}
+
+// The item roulette is spinning (the item window's states before an item is
+// held; draw_item_window, update_objects.c func_8007B34C).
+int tour_item_rolling(void) {
+    if (gGamestate != RACING) return 0;
+    const Object* window = &gObjectList[gItemWindowObjectByPlayerId[PLAYER_ONE]];
+    return gPlayerOne->currentItemCopy == ITEM_NONE && window->state >= 2 && window->state <= 7;
+}
+
 // The engine's own results for the app's results screen, by finishing order:
 // who finished where, the points this race gives (only when the player
 // qualified; a lost race gives none), and the cup total as the game holds it,
@@ -311,6 +409,15 @@ static void fill_standings(int* s, int screen) {
     int* out = &s[TOUR_SLOT_STANDINGS];
     memset(out, 0, sizeof(int) * 8 * TOUR_STANDING_FIELDS);
     s[TOUR_SLOT_PLACE] = 0;
+    // In a Grand Prix race: the place the stock HUD would show (func_8004E800,
+    // which Android leaves to the app's compact top-centre place), and only
+    // while the stock one would be up.
+    if (screen == TOUR_SCREEN_RACE && gGamestate == RACING && gModeSelection == GRAND_PRIX && !gTourPractice &&
+        !gTourScenery && D_8018D2A4 != 0 && playerHUD[PLAYER_ONE].unk_81 != 0) {
+        int rank = playerHUD[PLAYER_ONE].lapCount != 3 ? D_8018CF98[PLAYER_ONE] : gGPCurrentRaceRankByPlayerId[PLAYER_ONE];
+        if (rank >= 0 && rank < 8) s[TOUR_SLOT_PLACE] = rank + 1;
+        return;
+    }
     if (screen != TOUR_SCREEN_RESULTS || gGamestate != RACING || gModeSelection != GRAND_PRIX || gTourPractice) return;
     const int scored = gGPCurrentRaceRankByPlayerId[0] < 4;
     s[TOUR_SLOT_PLACE] = gGPCurrentRaceRankByPlayerId[0] + 1;
@@ -344,6 +451,12 @@ static void fill_snapshot(int* s, int screen) {
     s[TOUR_SLOT_CUP_RACE] = gCourseIndexInCup;
     s[TOUR_SLOT_PRACTICE] = (gTourPractice && gGamestate == RACING) ? 1 : 0;
     s[TOUR_SLOT_HELD_ITEM] = (gGamestate == RACING) ? gPlayerOne->currentItemCopy : 0;
+    {
+        int count = 0;
+        s[TOUR_SLOT_USABLE_ITEM] = tour_usable_item(&count);
+        s[TOUR_SLOT_ITEM_COUNT] = count;
+        s[TOUR_SLOT_ITEM_ROLLING] = tour_item_rolling();
+    }
     s[TOUR_SLOT_DRIFTING] = (gGamestate == RACING && (gPlayerOne->effects & DRIFTING_EFFECT)) ? 1 : 0;
     s[TOUR_SLOT_RACE_STATE] = (gGamestate == RACING) ? gRaceState : 0;
     if (gGamestate == RACING) {
@@ -404,8 +517,8 @@ static void mode_sound(int mode) {
 // exactly as if its cursor were already there. Only the confirmation is a
 // press (A), so the original confirm steps, sounds and transitions still run.
 // Nothing is walked through intermediate entries.
-static int sNextRacePending;            // Next Race, below
-static int next_race_possible(void);
+static int next_race_possible(void); // Next Race, below
+static void next_race_tap(void);
 
 static void apply_goal(int kind, int value, int confirm) {
     int p = players_index();
@@ -519,14 +632,7 @@ static void apply_goal(int kind, int value, int confirm) {
         }
 
         case TOUR_GOAL_NEXT_RACE:
-            if (sNextRaceAdvanced) return; // already on its way: a late resend changes nothing
-            if (next_race_possible()) {
-                if (!sNextRacePending) android_tour_diag("Next Race: tap taken, waiting for the results");
-                sNextRacePending = 1;
-            } else {
-                android_tour_diag("Next Race: tap dropped (gamestate %d, mode %d, practice %d, race state %d, quitting %d)",
-                                  gGamestate, gModeSelection, gTourPractice, gRaceState, gIsInQuitToMenuTransition);
-            }
+            next_race_tap();
             return;
 
         case TOUR_GOAL_QUIT:
@@ -625,76 +731,79 @@ static void apply_goal(int kind, int value, int confirm) {
 
 // ---- Next Race -----------------------------------------------------------
 //
-// The Grand Prix results (MENU_ITEM_TYPE_0AB, func_800AC458) only move on at
-// their last step, state 11, and only when D_8018D9D8 says A is held after a
-// fresh press. That flag is worked out in the render pass (func_80092148),
-// and every press before state 11 is thrown away (func_800921B4). So a tap on
-// NEXT RACE during the finish camera or the points count did nothing, and a
-// one-frame press could fall between renders: "Next Race does not advance".
-//
-// NEXT RACE is a direct action instead: the tap is remembered once, and as
-// soon as the results reach state 11 this does what the stock A does there.
-// Cup, driver, class and points stay with the game (set_next_course). More
-// taps don't queue more advances.
-static int sNextRacePending = 0; // declared above apply_goal
+// The Grand Prix results (MENU_ITEM_TYPE_0AB, func_800AC458) run the finish
+// and the points count on their own timers and stop at state 11, where the
+// stock game waits for A (D_8018D9D8, worked out in the render pass, and
+// cleared on the way into state 11 by func_800921B4). The app shows NEXT RACE
+// only once the results are there (TOUR_RESULTS_READY), and a tap does what
+// the stock A does at state 11 at once: state 12, the next-course sound, and
+// the stock slide-out to set_next_course (D_8015F894 = 4). Exactly once: a tap
+// at any other moment is ignored, never remembered for later.
 
 static int next_race_possible(void) {
     return gGamestate == RACING && gModeSelection == GRAND_PRIX && !gTourPractice &&
            gRaceState >= RACE_CALCULATE_RANKS && !gIsInQuitToMenuTransition;
 }
 
-static void next_race_step(void) {
-    // A new race (or the menus) has started: the next results start fresh.
-    if (gGamestate != RACING || gRaceState < RACE_CALCULATE_RANKS) sNextRaceAdvanced = 0;
-    MenuItem* item = sNextRacePending ? find_menu_items(MENU_ITEM_TYPE_0AB) : NULL;
-    static int lastLogged = -100;
-    switch (tour_next_race_decide(sNextRacePending, next_race_possible(), item != NULL, item ? item->state : 0,
-                                  D_800DDB24 != 0)) {
-        case TOUR_NEXT_ADVANCE:
+static void next_race_tap(void) {
+    MenuItem* item = next_race_possible() ? find_menu_items(MENU_ITEM_TYPE_0AB) : NULL;
+    int state = item ? item->state : -1;
+    switch (tour_next_race_tap(next_race_possible(), item != NULL, state, D_800DDB24 != 0, sNextRaceAdvanced)) {
+        case TOUR_NEXT_ACT:
             item->state = 12;
             item->param2 = item->row;
             play_sound2(SOUND_ACTION_NEXT_COURSE);
-            sNextRacePending = 0;
             sNextRaceAdvanced = 1;
-            lastLogged = -100;
-            android_tour_diag("Next Race: advanced (results state 11 -> 12); the next course loads next");
+            android_tour_diag("Next Race: tap at results state 11 -> 12; the next course loads next");
             break;
-        case TOUR_NEXT_DROP:
-            sNextRacePending = 0;
-            lastLogged = -100;
+        case TOUR_NEXT_NOT_READY:
+            android_tour_diag("Next Race: tap ignored, results not ready (results state %d)", state);
+            break;
+        case TOUR_NEXT_ALREADY:
+            android_tour_diag("Next Race: tap ignored, already moving on (results state %d)", state);
             break;
         default:
-            if (sNextRacePending) {
-                // Waiting: log the results' state each time it changes.
-                int now = item ? item->state : -1;
-                if (now != lastLogged) {
-                    lastLogged = now;
-                    if (item) android_tour_diag("Next Race: waiting, results state %d, ready %d", now, D_800DDB24 != 0);
-                    else android_tour_diag("Next Race: waiting, no results item yet");
-                }
-            }
+            android_tour_diag("Next Race: tap ignored (gamestate %d, mode %d, practice %d, race state %d, quitting %d)",
+                              gGamestate, gModeSelection, gTourPractice, gRaceState, gIsInQuitToMenuTransition);
             break;
     }
 }
 
-int android_tour_next_race_pending(void) {
-    return sNextRacePending;
+// Every frame: forget the last results' Next Race once they're gone, and (in
+// the opt-in race log only) trace the results' own steps, so a results screen
+// that stops short of READY on a device shows exactly where it stopped.
+static void next_race_step(void) {
+    if (gGamestate != RACING || gRaceState < RACE_CALCULATE_RANKS) sNextRaceAdvanced = 0;
+    static int last[8] = { -99, -99, -99, -99, -99, -99, -99, -99 };
+    if (gGamestate != RACING || gModeSelection != GRAND_PRIX || gRaceState < RACE_CALCULATE_RANKS) {
+        last[0] = -99;
+        return;
+    }
+    MenuItem* card = find_menu_items(MENU_ITEM_TYPE_0AA);
+    MenuItem* board = find_menu_items(MENU_ITEM_TYPE_0AB);
+    int now[8] = { gRaceState, D_8015F894, card ? card->state : -1, board ? board->state : -1,
+                   results_phase(), gIsGamePaused, gActiveScreenMode, lost_menu() != NULL };
+    if (memcmp(now, last, sizeof now) != 0) {
+        memcpy(last, now, sizeof now);
+        android_tour_diag("results: race state %d, step %d, card %d, board %d, phase %d, paused %d, screens %d, lost %d",
+                          now[0], now[1], now[2], now[3], now[4], now[5], now[6], now[7]);
+    }
 }
 
 static void walk_menus(void) {
     int value = 0, confirm = 0;
     int kind = android_tour_goal(&value, &confirm);
     if (kind == TOUR_GOAL_NONE) return;
-    // Next Race only records the request (next_race_step does the rest, gated
-    // by the results' own state), so it is taken at once: never held behind a
-    // menu press or a screen fade, where the results could leave it waiting.
+    // Next Race acts (or is ignored) in the frame it arrives: never held
+    // behind a menu press or a screen fade, so nothing is ever left queued.
     if (kind == TOUR_GOAL_NEXT_RACE) {
         apply_goal(kind, value, confirm);
         android_tour_goal_done();
         return;
     }
-    // Let a previous confirm land, and never act mid-fade.
-    if (android_tour_pressing() || is_screen_being_faded()) return;
+    // Let a previous confirm land, and never act mid-fade (nor while the
+    // app already shows the menu a quit is on its way to).
+    if (android_tour_pressing() || is_screen_being_faded() || sLeavingTo >= 0) return;
     apply_goal(kind, value, confirm);
     android_tour_goal_done();
 }

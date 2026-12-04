@@ -26,6 +26,12 @@ internal class TourState(private val slots: IntArray) {
     val resultCursor get() = at(RESULT_CURSOR)
     val practice get() = at(PRACTICE) != 0
     val heldItem get() = at(HELD_ITEM)
+    /** The item player one can still use, including orbiting triple shells and a trailing bunch (0: none). */
+    val usableItem get() = at(USABLE_ITEM)
+    /** How many of [usableItem] are left (0: one, or not known). */
+    val itemCount get() = at(ITEM_COUNT)
+    /** The item roulette is spinning. */
+    val itemRolling get() = at(ITEM_ROLLING) != 0
     val drifting get() = at(DRIFTING) != 0
     val raceState get() = at(RACE_STATE)
     /** 1..3 while racing, 4 once finished, 0 outside a race. */
@@ -69,12 +75,15 @@ internal class TourState(private val slots: IntArray) {
         const val RACE_STATE = 26; const val LAP = 27; const val TIME = 28; const val LAP_TIME = 29; const val SPEED = 30
         const val RESULTS_PHASE = 31; const val LIGHTS = 32; const val SCENERY = 33; const val PLACE = 34
         const val STANDINGS = 35; const val STANDING_FIELDS = 4
-        const val SLOT_COUNT = STANDINGS + 8 * STANDING_FIELDS
+        const val USABLE_ITEM = STANDINGS + 8 * STANDING_FIELDS; const val ITEM_COUNT = USABLE_ITEM + 1
+        const val ITEM_ROLLING = USABLE_ITEM + 2
+        const val SLOT_COUNT = USABLE_ITEM + 3
         // Grand Prix results phases (TOUR_RESULTS_* in TourNextRace.h)
         const val RESULTS_NONE = 0; const val RESULTS_FINISHING = 1; const val RESULTS_COUNTING = 2
         const val RESULTS_READY = 3; const val RESULTS_ADVANCING = 4; const val RESULTS_LOST = 5
         const val RACE_SETUP = 1; const val RACE_STAGING = 2; const val RACE_IN_PROGRESS = 3
-        const val ITEM_GREEN_SHELL = 3
+        const val ITEM_BANANA = 1; const val ITEM_BANANA_BUNCH = 2; const val ITEM_GREEN_SHELL = 3
+        const val ITEM_TRIPLE_GREEN_SHELL = 4; const val ITEM_RED_SHELL = 5; const val ITEM_TRIPLE_RED_SHELL = 6
 
         const val OTHER = 0; const val RACE = 1; const val PAUSED = 2; const val TITLE = 3
         const val MODE_MENU = 4; const val DRIVER = 5; const val COURSE_MENU = 6; const val RESULTS = 7

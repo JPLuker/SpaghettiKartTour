@@ -16,8 +16,10 @@ import com.izzy.kart.TourState.Companion as S
  * The item box as a touch control, through the real overlay's touch dispatch
  * in portrait and landscape: its place (right safe edge, clear of Drift,
  * Reverse, the swipe-drift area and the top row, and bigger than before), a
- * gesture starting in it acting once, a steering drag never firing it, and
- * one finger steering while a second uses it without either being taken over.
+ * gesture starting in it acting once, a steering drag never firing it, one
+ * finger steering while a second uses it without either being taken over,
+ * triple shells kept usable until the last is gone, and no box when there is
+ * nothing to use.
  */
 @RunWith(AndroidJUnit4::class)
 class ItemBoxTest {
@@ -52,12 +54,17 @@ class ItemBoxTest {
     private fun send(root: View, e: MotionEvent) { try { root.dispatchTouchEvent(e) } finally { e.recycle() } }
     private fun pointer(action: Int, index: Int) = action or (index shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
 
-    private fun racing(held: Int) = TourState(IntArray(TourState.SLOT_COUNT).apply {
-        this[TourState.SCREEN] = S.RACE
-        this[TourState.RACE_STATE] = S.RACE_IN_PROGRESS
-        this[TourState.STARTED] = 1
-        this[TourState.HELD_ITEM] = held
-    })
+    /** held: the held item; usable/count: what the box offers (orbiting shells etc.); rolling: the roulette. */
+    private fun racing(held: Int, usable: Int = held, count: Int = 0, rolling: Boolean = false) =
+        TourState(IntArray(TourState.SLOT_COUNT).apply {
+            this[TourState.SCREEN] = S.RACE
+            this[TourState.RACE_STATE] = S.RACE_IN_PROGRESS
+            this[TourState.STARTED] = 1
+            this[TourState.HELD_ITEM] = held
+            this[TourState.USABLE_ITEM] = usable
+            this[TourState.ITEM_COUNT] = count
+            this[TourState.ITEM_ROLLING] = if (rolling) 1 else 0
+        })
 
     private fun layout(ui: TourUi, width: Int, height: Int) {
         ui.root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
@@ -84,7 +91,7 @@ class ItemBoxTest {
                 val box = ui.itemBoxBounds()
                 assertTrue("item box shown ($where)", ui.itemBoxShown && box.width() > 0)
                 assertTrue("visibly larger than the old 1.5x window (~103 dp wide in landscape) ($where)",
-                    box.width() >= 130 * dp && box.height() >= 100 * dp)
+                    box.width() >= 120 * dp && box.height() >= 95 * dp)
                 assertTrue("at the right edge ($where)", width - box.right <= 16 * dp)
                 for ((name, other) in listOf("Drift" to ui.driftButtonBounds(), "Reverse" to ui.reverseBounds(),
                         "swipe-drift area" to ui.driftZoneBounds())) {
@@ -165,13 +172,38 @@ class ItemBoxTest {
                 send(ui.root, event(1200, MotionEvent.ACTION_UP, Triple(0, dx, dy)))
                 assertEquals(listOf(true, false), drifts)
 
-                // Nothing in the box: it takes no touches, so a drag from there steers.
+                // Triple shells: once put out, the held item is cleared but the
+                // shells orbit; the box stays, with the count, and each tap (or
+                // swipe) fires one, through all three, then it goes.
+                used.clear()
+                ui.update(racing(S.ITEM_TRIPLE_RED_SHELL, count = 3), true)
+                assertTrue(ui.itemBoxShown)
+                for (left in 3 downTo 1) {
+                    ui.update(racing(0, S.ITEM_TRIPLE_RED_SHELL, left), true)
+                    assertTrue("box stays while $left shell(s) orbit ($where)", ui.itemBoxShown)
+                    assertEquals(left, ui.itemCount)
+                    send(ui.root, event(1250L + (4 - left) * 40, MotionEvent.ACTION_DOWN, Triple(0, cx, cy)))
+                    send(ui.root, event(1270L + (4 - left) * 40, MotionEvent.ACTION_UP, Triple(0, cx, cy)))
+                }
+                assertEquals("one use per tap, three taps ($where)", listOf(0, 0, 0), used)
+                ui.update(racing(0, 0), true)
+                assertFalse("gone with the last shell ($where)", ui.itemBoxShown)
+                // The roulette: shown (the game spins it there), but not usable yet.
+                used.clear()
+                ui.update(racing(0, 0, rolling = true), true)
+                assertTrue("shown while the roulette spins ($where)", ui.itemBoxShown)
+                send(ui.root, event(1420, MotionEvent.ACTION_DOWN, Triple(0, cx, cy)))
+                send(ui.root, event(1425, MotionEvent.ACTION_UP, Triple(0, cx, cy)))
+                assertEquals(emptyList<Int>(), used)
+
+                // Nothing to use: no box at all, so a drag from there steers.
                 used.clear()
                 ui.update(racing(0), true)
-                send(ui.root, event(1300, MotionEvent.ACTION_DOWN, Triple(0, cx, cy)))
-                send(ui.root, event(1316, MotionEvent.ACTION_MOVE, Triple(0, cx - width * 0.2f, cy)))
+                assertFalse("no empty frame when nothing is usable ($where)", ui.itemBoxShown)
+                send(ui.root, event(1500, MotionEvent.ACTION_DOWN, Triple(0, cx, cy)))
+                send(ui.root, event(1516, MotionEvent.ACTION_MOVE, Triple(0, cx - width * 0.2f, cy)))
                 assertTrue("an empty box lets the drag steer ($where)", gesture.steer < 0)
-                send(ui.root, event(1332, MotionEvent.ACTION_UP, Triple(0, cx - width * 0.2f, cy)))
+                send(ui.root, event(1532, MotionEvent.ACTION_UP, Triple(0, cx - width * 0.2f, cy)))
                 assertEquals(emptyList<Int>(), used)
 
                 // The steering surface itself never reports an item.

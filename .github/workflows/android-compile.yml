@@ -115,9 +115,9 @@ jobs:
         # The game's own results and ranking code, copied out of the sources
         # verbatim, run against simulated Grands Prix (no ROM data needed).
         grep -q 'case TOUR_GOAL_NEXT_RACE:' src/port/android/TourMenu.c
-        grep -Pzq 'if \(next_race_possible\(\)\) \{\n[^\n]*\n\s*sNextRacePending = 1;' src/port/android/TourMenu.c
+        grep -Pzq 'case TOUR_GOAL_NEXT_RACE:\n\s*next_race_tap\(\);' src/port/android/TourMenu.c
         python3 android/tests/extract_c_function.py "$RUNNER_TEMP/next_race_engine.inc" \
-          src/menu_items.c func_800AC458 -- src/port/android/TourMenu.c next_race_possible next_race_step
+          src/menu_items.c func_800AC458 -- src/port/android/TourMenu.c next_race_possible next_race_tap next_race_step
         gcc -std=gnu11 -Wall -Wno-unused-function -I"$RUNNER_TEMP" android/tests/tour_next_race_engine_test.c \
           -o "$RUNNER_TEMP/tour-next-race-engine-test"
         "$RUNNER_TEMP/tour-next-race-engine-test"

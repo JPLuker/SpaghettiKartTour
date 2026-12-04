@@ -1,16 +1,18 @@
 // Next Race against the game's own code, not a model of it.
 //
 // The stock GP results item (func_800AC458, src/menu_items.c) and the Android
-// step that drives it (next_race_possible / next_race_step, TourMenu.c) are
-// copied verbatim from the sources at build time (extract_c_function.py) and
-// run together frame by frame. Only the globals they touch are stubbed here.
-// Checked over many random runs:
-//   - any number of NEXT RACE taps, at any moment from the finish on, moves to
-//     the next course exactly once (one state 11 -> 12, one D_8015F894 = 4,
-//     one next-course sound);
-//   - stray A presses on the results (the game's own way on) never add a
-//     second advance on top of a tap;
-//   - no tap left over carries into the next race's results;
+// code that drives it (next_race_possible / next_race_tap / next_race_step,
+// TourMenu.c) are copied verbatim from the sources at build time
+// (extract_c_function.py) and run together frame by frame. Only the globals
+// they touch are stubbed here. Checked over many random runs:
+//   - with no input the results walk through the finish and the points count
+//     on their own and stop at state 11 (READY), where they wait;
+//   - taps at random moments before READY never move anything and are never
+//     remembered: when the results reach READY nothing has been queued;
+//   - the app's tap at READY (the only time it shows the button) moves on in
+//     that frame, exactly once: one state 11 -> 12, one D_8015F894 = 4, one
+//     next-course sound, however many more taps follow;
+//   - stray A presses never add a second advance on top of a tap;
 //   - points are paid out exactly once, from gGPPointRewards by rank.
 #include <stdio.h>
 #include <stdlib.h>
@@ -70,41 +72,46 @@ static int sItemLive;
 static MenuItem* find_menu_items(s32 type) { return (type == MENU_ITEM_TYPE_0AB && sItemLive) ? &sItem : NULL; }
 
 #include "../../src/port/android/TourNextRace.h"
+#define MENU_ITEM_TYPE_0AA 0xAA
 static void android_tour_diag(const char* fmt, ...) { (void) fmt; } // the opt-in race log (TourDiag.c)
-static int sNextRacePending;
-static int sNextRaceAdvanced; // TourMenu.c: Next Race acted on for these results (reported as ADVANCING)
-#include "next_race_engine.inc" // func_800AC458, next_race_possible, next_race_step
-
-// TourMenu.c apply_goal, case TOUR_GOAL_NEXT_RACE (CI checks the source line still reads so).
-static void tap(void) { if (next_race_possible()) sNextRacePending = 1; }
+static int sNextRaceAdvanced; // TourMenu.c: Next Race acted on for these results
+static s32 gIsGamePaused, gActiveScreenMode;
+static MenuItem* lost_menu(void) { return NULL; }
+static int results_phase(void) {
+    int gp = gGamestate == RACING && gModeSelection == GRAND_PRIX && !gTourPractice && gRaceState >= RACE_CALCULATE_RANKS;
+    return tour_results_phase(gp, 0, 0, gp && sItemLive, sItem.state, D_800DDB24 != 0, sNextRaceAdvanced);
+}
+#include "next_race_engine.inc" // func_800AC458, next_race_possible, next_race_tap, next_race_step
 
 static int failures;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL: " __VA_ARGS__); printf("\n"); failures++; } } while (0)
 
 // One race's results, from the finish camera to the next course.
-// tapFrames: frames on which NEXT RACE is tapped (any number, any time);
-// strayA: chance per frame of a one-frame A from the game's own input.
-static int run_results(unsigned* seed, int taps, int strayA, int stepFirst, int expectTap) {
+// taps: random taps (any time, as a finger might); strayA: chance per frame of
+// a one-frame A from the game's own input; appTaps: the app taps NEXT RACE
+// when (and only when) it shows the button, on READY.
+static int run_results(unsigned* seed, int taps, int strayA, int appTaps) {
     int start4 = advancesTo4, startSounds = nextSounds;
     s32 pointsBefore = gGPPointsByCharacterId[0];
     memset(&sItem, 0, sizeof sItem);
     sItem.type = MENU_ITEM_TYPE_0AB;
     sItemLive = 0;
+    sNextRaceAdvanced = 0;
     gRaceState = RACE_CALCULATE_RANKS;
     int tapAt[16];
     for (int i = 0; i < taps; i++) tapAt[i] = rand_r(seed) % 900;
-    int advancedAt = -1, firstTap = -1;
-    // The app repeats the request every ~30 frames (500 ms) after the first tap
-    // until the results go away, including after the game has moved on.
-    for (int f = 0; f < 1200 && (advancedAt < 0 || f < advancedAt + 90); f++) {
+    int advancedAt = -1, readyAt = -1, advancedBeforeReady = 0, tapWhileReady = 0;
+    for (int f = 0; f < 1500 && (advancedAt < 0 || f < advancedAt + 90); f++) {
         if (f == 1) gRaceState = RACE_FINISHED;
         if (f == 120) sItemLive = 1; // the results item appears after the finish camera
-        for (int i = 0; i < taps; i++) if (tapAt[i] == f) { tap(); if (firstTap < 0) firstTap = f; }
-        if (firstTap >= 0 && (f - firstTap) % 30 == 0) tap();
+        int ready = results_phase() == TOUR_RESULTS_READY;
+        if (ready && readyAt < 0) readyAt = f;
+        for (int i = 0; i < taps; i++) if (tapAt[i] == f) { if (ready) tapWhileReady = 1; next_race_tap(); }
+        if (appTaps && ready) for (int i = 0; i < appTaps; i++) next_race_tap();
+        if (readyAt < 0 && sNextRaceAdvanced) advancedBeforeReady = 1;
         D_8018D9D8 = (strayA && (rand_r(seed) % 100) < strayA) ? 1 : 0;
-        if (stepFirst) next_race_step();
         if (sItemLive) func_800AC458(&sItem);
-        if (!stepFirst) next_race_step();
+        next_race_step();
         if (D_8015F894 == 4) { advancesTo4++; D_8015F894 = 0; if (advancedAt < 0) advancedAt = f; }
     }
     // The next course loads: the results item is gone, the race restarts.
@@ -113,8 +120,12 @@ static int run_results(unsigned* seed, int taps, int strayA, int stepFirst, int 
     for (int f = 0; f < 30; f++) next_race_step();
     CHECK(advancesTo4 - start4 == (advancedAt >= 0), "one advance at most (got %d)", advancesTo4 - start4);
     CHECK(nextSounds - startSounds == (advancedAt >= 0), "one next-course sound per advance");
-    CHECK(sNextRacePending == 0, "no NEXT RACE tap carries into the next race");
-    if (expectTap) CHECK(advancedAt >= 0, "a NEXT RACE tap always advances (taps=%d stray=%d)", taps, strayA);
+    CHECK(!advancedBeforeReady, "no tap moves on before the results are ready (taps=%d)", taps);
+    CHECK(sNextRaceAdvanced == 0, "nothing carries into the next race");
+    if (!strayA) CHECK(readyAt >= 0, "the results reach READY on their own");
+    if (appTaps) CHECK(advancedAt >= 0, "the app's tap at READY moves on (taps=%d stray=%d)", taps, strayA);
+    if (!appTaps && !strayA && !tapWhileReady) CHECK(advancedAt < 0, "taps before READY never move on (taps=%d)", taps);
+    if (!strayA && tapWhileReady) CHECK(advancedAt >= 0, "a tap while READY moves on (taps=%d)", taps);
     if (advancedAt >= 0) CHECK(gGPPointsByCharacterId[0] - pointsBefore == 9, "points paid once: +9 for 1st");
     return advancedAt >= 0;
 }
@@ -125,22 +136,21 @@ int main(void) {
     for (int i = 0; i < 8; i++) { gPlayers[i].characterId = (s16) i; gGetPlayerByCharacterId[i] = (s16) i; }
     for (int i = 1; i < 8; i++) gGPCurrentRacePlayerIdByRank[i] = (s16) i;
     int runs = 0;
-    for (int stepFirst = 0; stepFirst < 2; stepFirst++)
-        for (int taps = 1; taps <= 12; taps++)
+    for (int appTaps = 0; appTaps <= 3; appTaps++)
+        for (int taps = 0; taps <= 12; taps++)
             for (int strayA = 0; strayA <= 20; strayA += 5)
-                for (int rep = 0; rep < 40; rep++, runs++) {
+                for (int rep = 0; rep < 20; rep++, runs++) {
                     gCourseIndexInCup = rep % 3;
                     memset(gGPPointsByCharacterId, 0, sizeof gGPPointsByCharacterId);
-                    run_results(&seed, taps, strayA, stepFirst, 1);
+                    run_results(&seed, taps, strayA, appTaps);
                 }
-    // With no tap and no A, the stock results wait: Next Race is the way on.
-    memset(gGPPointsByCharacterId, 0, sizeof gGPPointsByCharacterId);
-    CHECK(run_results(&seed, 0, 0, 0, 0) == 0, "no input: results wait at the last step");
-    // A tap in Practice, Time Trials or after quitting is dropped, not stored.
-    gTourPractice = 1; tap(); CHECK(sNextRacePending == 0, "practice: tap ignored"); gTourPractice = 0;
-    gModeSelection = 1; tap(); CHECK(sNextRacePending == 0, "time trials: tap ignored"); gModeSelection = GRAND_PRIX;
-    gRaceState = RACE_IN_PROGRESS; tap(); CHECK(sNextRacePending == 0, "mid-race: tap ignored");
+    // A tap in Practice, Time Trials or mid-race does nothing.
+    sItemLive = 1; sItem.state = 11; sNextRaceAdvanced = 0;
+    gRaceState = RACE_FINISHED;
+    gTourPractice = 1; next_race_tap(); CHECK(sItem.state == 11, "practice: tap ignored"); gTourPractice = 0;
+    gModeSelection = 1; next_race_tap(); CHECK(sItem.state == 11, "time trials: tap ignored"); gModeSelection = GRAND_PRIX;
+    gRaceState = RACE_IN_PROGRESS; next_race_tap(); CHECK(sItem.state == 11, "mid-race: tap ignored");
     if (failures) { printf("%d failure(s) in %d runs\n", failures, runs); return 1; }
-    printf("tour_next_race_engine_test: %d runs, every tap advanced exactly once\n", runs);
+    printf("tour_next_race_engine_test: %d runs; nothing before READY, one tap at READY moves on exactly once\n", runs);
     return 0;
 }

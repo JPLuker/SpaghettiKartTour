@@ -15,54 +15,105 @@ internal fun raceTime(hundredths: Int): String {
     return "%d'%02d\"%02d".format(t / 6000, t / 100 % 60, t % 100)
 }
 
+/** 1st, 2nd, 3rd, 4th ... 8th. */
+internal fun ordinal(n: Int): String = n.toString() + when {
+    n % 100 in 11..13 -> "th"
+    n % 10 == 1 -> "st"
+    n % 10 == 2 -> "nd"
+    n % 10 == 3 -> "rd"
+    else -> "th"
+}
+
 /**
  * The race HUD's top row, in SpaghettiKartTour's own type and frames: LAP next
- * to the pause control and TIME at the right, all on one baseline inside the
- * safe area. It reads the race state the game already keeps (lap, time, the
- * lap time the game flashes after each lap); place, minimap with its racer
- * dots, item window and speedometer stay the game's own.
+ * to the pause control on the left, the place ("2nd", Grand Prix only) in the
+ * centre, TIME on the right, all on one baseline inside the safe area. It
+ * reads the race state the game already keeps (lap, time, the lap time the
+ * game flashes after each lap, the place the stock HUD would show); minimap,
+ * item window and speedometer stay the game's own. On a narrow screen the
+ * whole row scales down together rather than letting the place collide with
+ * LAP or TIME.
  */
 internal class RaceHudView(context: Context) : View(context) {
     private val kit = UiKit.get(context)
     var lap = 0
     var time = 0
     var lapTime = -1
+    /** Player one's place, 1..8; 0 hides it (Time Trials, practice). */
+    var place = 0
     /** Row geometry, set by TourUi: top, height, where LAP starts and where TIME ends. */
     var rowTop = 0f
     var rowHeight = 0f
     var lapLeft = 0f
     var timeRight = 0f
 
-    fun set(lap: Int, time: Int, lapTime: Int) {
-        if (lap != this.lap || time != this.time || lapTime != this.lapTime) {
+    fun set(lap: Int, time: Int, lapTime: Int, place: Int = 0) {
+        if (lap != this.lap || time != this.time || lapTime != this.lapTime || place != this.place) {
             this.lap = lap
             this.time = time
             this.lapTime = lapTime
+            this.place = place
             invalidate()
+        }
+    }
+
+    /** Laid-out panels (for tests): LAP, place (empty when hidden) and TIME. */
+    internal val lapRect = RectF()
+    internal val placeRect = RectF()
+    internal val timeRect = RectF()
+
+    internal fun layoutRow() {
+        var h = rowHeight
+        val gap = h * 0.25f
+        fun widths(h: Float): Triple<Float, Float, Float> = Triple(
+            h * 2.3f,
+            if (place in 1..8) kit.measure("8th", h * 0.72f, kit.display) + h * 0.8f else 0f,
+            kit.measure("0'00\"00", h * 0.62f) + h * 1.6f)
+        var (lapW, placeW, timeW) = widths(h)
+        val needed = lapW + timeW + (if (placeW > 0f) placeW + gap * 2 else gap)
+        val room = timeRight - lapLeft
+        if (needed > room && room > 0f) {
+            h *= room / needed
+            val w = widths(h)
+            lapW = w.first; placeW = w.second; timeW = w.third
+        }
+        val top = rowTop + (rowHeight - h) / 2
+        lapRect.set(lapLeft, top, lapLeft + lapW, top + h)
+        timeRect.set(timeRight - timeW, top, timeRight, top + h)
+        if (placeW > 0f) {
+            // The screen's centre, unless that would touch LAP or TIME.
+            val g = h * 0.25f
+            val cx = (width / 2f).coerceIn(lapRect.right + g + placeW / 2, timeRect.left - g - placeW / 2)
+            placeRect.set(cx - placeW / 2, top, cx + placeW / 2, top + h)
+        } else {
+            placeRect.setEmpty()
         }
     }
 
     override fun onDraw(canvas: Canvas) {
         if (lap !in 1..3 || rowHeight <= 0f) return
-        val h = rowHeight
+        layoutRow()
+        val h = lapRect.height()
+        val top = lapRect.top
         // LAP n/3
-        val lapW = h * 2.3f
-        val lapRect = RectF(lapLeft, rowTop, lapLeft + lapW, rowTop + h)
         kit.panel(canvas, lapRect)
-        kit.label(canvas, "LAP", lapRect.left + h * 0.36f, rowTop + h * 0.64f, h * 0.3f, Color.WHITE, kit.textBold)
+        kit.label(canvas, "LAP", lapRect.left + h * 0.36f, top + h * 0.64f, h * 0.3f, Color.WHITE, kit.textBold)
         val final = lap == 3
-        kit.label(canvas, "$lap/3", lapRect.right - h * 0.34f, rowTop + h * 0.74f, h * 0.62f,
+        kit.label(canvas, "$lap/3", lapRect.right - h * 0.34f, top + h * 0.74f, h * 0.62f,
             if (final) Brand.GOLD else Color.WHITE, kit.display, Paint.Align.RIGHT)
+        // Place: compact, gold for the podium.
+        if (!placeRect.isEmpty) {
+            kit.panel(canvas, placeRect)
+            kit.label(canvas, ordinal(place), placeRect.centerX(), top + h * 0.76f, h * 0.72f,
+                if (place <= 3) Brand.GOLD else Color.WHITE, kit.display, Paint.Align.CENTER)
+        }
         // TIME (or the lap just finished, while the game flashes it)
         val showingLap = lapTime >= 0
         val value = raceTime(if (showingLap) lapTime else time)
-        val valueW = kit.measure("0'00\"00", h * 0.62f)
-        val timeW = valueW + h * 1.6f
-        val timeRect = RectF(timeRight - timeW, rowTop, timeRight, rowTop + h)
         kit.panel(canvas, timeRect)
-        kit.label(canvas, if (showingLap) "LAP" else "TIME", timeRect.left + h * 0.36f, rowTop + h * 0.64f, h * 0.3f,
+        kit.label(canvas, if (showingLap) "LAP" else "TIME", timeRect.left + h * 0.36f, top + h * 0.64f, h * 0.3f,
             if (showingLap) Brand.GOLD else Color.WHITE, kit.textBold)
-        kit.label(canvas, value, timeRect.right - h * 0.34f, rowTop + h * 0.74f, h * 0.62f,
+        kit.label(canvas, value, timeRect.right - h * 0.34f, top + h * 0.74f, h * 0.62f,
             if (showingLap) Brand.GOLD else Color.WHITE, kit.display, Paint.Align.RIGHT)
     }
 }
