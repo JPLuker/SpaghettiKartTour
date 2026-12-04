@@ -11,6 +11,14 @@ environment or in CI. MK64 game data isn't available, and it must not be downloa
 end to end, the finish-placement report and two-finger drift in a real race have no engine-level evidence.
 Per the handoff, no APK from this round is offered as the consolidated build.
 
+**Tested code:** `0bd5a4b`. [Android Build run 47333289632](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47333289632) is green:
+27/27 emulator tests on the Pixel 7 profile, `LandscapeFitTest` passed, and the host tests (including
+`tour_minimap_test`) passed. The screenshots in `docs/android-screenshots/` are from this run:
+- 01–08: no captures;
+- 11–16: synthetic TEST SCENE captures (drawn by the test, nothing from the game).
+
+All were reviewed in both orientations. This is a CI build, **not** the consolidated review build (see above).
+
 ### Landscape (the same review gate), fixed and checked at Pixel density
 The emulator used to run at about 1.0 density, where everything fit. CI now uses a **Pixel 7 profile**
 (1080x2400, 420 dpi; landscape is about 914x411 dp). On it, the reported failures follow from the old sizes:
