@@ -74,21 +74,54 @@ host test, not by a picture.
     are never touched.
 - Nothing ROM-derived or from a website is bundled. No video, no blown-up 128×78 previews.
 
-### GP blockers: exact status
-1. **Next Race:**
-   - Logic is fixed and tested:
-     - host test `tour_next_race_test` (one advance per tap, only at results state 11);
-     - `ResultsTest` (one goal for four taps; again on the next race).
-   - **Not proven end to end**: no ROM-backed run exists here.
-2. **Wrong place at finish:**
-   - Display, points and trophy all read the rank arrays frozen at the finish (code reading, not a run).
-     `TourResult` logs them.
-   - Leading non-bug explanation: the portrait camera's horizontal FOV is about 40.6°, against 51.8° on the
-     N64 at 4:3 and about 77.9° in landscape. Rivals level with you can be out of view, so "first" can look
-     right when you aren't.
-   - **Unconfirmed, and not fixed.** No ranking code was changed.
-3. **Two-finger drift:** cause found and fixed in the view layer, and tested through real multi-pointer
-   `MotionEvent` dispatch (`RaceHudTest`). Mini-turbo in a real race isn't proven: no ROM.
+### GP blockers: exact status (strongest checks possible without game data)
+There is no game data in this environment and no shared folder from Joseph's computer, so no full Grand Prix
+was run. Instead, the game's own code is copied out of the sources at build time
+(`android/tests/extract_c_function.py`, verbatim, with `#line` back to the real file) and run on the host
+with only its globals stubbed. If that code changes, the tests run the changed code.
+
+1. **Next Race:** `tour_next_race_engine_test`.
+   - Runs the stock results item `func_800AC458` together with the Android `next_race_possible` and
+     `next_race_step`.
+   - 4,800 random runs: 1–12 taps at any moment from the finish, stray one-frame A presses at 0–20% per
+     frame, and both orders of the Android step versus the menu update.
+   - Result: always exactly one advance, one `D_8015F894 = 4` (which leads to `set_next_course`), one
+     sound and one payout. No tap carries into the next race.
+   - With no input, the results wait. Taps in Practice, Time Trials or mid-race are dropped.
+   - Mutation checks fail it: advancing past state 11 gives 460 failures; dropping early taps (the
+     original bug) gives 69.
+2. **Place shown vs points paid:** `tour_gp_place_test`.
+   - Runs the real `set_places`, `update_player_rankings`, `func_80009258` and `update_player_completion`,
+     the finish freeze `func_8028EF28`, the end-of-race re-rank `func_8028E298`, and the results payout,
+     in `process_game_tick`'s order.
+   - Covers 20,000 simulated Grands Prix: random grids, 300–900 point laps, close and spread fields, and
+     both `set_places` call patterns.
+   - Result: the place used for points always equals the final place and the 9/6/3/1 tier. The final place
+     always equals the karts' exact crossing order, including all 807 photo finishes.
+   - **One stock quirk found:** in a photo finish (another kart over the line in the same frame), the place
+     on screen can change by one place, once, on the very next frame, when the end-of-race re-rank sorts by
+     sub-frame finish time. That's 1/60 s; it happened in 78 of 20,000 races. Outside photo finishes the
+     place at the line never changes.
+   - So the code can't show "1st" and then pay or display 3rd. **The Pixel report is still unexplained,
+     not fixed.** The narrow portrait view (rivals level with you out of frame) remains the leading
+     explanation, unconfirmed. No ranking code was changed.
+   - Mutation checks fail it: removing the finish freeze, paying points one rank off, and breaking the
+     end-of-race estimate. (Removing the sub-frame interpolation only changes photo-finish outcomes, which
+     the test reports rather than fails.)
+3. **Drift release:**
+   - **View layer:** `RaceHudTest` uses real multi-pointer dispatch, in both press and lift orders and both
+     orientations. Drift ends on its own finger, and steering keeps working afterwards.
+   - **Pad:** a new `tour_pad_test` case replays the same sequence. R drops on the first poll after the
+     lift, never returns while steering continues, and the stick follows the steering finger every frame.
+   - **Join:** the two halves meet at `Host.manualDrift` / `gesture.steer`. `MainActivity.send()` passes
+     them straight to `updateTour`.
+
+**Still unverified (needs a real race with game data):**
+- the engine actually loading the next course and keeping cup, driver, class and points;
+- the place drawn on screen during a real finish;
+- the kart's drift and mini-turbo responding to R in the physics;
+- the landscape minimap's final position against real minimap textures;
+- an over-install keeping saves, settings and the ROM.
 
 ### Test coverage and its limits
 - **Emulator, Pixel 7 profile, no ROM:**
@@ -96,7 +129,9 @@ host test, not by a picture.
   - screenshots of every Android screen in both orientations, with and without synthetic scene captures
     stamped TEST SCENE.
 - **Host:**
-  - TourPad input, road guide, portrait HUD math, Next Race decision, minimap placement.
+  - TourPad input (now including the two-finger drift release), road guide, portrait HUD math, Next Race
+    decision, minimap placement;
+  - the game's own results and ranking code, run against simulated races (above).
 - **Not covered:**
   - anything that needs the game running (race flow, ranking, Next Race transition, minimap and place
     drawing, mini-turbo);

@@ -112,6 +112,22 @@ jobs:
         "$RUNNER_TEMP/tour-next-race-test"
         gcc -std=c11 -Wall android/tests/tour_minimap_test.c -o "$RUNNER_TEMP/tour-minimap-test"
         "$RUNNER_TEMP/tour-minimap-test"
+        # The game's own results and ranking code, copied out of the sources
+        # verbatim, run against simulated Grands Prix (no ROM data needed).
+        grep -q 'case TOUR_GOAL_NEXT_RACE:' src/port/android/TourMenu.c
+        grep -q 'if (next_race_possible()) sNextRacePending = 1;' src/port/android/TourMenu.c
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/next_race_engine.inc" \
+          src/menu_items.c func_800AC458 -- src/port/android/TourMenu.c next_race_possible next_race_step
+        gcc -std=gnu11 -Wall -Wno-unused-function -I"$RUNNER_TEMP" android/tests/tour_next_race_engine_test.c \
+          -o "$RUNNER_TEMP/tour-next-race-engine-test"
+        "$RUNNER_TEMP/tour-next-race-engine-test"
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/gp_place_engine.inc" \
+          src/code_80005FD0.c set_places update_player_rankings func_80009258 update_player_completion \
+          -- src/racing/race_logic.c func_8028EEF0 func_8028E298 func_8028EF28 update_race_position_data \
+          -- src/menu_items.c func_800AC458
+        gcc -std=gnu11 -O1 -Wall -Wno-unused-function -Wno-unused-variable -I"$RUNNER_TEMP" \
+          android/tests/tour_gp_place_test.c -lm -o "$RUNNER_TEMP/tour-gp-place-test"
+        "$RUNNER_TEMP/tour-gp-place-test"
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4

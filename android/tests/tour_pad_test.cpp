@@ -424,4 +424,38 @@ int main() {
         rOut(traced, 50, false);
         assert(!traced.last.buttonDrift && !(traced.last.buttons & R_TRIG));
     }
+
+    // Two fingers, as RaceHudTest.driftEndsWithItsOwnFingerWhileSteeringContinues
+    // drives the views: steering moves throughout; the Drift finger presses
+    // mid-corner and lifts while the steering finger is still down and moving.
+    // From the first poll after the lift: no R, and the stick follows steering
+    // every frame (the steering finger was not lost with the Drift finger).
+    {
+        TourPad pad;
+        auto out = [&](int steer, bool held, int8_t& x) {
+            pad.update(true, steer, held, 2);
+            buttons = 0;
+            int8_t y = 0;
+            x = 0;
+            pad.poll(true, true, false, buttons, x, y);
+            return (buttons & R_TRIG) != 0;
+        };
+        int8_t x = 0;
+        for (int f = 0; f < 20; ++f) assert(!out(20 + f * 2, false, x));  // steering in, no drift
+        int lastX = 0;
+        for (int f = 0; f < 45; ++f) {                                     // drifting while steering changes
+            assert(out(60 + (f % 9) * 3, true, x));
+            lastX = x;
+        }
+        assert(lastX != 0);
+        for (int f = 0; f < 60; ++f) {                                     // Drift lifted, still steering
+            int steer = 70 - f;                                            // easing out of the corner
+            assert(!out(steer, false, x));
+            if (steer > 10) assert(x > 0);                                 // stick still follows the finger
+        }
+        for (int f = 0; f < 30; ++f) {                                     // and the other way
+            assert(!out(-50, false, x));
+            assert(x < 0);
+        }
+    }
 }
