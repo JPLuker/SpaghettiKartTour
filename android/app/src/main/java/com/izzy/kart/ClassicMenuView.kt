@@ -114,6 +114,14 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         }
     }
 
+    /** Achievements, beside Settings on the title and Game Select (registered last, so other targets keep their order). */
+    private fun achievementsButton(canvas: Canvas) {
+        val y = insets.top + margin + dp(24f)
+        val x = width - insets.right - margin - dp(24f) - dp(60f)
+        val pressed = isPressedNext()
+        target(kit.iconButton(canvas, x, y, UiKit.Icon.TROPHY, pressed)) { host.openAchievements() }
+    }
+
     private fun scheduleBackdrop(delay: Long) {
         if (delay >= 0) postInvalidateDelayed(delay)
     }
@@ -169,6 +177,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         button(RectF(cx - playW / 2, playTop, cx + playW / 2, playTop + playH), "PLAY", UiKit.Style.PRIMARY,
             align = Paint.Align.CENTER, canvas = canvas) { host.press(S.A) }
         chrome(canvas, back = null)
+        achievementsButton(canvas)
     }
 
     /** Game Select: Grand Prix, Time Trials and Practice Drive, then the class (or Begin / Records). */
@@ -205,6 +214,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             // Its own entry, right under Time Trials: a short guided drive where nothing counts.
             button(RectF(area.left, y, area.right, y + practiceH), "PRACTICE DRIVE", UiKit.Style.GLASS,
                 "Learn steering, drifting and items", Paint.Align.CENTER, canvas) { host.goal(S.GOAL_PRACTICE, 0) }
+            achievementsButton(canvas)
         } else {
             val options = if (pickedMode == S.GRAND_PRIX) {
                 listOf("50CC" to "Relaxed", "100CC" to "Quicker", "150CC" to "Full speed") +

@@ -82,6 +82,11 @@ enum TourGoalKind {
     TOUR_GOAL_COURSE_START = 15, // value: cup * 16 + course (course ignored in Grand Prix) -> race
 };
 
+// Local Achievements facts (TourAchievements.c, Achievements.kt): 16 trophies
+// (cc-major), 16 best Time Trials times, then the last finished cup's serial,
+// cup, class, rank, points and driver.
+#define ACHIEVEMENT_FACTS 38
+
 // Course and cup names for the race intro banner (game thread fills them).
 const char* android_tour_course_name(void);
 const char* android_tour_cup_name(void);

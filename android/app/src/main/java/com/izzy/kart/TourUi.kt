@@ -34,6 +34,7 @@ internal class TourUi(context: Context, private val host: Host) {
         fun manualDrift(held: Boolean)
         fun swipeDrift()
         fun reverse(held: Boolean) {}
+        fun openAchievements() {}
         /** Space the race HUD should leave clear at each edge, in pixels of a [width]x[height] screen. */
         fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float)
         val driftButton: Boolean
@@ -65,6 +66,7 @@ internal class TourUi(context: Context, private val host: Host) {
     private var state = TourState(IntArray(0))
     private val menus = ClassicMenuView(context, host)
     private val coach = PracticeCoach(context, host)
+    private val unlockToast = UnlockToastView(context)
     private var cups: Array<String> = emptyArray()
     private var tracks: Array<String> = emptyArray()
     private var namedCup = -2
@@ -121,6 +123,7 @@ internal class TourUi(context: Context, private val host: Host) {
         root.addView(genericLayer, FrameLayout.LayoutParams(-1, -1))
 
         root.addView(menus, FrameLayout.LayoutParams(-1, -1))
+        root.addView(unlockToast, FrameLayout.LayoutParams(-1, -1))
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
             insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -197,6 +200,9 @@ internal class TourUi(context: Context, private val host: Host) {
 
     fun itemGesture(direction: Int) = coach.itemGesture(direction)
 
+    /** Achievement unlocks to announce, once each, outside races. */
+    fun announce(unlocks: List<Achievement>) = unlockToast.queue(unlocks)
+
     /** Called on the UI thread every refresh with the game's latest snapshot. */
     fun update(next: TourState, driving: Boolean) {
         val screen = next.screen
@@ -211,6 +217,8 @@ internal class TourUi(context: Context, private val host: Host) {
         hud.visibility = visible(race)
         if (race) hud.set(next.lap, next.time, next.lapTime)
         updateBanner(next, race)
+        unlockToast.allowed = screen != S.RACE && screen != S.PAUSED
+        unlockToast.topInset = insets.top + dp(12)
         updateReverse(driving)
 
         // Either drift control, both, or neither. Neither moves: the swipe

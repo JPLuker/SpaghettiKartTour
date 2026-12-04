@@ -32,7 +32,11 @@ An optional expansion can pair a themed Grand Prix with a guest-driver roster, i
 
 No Android-compatible, drop-in Sonic Prix pack has been verified. Check existing mods for source, compatibility and redistribution permission for code, sprites, music, and tracks. Don't bundle ripped assets, ROMs, or content we don't have permission to distribute. Keep the pack optional; removing it must leave stock cups, drivers and saves intact.
 
-## Local achievements
+## Local achievements (before Android alpha)
+
+**Scheduled before the Android alpha**, independent of packs, multiplayer and any official RetroAchievements work. The first set is in (`Achievements.kt`, `TourAchievements.c`): gold trophies for the four stock cups at 50, 100 and 150cc, a sweep per class, a podium finish, a perfect 36-point Grand Prix, and Time Trials milestones (first record, a whole cup, all 16 courses, beating your own record). They are read from committed results only: the game's saved trophies and records, plus each finished cup as the game saves its trophy. Practice, quits, retries and unfinished cups award nothing, and each achievement unlocks once. There is an offline progress screen (trophy button on the title and Game Select) and one-time unlock banners outside races.
+
+Still to add once their game paths are verified on a device: Mirror trophies and an all-16-gold milestone; class- and driver-specific perfect cups; first rocket start and first earned mini-turbo (from real gameplay events, never from a button, swipe or animation); staff-ghost unlocks; per-course mushroom-free targets calibrated for this build. Deferred past alpha: zero-wall cups, reverse finishes, exploit shortcuts, camera tricks and rank-history challenges. The [Mario Kart 64 RetroAchievements set](https://retroachievements.org/game/10078) is a reference for ideas only; names, badges and rules are our own.
 
 Add an in-game Achievements screen and unlock notifications. An account or internet connection must not be required, and unlocks should persist across app restarts and normal updates. Start with a small set of game-native goals (for example, finishing a cup or earning gold) and leave room for achievements tied to particular expansion cups. Test that canceled races don't unlock finish goals and that replaying a milestone doesn't award it twice.
 
@@ -57,9 +61,9 @@ Support friends in different households as part of SpaghettiKartTour. The target
 
 ## Suggested order
 
-1. Finish the touch-first playable alpha and verify it in an actual Android race.
+1. Finish the touch-first playable alpha, including Local Achievements, and verify it on an Android device through a whole cup.
 2. Ship stock Quick Race and Race Again; prove one custom course on Android.
-3. Add a small downloadable pack and play its Grand Prix end to end. Add local achievements independently of downloads.
+3. Add a small downloadable pack and play its Grand Prix end to end; pack cups can then add their own local achievements.
 4. Prove a true ninth driver and per-driver alternate outfits. After both the roster and cup paths work, pilot Sonic Prix with one guest and one track before expanding the set.
 5. Prototype nearby two-phone VS on stock tracks; expand the player count only after device tests pass.
 6. Test a private two-player relay across separate networks, then validate larger rooms and simplify joining.

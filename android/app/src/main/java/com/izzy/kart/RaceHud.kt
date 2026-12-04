@@ -146,3 +146,46 @@ internal class AngledButtonView(context: Context, label: String, var style: UiKi
 
     override fun performClick(): Boolean { super.performClick(); return true }
 }
+
+/** "Achievement unlocked" banners, one at a time, never over a race. */
+internal class UnlockToastView(context: Context) : View(context) {
+    private val kit = UiKit.get(context)
+    private val pending = ArrayDeque<Achievement>()
+    private var current: Achievement? = null
+    private var shownAt = 0L
+    private val trophy = Paint(Paint.ANTI_ALIAS_FLAG)
+    var topInset = 0
+    var allowed = true
+        set(value) { field = value; invalidate() }
+
+    fun queue(unlocks: List<Achievement>) {
+        if (unlocks.isEmpty()) return
+        pending.addAll(unlocks)
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (current != null && now - shownAt > SHOW_MS) current = null
+        if (current == null && allowed && pending.isNotEmpty()) {
+            current = pending.removeFirst()
+            shownAt = now
+        }
+        val a = current ?: return
+        if (!allowed) { postInvalidateDelayed(250); return }
+        val h = kit.dp(72f)
+        val w = minOf(width - kit.dp(32f), kit.dp(460f))
+        val left = (width - w) / 2
+        val top = topInset.toFloat() + kit.dp(64f)
+        val rect = RectF(left, top, left + w, top + h)
+        kit.panel(canvas, rect)
+        UiKit.drawTrophy(canvas, rect.left + kit.dp(40f), rect.centerY(), kit.dp(40f), true, trophy)
+        kit.label(canvas, "ACHIEVEMENT UNLOCKED", rect.left + kit.dp(72f), top + kit.dp(28f), kit.dp(13f), Brand.GOLD, kit.textBold)
+        kit.label(canvas, a.title, rect.left + kit.dp(72f), top + kit.dp(56f), kit.dp(22f), Color.WHITE, kit.display)
+        postInvalidateDelayed(100)
+    }
+
+    private companion object {
+        const val SHOW_MS = 3500L
+    }
+}

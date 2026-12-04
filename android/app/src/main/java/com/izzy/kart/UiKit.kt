@@ -105,7 +105,7 @@ internal class UiKit private constructor(context: Context) {
         return RectF(rect.left, rect.top, rect.right, rect.bottom + drop)
     }
 
-    enum class Icon { BACK, GEAR, PAUSE }
+    enum class Icon { BACK, GEAR, PAUSE, TROPHY }
 
     /** A round icon button: white disc, navy icon (or the reverse when pressed). Returns its tap area. */
     fun iconButton(canvas: Canvas, cx: Float, cy: Float, icon: Icon, pressed: Boolean = false, size: Float = dp(48f)): RectF {
@@ -152,6 +152,7 @@ internal class UiKit private constructor(context: Context) {
                 paint.color = if (color == Color.WHITE) Brand.NAVY else Color.WHITE
                 canvas.drawCircle(cx, cy, size * 0.1f, paint)
             }
+            Icon.TROPHY -> drawTrophy(canvas, cx, cy, size * 0.62f, true, paint, color)
             Icon.PAUSE -> {
                 paint.style = Paint.Style.FILL
                 val w = size * 0.12f
@@ -225,6 +226,34 @@ internal class UiKit private constructor(context: Context) {
 
         private fun font(context: Context, id: Int, fallback: Typeface): Typeface =
             runCatching { ResourcesCompat.getFont(context, id) }.getOrNull() ?: fallback
+
+        /** An original trophy: cup, handles, stem and base. Gold when [earned] (unless [ink] is given). */
+        fun drawTrophy(canvas: Canvas, cx: Float, cy: Float, size: Float, earned: Boolean, paint: Paint, ink: Int? = null) {
+            val fill = ink ?: if (earned) Color.rgb(0xf2, 0xc2, 0x30) else Color.TRANSPARENT
+            val edge = ink ?: if (earned) Color.rgb(0x8a, 0x5a, 0x00) else Color.rgb(0x9a, 0xa7, 0xbd)
+            val s = size / 2
+            val cup = Path().apply {
+                moveTo(cx - s * 0.62f, cy - s * 0.8f)
+                lineTo(cx + s * 0.62f, cy - s * 0.8f)
+                quadTo(cx + s * 0.6f, cy + s * 0.05f, cx, cy + s * 0.2f)
+                quadTo(cx - s * 0.6f, cy + s * 0.05f, cx - s * 0.62f, cy - s * 0.8f)
+                close()
+            }
+            paint.style = Paint.Style.FILL
+            paint.color = fill
+            canvas.drawPath(cup, paint)
+            canvas.drawRect(cx - s * 0.12f, cy + s * 0.18f, cx + s * 0.12f, cy + s * 0.55f, paint)
+            canvas.drawRect(cx - s * 0.45f, cy + s * 0.55f, cx + s * 0.45f, cy + s * 0.8f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = size * 0.06f
+            paint.color = edge
+            canvas.drawPath(cup, paint)
+            canvas.drawArc(RectF(cx - s * 0.95f, cy - s * 0.7f, cx - s * 0.45f, cy - s * 0.1f), 90f, 180f, false, paint)
+            canvas.drawArc(RectF(cx + s * 0.45f, cy - s * 0.7f, cx + s * 0.95f, cy - s * 0.1f), -90f, 180f, false, paint)
+            canvas.drawRect(cx - s * 0.12f, cy + s * 0.18f, cx + s * 0.12f, cy + s * 0.55f, paint)
+            canvas.drawRect(cx - s * 0.45f, cy + s * 0.55f, cx + s * 0.45f, cy + s * 0.8f, paint)
+            paint.style = Paint.Style.FILL
+        }
 
         /** The 16 race courses, best-framed first, by their preview art suffix. */
         val COURSES = listOf(

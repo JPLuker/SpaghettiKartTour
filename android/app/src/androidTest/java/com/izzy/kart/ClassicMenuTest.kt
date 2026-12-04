@@ -76,8 +76,8 @@ class ClassicMenuTest {
                 TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
                 emptyArray(), emptyArray(), Rect())
             layout(view, 1080, 2400)
-            // No legacy L Option / R Data entries: Back, Settings, the two modes and Practice Drive.
-            assertEquals(5, view.hitTargets().size)
+            // No legacy L Option / R Data entries: Back, Settings, the two modes, Practice Drive, Achievements.
+            assertEquals(6, view.hitTargets().size)
             val practice = view.hitTargets()[4]
             assertTrue("Practice Drive sits under Time Trials", practice.top > view.hitTargets()[3].top)
             tap(view, practice.centerX(), practice.centerY())
@@ -167,9 +167,9 @@ class ClassicMenuTest {
                 val view = ClassicMenuView(context, host)
                 view.show(state(TourState.SCREEN to S.TITLE), emptyArray(), emptyArray(), Rect())
                 layout(view, width, height)
-                // Play and Settings, nothing that covers the screen.
+                // Play, Settings and Achievements, nothing that covers the screen.
                 val targets = view.hitTargets()
-                assertEquals(2, targets.size)
+                assertEquals(3, targets.size)
                 targets.forEach { assert(it.width() < width * 0.7f && it.height() < height * 0.5f) }
                 tap(view, width * 0.5f, height * 0.04f)
                 assertEquals(emptyList<Triple<Int, Int, Boolean>>(), goals)

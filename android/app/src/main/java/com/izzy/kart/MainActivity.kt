@@ -30,6 +30,7 @@ class MainActivity : SDLActivity() {
     private external fun latchDrift()
     private external fun setInputTrace(enabled: Boolean)
     private external fun hideHudFor(frames: Int)
+    private external fun achievementFacts(): IntArray
     private external fun backgroundPause()
     private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int, reverse: Boolean)
     private external fun tourState(): IntArray
@@ -81,6 +82,7 @@ class MainActivity : SDLActivity() {
         }
         driving = touchRace
         captureScene()
+        checkAchievements()
         ui.update(state, driving)
         ui.coach(state, gesture.steer)
         send()
@@ -91,6 +93,23 @@ class MainActivity : SDLActivity() {
         // R (hop/drift) only comes from the Drift button or a swipe in the
         // drift area beside it (latched natively, see swipeDrift); never from steering.
         updateTour(driving, gesture.steer, settings.driftButton && manualHeld && !reverseHeld, item, driving && reverseHeld)
+    }
+
+    // ---- Local Achievements --------------------------------------------------
+
+    private val achievements by lazy { AchievementBook(PrefsAchievementStorage(this)) }
+    private var achievementsCheckedAt = 0L
+
+    /** About once a second outside races: committed results only (Achievements.kt). */
+    private fun checkAchievements() {
+        // Only once the game's own menus are up (its save is loaded by then), never mid-race.
+        if (state.practice || state.screen !in setOf(S.TITLE, S.MODE_MENU, S.DRIVER, S.COURSE_MENU, S.RESULTS)) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - achievementsCheckedAt < 1000) return
+        achievementsCheckedAt = now
+        val facts = runCatching { achievementFacts() }.getOrNull() ?: return
+        if (facts.size < AchievementFacts.SIZE) return
+        ui.announce(achievements.update(AchievementFacts(facts)))
     }
 
     // ---- Course scenery for the menus (SceneStore) -----------------------------
@@ -159,6 +178,10 @@ class MainActivity : SDLActivity() {
 
         override fun swipeDrift() {
             if (driving && settings.driftSwipe) latchDrift()
+        }
+
+        override fun openAchievements() {
+            AchievementsScreen(this@MainActivity, achievements.unlocked).show()
         }
 
         override fun reverse(held: Boolean) {

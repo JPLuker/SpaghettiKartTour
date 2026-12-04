@@ -162,6 +162,16 @@ int android_tour_poll(const TourFrame* frame, uint16_t* buttons, int8_t* x, int8
 }
 
 extern int gTourHideHudFrames; // TourMenu.c
+void android_tour_achievement_facts(int* out); // TourAchievements.c
+
+// Local Achievements: committed trophies, Time Trials records and the last finished cup.
+JNIEXPORT jintArray JNICALL Java_com_izzy_kart_MainActivity_achievementFacts(JNIEnv* env, jobject) {
+    int facts[ACHIEVEMENT_FACTS] = {};
+    android_tour_achievement_facts(facts);
+    jintArray result = env->NewIntArray(ACHIEVEMENT_FACTS);
+    env->SetIntArrayRegion(result, 0, ACHIEVEMENT_FACTS, facts);
+    return result;
+}
 
 // Scene capture: hide the HUD and road guide for [frames] game frames.
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_hideHudFor(JNIEnv*, jobject, jint frames) {
