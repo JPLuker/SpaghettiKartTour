@@ -3,19 +3,18 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
-## Where things stand (2026-12-03, evening)
+## Where things stand (2026-12-03, late)
+
+This round works through `docs/ANDROID_HANDOFF_ADDENDUM_2026-12-03.md`.
 
 | | |
 |---|---|
 | Branch / PR | `tour-controls`, [PR #1](https://github.com/JPLuker/SpaghettiKartTour/pull/1). **Do not merge or publish a release.** |
-| Last built commit | `f0dea31` (code is identical to `d49472e`; the later commits only change CI and docs) |
-| CI | [Android Build run 47230905230](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47230905230), attempt 2: green. 19/19 emulator tests passed, plus the host and JVM unit tests. Attempt 1 hung in the apt step and was cancelled. |
-| APK | artifact `spaghetti-kart-debug-apk` ([15790170781](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47230905230/artifacts/15790170781)), arm64. SHA-256 `5040de752ff7f8c96335ac9c4659a4fc9d6d19f6ae55dc4b656ce6b22a14dd4d`. Signed with the public debug key `android/app/tour-debug.keystore` (cert SHA-256 `6780caa6…2504ec`), so it installs over earlier test builds. |
-| Screenshots | artifact `ui-screenshots` ([15790430115](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47230905230/artifacts/15790430115)). Copies are in `docs/android-screenshots/`. They're emulator renders with no ROM, so the layout and type are real, but scenery and faces show their fallbacks (sky gradient, coloured initials). |
-| On a Pixel | **None of the last two rounds' work has been on a device.** The previous Pixel test predates the new UI, drift tuning and Reverse. |
-
-The last PR checkpoint comment covers the pass before this one. **This round has no checkpoint comment
-yet.** Post one with the details above.
+| Last built code | `04214cd`. Any later commit on the branch that only touches `docs/` has identical code. |
+| CI | [Android Build run 47245023750](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47245023750): green. 20/20 emulator tests (API 34), plus the host tests (`tour_pad_test` and others) and the JVM unit tests. |
+| APK | artifact `spaghetti-kart-debug-apk` ([15793857431](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47245023750/artifacts/15793857431)), arm64. SHA-256 `0d584302676e176eeefe390f09fc1e044eddd82b62de99b8ea5fa331043d629d`. Signed with the public debug key (cert SHA-256 `6780caa6…2504ec`), so it installs over earlier test builds. |
+| Screenshots | artifact `ui-screenshots` ([15794742643](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47245023750/artifacts/15794742643)); copies in `docs/android-screenshots/`. Emulator renders with no ROM: layout and type are real, scenery and faces show their fallbacks. |
+| On a Pixel | **Nothing from this round has been on a device.** Every result above is from the emulator or host tests. |
 
 ## Hard constraints
 
@@ -41,7 +40,9 @@ yet.** Post one with the details above.
   - Item flick frames.
   - Hold-to-reverse: B with the stick at y −80, no A.
   - Pause choice, background pause (`backgroundPause()` presses START until paused).
-- **`AndroidBridge.cpp`:** the JNI layer. Its main entry is `updateTour(enabled, steer, drift, item, reverse)`, alongside `latchDrift`, `backgroundPause`, `tourState`, `tourGoal`, `tourNames(kind)` (0 cups, 1 tracks, 2 this race's course and cup), `setHudSafeArea` and the Settings bridge.
+  - **Drift button release:** holding or releasing the button clears any swipe latch, and `latchDrift()` is ignored while the button is held, so lifting the button always ends the drift. A `Trace` struct records what the last poll sent.
+- **`src/port/android/TourAchievements.c`:** `android_tour_cup_finished(rank)` is called from `func_800B536C` (the trophy save), so only a cup the game has committed counts. Practice and non-GP are skipped. `android_tour_achievement_facts()` returns trophies, best times and the last finished cup.
+- **`AndroidBridge.cpp`:** the JNI layer. Its main entry is `updateTour(enabled, steer, drift, item, reverse)`, alongside `latchDrift`, `backgroundPause`, `tourState`, `tourGoal`, `tourNames(kind)` (0 cups, 1 tracks, 2 this race's course and cup), `setHudSafeArea` and the Settings bridge. New: `setInputTrace` (logcat tag `TourInput`, one line per change in what the game receives), `hideHudFor(frames)` and `achievementFacts()`.
 
 **Engine edits, all Android-only:**
 - **Pause during the intro and countdown:** `race_logic.c` runs the pause check in `RACE_SETUP`/`RACE_STAGING`.
@@ -55,18 +56,21 @@ yet.** Post one with the details above.
 - **`android/patches/libultraship-tour-portrait-2d.patch`:** portrait fitting for the tagged 2D groups, applied by CMake.
 
 **Kotlin (`android/app/src/main/java/com/izzy/kart/`):**
-- **`MainActivity`:** SDL host. Refreshes every 50 ms; touch-only key handling; Back; pause on `onPause`; `startPractice()`.
+- **`MainActivity`:** SDL host. Refreshes every 50 ms; touch-only key handling; Back; pause on `onPause`. `captureScene()` grabs the starting grid once per course and orientation with the HUD hidden. `checkAchievements()` polls the facts on menu screens.
 - **`TourUi`:** everything drawn over the game:
   - the race HUD row (`RaceHudView`: pause, LAP, TIME);
   - `IntroBannerView`;
-  - Drift button and the hidden `DriftZone`;
-  - Reverse (`AngledButtonView` hold);
+  - bottom-right cluster: Reverse at the corner, Drift above it, the hidden `DriftZone` 24 dp to the left of Drift;
+  - Reverse (`AngledButtonView` hold), shown for the whole race;
+  - `UnlockToastView` (achievement banners, never during a race or pause);
   - results controls, `PracticeCoach`, and `ClassicMenuView`.
-- **`ClassicMenuView`:** the app's own screens: title, Game Select (two modes, then class or Begin/Records), driver picker, course picker, pause. Back is always top-left and Settings top-right. Controls sit on the left in landscape and at the bottom in portrait.
+- **`ClassicMenuView`:** the app's own screens: title, Game Select (Grand Prix, Time Trials, Practice Drive, then class or Begin/Records), driver picker, cup picker (four cup icons, one preview, one track list, START CUP), pause. Back is always top-left, Settings top-right, Achievements beside Settings. Portrait groups are a centred column, at most 520 dp wide.
+- **`SceneStore`:** captured course scenes in `files/scenes/<course>_<p|l>.webp` (the player's own render, never shipped). Menus use these or the brand fallback, and never scale up the 128×78 previews.
+- **`Achievements.kt` / `AchievementsScreen.kt`:** 21 local achievements, rules from committed save data, stored in prefs `com.izzy.kart.achievements`. The first run baselines silently, so existing saves don't fire a burst of banners.
 - **`UiKit` / `CourseBackdrop`:**
   - Barlow fonts (`res/font`, OFL notice in `assets/licenses`).
   - Angled buttons, icons, panels.
-  - The 16-course crossfading backdrop from the player's previews.
+  - `CourseBackdrop`: captured scenes only, brand fallback otherwise.
 - **Other files:**
   - `Brand.kt`: wordmark, checker band.
   - `MenuArt.kt`: o2r texture decoder, including CI8 karts (no longer used on the title).
@@ -78,58 +82,46 @@ yet.** Post one with the details above.
 
 ## What landed this round (not yet seen on a Pixel)
 
-1. **Own UI:**
-   - Title is one composed shot (Luigi Raceway preview, wordmark, PLAY, gear).
-   - Game Select has two big angled actions, Grand Prix and Time Trials, then 50/100/150cc (+ Mirror if unlocked) or Begin/Records. No 1P tile, no stock sprites.
-   - Rotating HUD-free course views behind the menus.
-   - Driver and course pickers, pause and results in the same style.
-2. **Race HUD:**
-   - Pause, LAP n/3 and TIME in one safe-area row. TIME shows the completed lap time in gold while the game flashes it.
-   - Place and minimap stay native.
-   - One compact intro banner replaces the two black bars, and is hidden 0.9 s into staging.
-3. **Drift area hidden:** the swipe-drift area draws nothing in races (Joseph chose an "invisible drift zone", NFS-mobile style). Practice Drive reveals it as "Swipe ↓ to drift" and turns it green with "DRIFTING" when the game reports the drift.
-4. **Drift feel:**
-   - **Arming:** a swipe made while straight arms the drift. It hops once steering passes 24, so MK64 actually drifts, or gives a plain 3-poll hop after 15 polls.
-   - **Brief centring:** the drift now needs 12 polls under 12 to count as straightened (it was 4), so a pass through the middle doesn't drop it.
-   - **Smoothing:** while R is held, and for 6 polls after, the stick moves at most 40 per poll. Ordinary steering is untouched.
-   - **Drag curve:** `0.6t + 0.4t²`, with the same full lock.
-5. **Reverse:** appears after 0.4 s at speed ≤ 6 (speedometer scale) and hides 0.7 s above 14. It stays while held. Held, it sends B with the stick pulled back, keeps steering live, and sends no A and no drift. It never works before GO, and is cleared on pause, restart or background.
-6. **CI screenshots:** the emulator writes PNGs (`ScreenshotTest`); CI uploads them and also prints them base64 in the log, between `SHOT-BEGIN`/`SHOT-END`.
+1. **Drift release:** the stuck drift came from Android, not MK64: MK64 ends a drift the moment R goes up. The likely cause was the swipe zone sitting right beside the button, so a thumb roll latched a swipe drift that outlived the button. Now:
+   - pressing or releasing the button clears the swipe latch, and a swipe can't latch while the button is held;
+   - the zone sits 24 dp from the button and needs a clearer swipe (at least 28 dp down, mostly vertical);
+   - everything held is cleared on cancel, focus loss, pause, restart and background;
+   - Settings › Advanced › Developer › "Log race input" writes what the game receives to logcat (`TourInput`), so a Pixel report can show whether R stayed down.
+2. **Reverse:** fixed, labelled, bottom-right, for the whole race; no more speed-based show/hide. Hold: brake/back-up with steering live, no auto-accelerate. Never before GO.
+3. **Menus:**
+   - centred portrait column; GO, START CUP and the mode labels centred;
+   - Practice Drive is on Game Select under Time Trials (removed from Settings);
+   - the cup picker is four cup icons, one focused preview, its four tracks as one list and one START CUP;
+   - the PR #2 wordmark replaces the drawn one; Barlow stays; launcher icon unchanged.
+4. **Course art:** captured from the player's own game on the starting grid with the HUD and road guide hidden, cropped per orientation. Until a course has been raced, menus show the brand fallback.
+5. **Local Achievements (pre-alpha):** cup golds per class, class sweeps, first trophy, a perfect 36-point GP, Time Trials first record / full cup / all tracks / personal best. Offline progress screen from the trophy button; one-time banners on menu screens. Nothing counts from practice, quits, retries or interrupted cups. Mirror, rocket start and mini-turbo achievements wait until there's a reliable signal for them.
+6. **CI fix this round:** the unlock banner was a full-screen view that stayed visible while idle, which broke the "pause is one layer" test; it now hides itself when it has nothing to show.
 
 ### Problems visible in the emulator screenshots (fix next)
 
-- **Portrait menus:** controls are packed at the very bottom, under a large empty area. With real scenery it may read better, but the heading is small and the stack sits low. Consider moving it up about 10% and enlarging the heading.
-- **Driver picker:** the GO button's second line (driver and weight) doesn't show, because it only appears on buttons taller than 64 dp. Names under the faces are small and touch the card edge.
-- **HUD row in landscape:** the pills and pause look small next to the Drift/Reverse controls; check this on the Pixel. The harness left the lap-time slot at 0, so TIME rendered as a gold "LAP 0'00\"00". In the game the slot is −1 unless the game is flashing a lap; still, confirm it on a device.
+- **Landscape layout is inconsistent:** Game Select sits on the left, but the driver and cup pickers sit slightly right of centre. Pick one rule (left column, scenery right) and apply it everywhere.
+- **Pause labels are left-aligned** while every other action label is now centred.
+- **Portrait:** with no scenery, the groups float in a big empty field. Real captured scenes should fill it; if they don't, move the group up.
+- **Drift and Reverse look small** in these renders. That may be the emulator's density; check their size on the Pixel before changing anything.
 
 ## Needs the Pixel (both orientations)
 
-1. **Fresh install:** Choose ROM, then extraction, then title with PLAY. Also a relaunch with the ROM already imported: no boot movies.
-2. **Menus:**
-   - PLAY → Grand Prix → 150cc goes straight to driver select.
-   - GO goes straight to the course screen.
-   - Cup, then START CUP goes straight into the race.
-   - Time Trials: Begin, and Records opening the stock Data screen.
-   - No stock menu showing through or flashing at any step.
-3. **Backdrops:** the course views from real data crossfade and look acceptable at full bleed (they're 128×78 previews scaled up).
-4. **Race start:**
-   - The intro banner shows the course and cup, then clears before the countdown.
-   - Pause and Back work during the intro and 3-2-1.
-   - No auto-accelerate before GO.
-5. **Drifting:** the same corner at the same entry speed with a regular turn, the button drift and the swipe drift. Check line control, brief centring, an earned mini-turbo, and that sharp steering never hops.
-6. **Items:** forward and backward flicks (green shell, banana), including while steering with the other thumb.
-7. **Reverse:** at 150cc, drive nose-first into a wall, hold Reverse, steer clear, release, and drive off without restarting.
-8. **Background and pause:**
-   - App switch and lock/unlock mid-race show the pause menu; Resume continues.
-   - A screenshot doesn't pause and doesn't expose stock UI.
-   - Pause → Settings → back returns to the frozen pause screen.
-9. **Results:**
-   - GP: Next Race through all four races, then Continue.
-   - Back mid-cup asks before quitting.
-   - Time Trials end-menu buttons.
-   - **A full cup has never been completed on a device.**
-10. **Practice Drive:** from Settings › Controls, opened from the title. Steer, then drift (the area lights up), then a shell forward and one behind. It ends after two laps at most, with no record saved.
-11. **Saves and settings:** survive installing this APK over the previous one.
+Turn on Settings › Advanced › Developer › "Log race input" first, so drift problems can be checked in logcat.
+
+1. **Upgrade:** install this APK over the last one. ROM, saves, settings and mods are still there; no boot movies.
+2. **Drift release (the main fix):**
+   - Button: hold Drift through a corner, lift, and the drift ends at once.
+   - Swipe: swipe down in the zone, straighten, and the drift ends.
+   - Both on: press the button, roll the thumb left, lift: no lingering drift.
+   - Pause, app switch and restart mid-drift: no drift on resume.
+3. **Reverse at 150cc:** drive nose-first into a wall, hold Reverse, steer clear, release, drive off. It's visible at the start but does nothing before GO.
+4. **Items:** forward and backward flicks, while steering with the other thumb.
+5. **Menus:** PLAY → Grand Prix → class → driver → cup → START CUP goes straight into the race, with no stock menu flashing. Practice Drive starts from Game Select. Check thumb reach and that nothing sits under the cutout or gesture bar.
+6. **Course art:** after one race on a course, that course's menu art is sharp, HUD-free and fills the screen; turn the phone and race again to get the other crop.
+7. **A full cup:** all four races with Next Race, then Continue. **This has never been done on a device.**
+8. **Time Trials:** Begin, finish, end-menu buttons, Records.
+9. **Achievements:** a gold cup shows one banner on the results/menu screen, appears in the progress screen, survives a restart, and doesn't repeat. Quitting a cup or Practice Drive awards nothing.
+10. **Background and pause:** app switch and lock/unlock mid-race pause; a screenshot doesn't.
 
 ## Speed classes: research and recommendations (no speed values changed)
 
@@ -156,10 +148,11 @@ Keep 50/100/150cc (and Mirror when unlocked).
 
 1. **Pixel pass** on the list above. Fix what it finds before adding anything new.
 2. **Polish from the screenshots** (the section above).
-3. **Post the PR checkpoint** for this round.
+3. **Remaining achievements:** Mirror and all-16 golds, rocket start, mini-turbo, once each has a verified signal.
 4. **Deferred QoL batch:** remember the last driver and class, skip the flyover on retries, one-tap Next Race from pause, Quick Race / Race Again.
-5. **Regional ROM revisions** (Europe first). Only after the extraction mapping and real boot/race tests pass.
-6. **Guest drivers:** post-launch, local mods only. No official guest roster and no new character art.
+5. **Tilt steering** (follow-up from the addendum).
+6. **Regional ROM revisions** (Europe first). Only after the extraction mapping and real boot/race tests pass.
+7. **Guest drivers:** post-launch, local mods only. No official guest roster and no new character art.
 
 ## Running the checks locally
 
