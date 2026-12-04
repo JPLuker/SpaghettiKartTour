@@ -267,33 +267,40 @@ internal class HudControlView(context: Context, private val icon: Icon, caption:
         canvas.restoreToCount(saved)
     }
 
-    /** Curved arrow sweeping round a corner, with two spark dashes behind it. */
+    /** Curved arrow sweeping round a corner, two spark dashes at its tail, caption below. */
     private fun drawDrift(canvas: Canvas, p: RectF, ink: Int) {
         val s = p.width()
-        val cx = p.centerX()
-        val cy = p.centerY() - s * 0.08f
-        val r = s * 0.22f
-        stroke(canvas, ink, s * 0.075f) {
+        val cx = p.centerX() + s * 0.03f
+        val cy = p.centerY() - s * 0.13f
+        val r = s * 0.18f
+        val start = 150f
+        val sweep = 230f
+        stroke(canvas, ink, s * 0.07f) {
             arc.set(cx - r, cy - r, cx + r, cy + r)
-            arcTo(arc, 160f, 220f, true)
+            arcTo(arc, start, sweep, true)
         }
-        // Arrowhead at the arc's end (angle 20 degrees).
-        val a = Math.toRadians(20.0)
-        val ex = cx + r * Math.cos(a).toFloat()
-        val ey = cy + r * Math.sin(a).toFloat()
-        val h = s * 0.12f
+        // Arrowhead on the arc's end, pointing along its direction of travel (clockwise).
+        val end = Math.toRadians((start + sweep).toDouble())
+        val ex = cx + r * Math.cos(end).toFloat()
+        val ey = cy + r * Math.sin(end).toFloat()
+        val tx = -Math.sin(end).toFloat()
+        val ty = Math.cos(end).toFloat()
+        val h = s * 0.11f
         fill(canvas, ink) {
-            moveTo(ex - h * 0.9f, ey - h * 0.1f)
-            lineTo(ex + h * 0.8f, ey - h * 0.3f)
-            lineTo(ex + h * 0.05f, ey + h * 0.95f)
+            moveTo(ex + tx * h, ey + ty * h)
+            lineTo(ex - tx * h * 0.25f + ty * h * 0.75f, ey - ty * h * 0.25f - tx * h * 0.75f)
+            lineTo(ex - tx * h * 0.25f - ty * h * 0.75f, ey - ty * h * 0.25f + tx * h * 0.75f)
             close()
         }
-        // Sparks.
-        stroke(canvas, ink, s * 0.05f) {
-            moveTo(cx - r * 1.35f, cy + r * 0.55f); lineTo(cx - r * 1.75f, cy + r * 0.9f)
-            moveTo(cx - r * 0.9f, cy + r * 1.05f); lineTo(cx - r * 1.15f, cy + r * 1.5f)
+        // Sparks trailing off the arc's tail, left and clear of the caption.
+        val tail = Math.toRadians(start.toDouble())
+        val sx = cx + r * Math.cos(tail).toFloat()
+        val sy = cy + r * Math.sin(tail).toFloat()
+        stroke(canvas, ink, s * 0.045f) {
+            moveTo(sx - s * 0.06f, sy - s * 0.02f); lineTo(sx - s * 0.14f, sy - s * 0.04f)
+            moveTo(sx - s * 0.04f, sy + s * 0.06f); lineTo(sx - s * 0.11f, sy + s * 0.11f)
         }
-        caption(canvas, p, ink, p.bottom - s * 0.14f, s * 0.15f)
+        caption(canvas, p, ink, p.bottom - s * 0.13f, s * 0.15f)
     }
 
     /** A bent arrow pointing backwards and down: backing up. */

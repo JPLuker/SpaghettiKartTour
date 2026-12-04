@@ -391,10 +391,16 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             } else {
                 // Not raced yet: the cup's own icon on the brand panel, never a stretched preview.
                 Brand.menuFallback(canvas, width, height)
-                cupTexture(cups.getOrElse(state.cup.coerceAtLeast(0)) { "" })?.let { icon ->
+                val cupName = cups.getOrElse(state.cup.coerceAtLeast(0)) { "" }
+                val icon = cupTexture(cupName)
+                if (icon != null) {
                     val s = previewH * 0.6f
                     MenuArt.drawContain(canvas, icon, RectF(card.centerX() - s / 2, card.centerY() - s / 2,
                         card.centerX() + s / 2, card.centerY() + s / 2), crisp)
+                } else if (cupName.isNotEmpty()) {
+                    // No cup art either: name the cup rather than leave an empty frame.
+                    kit.label(canvas, cupName.uppercase(), card.centerX(), card.centerY() + dp(10f), dp(28f),
+                        Color.WHITE, kit.display, Paint.Align.CENTER)
                 }
             }
             canvas.restore()
