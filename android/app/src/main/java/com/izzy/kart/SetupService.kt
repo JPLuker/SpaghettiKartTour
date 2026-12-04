@@ -50,9 +50,14 @@ internal object SetupJob {
         return { listeners -= listener }
     }
 
+    /** How many runs have been claimed. */
+    @Volatile var runs = 0
+        private set
+
     /** Claims the job for one run; false if one is already running. */
     @Synchronized fun claim(first: Phase): Boolean {
         if (running) return false
+        runs++
         update(State(first))
         return true
     }
@@ -79,15 +84,28 @@ class SetupService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val rom = intent?.getParcelableExtraCompat(EXTRA_ROM)
+        // A run was claimed after this was asked for (two asks at once: the
+        // screen and a tap): that run was the answer, even if it has already
+        // ended by the time this arrives. Never a second run from one ask.
+        val asked = intent?.getIntExtra(EXTRA_ASKED_AT_RUN, -1) ?: -1
         val first = if (rom != null) SetupJob.Phase.CHECKING else SetupJob.Phase.EXTRACTING
+        val answered = asked >= 0 && asked != SetupJob.runs
         // Already running (a second tap, the screen reopened): keep the one job.
-        if (!SetupJob.claim(first)) return START_NOT_STICKY
         channel()
-        val starting = notification(SetupJob.state)
-        runCatching {
-            ServiceCompat.startForeground(this, NOTIFICATION_ID, starting,
-                if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0)
+        if (answered || !SetupJob.claim(first)) {
+            if (!SetupJob.running) {
+                // Started as a foreground service, so it has to say so once
+                // (or Android stops the app), then it leaves the shade as it was.
+                runCatching {
+                    ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(SetupJob.state), foregroundType())
+                    ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+                }
+                stopSelf(startId)
+            }
+            return START_NOT_STICKY
         }
+        val starting = notification(SetupJob.state)
+        runCatching { ServiceCompat.startForeground(this, NOTIFICATION_ID, starting, foregroundType()) }
         val wake = (getSystemService(POWER_SERVICE) as PowerManager)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SpaghettiKartTour:setup").apply {
                 setReferenceCounted(false)
@@ -177,6 +195,8 @@ class SetupService : Service() {
         null
     }.getOrElse { it.message ?: "That file couldn't be read." }
 
+    private fun foregroundType() = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
+
     private fun channel() {
         if (Build.VERSION.SDK_INT < 26) return
         val manager = getSystemService(NotificationManager::class.java)
@@ -200,6 +220,7 @@ class SetupService : Service() {
 
     companion object {
         const val EXTRA_ROM = "rom"
+        private const val EXTRA_ASKED_AT_RUN = "askedAtRun"
         private const val CHANNEL = "setup"
         private const val NOTIFICATION_ID = 64
         /** Never hold the phone awake longer than this, whatever happens. */
@@ -209,6 +230,7 @@ class SetupService : Service() {
         fun start(context: Context, rom: Uri?) {
             if (SetupJob.running) return
             val intent = Intent(context, SetupService::class.java)
+            intent.putExtra(EXTRA_ASKED_AT_RUN, SetupJob.runs) // see onStartCommand
             if (rom != null) {
                 intent.putExtra(EXTRA_ROM, rom)
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

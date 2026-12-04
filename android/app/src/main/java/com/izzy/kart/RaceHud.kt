@@ -73,7 +73,8 @@ internal class RaceHudView(context: Context) : View(context) {
         val needed = lapW + timeW + (if (placeW > 0f) placeW + gap * 2 else gap)
         val room = timeRight - lapLeft
         if (needed > room && room > 0f) {
-            h *= room / needed
+            // A little under the exact ratio: text widths don't scale exactly with size.
+            h *= room / needed * 0.98f
             val w = widths(h)
             lapW = w.first; placeW = w.second; timeW = w.third
         }
@@ -83,7 +84,10 @@ internal class RaceHudView(context: Context) : View(context) {
         if (placeW > 0f) {
             // The screen's centre, unless that would touch LAP or TIME.
             val g = h * 0.25f
-            val cx = (width / 2f).coerceIn(lapRect.right + g + placeW / 2, timeRect.left - g - placeW / 2)
+            val lo = lapRect.right + g + placeW / 2
+            val hi = timeRect.left - g - placeW / 2
+            // Never an empty range (a crash): with no room to spare, the middle of the gap.
+            val cx = if (lo <= hi) (width / 2f).coerceIn(lo, hi) else (lapRect.right + timeRect.left) / 2
             placeRect.set(cx - placeW / 2, top, cx + placeW / 2, top + h)
         } else {
             placeRect.setEmpty()
