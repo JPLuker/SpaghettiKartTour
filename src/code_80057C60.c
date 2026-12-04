@@ -42,6 +42,11 @@
 #include "engine/editor/Editor.h"
 #include "port/interpolation/FrameInterpolation.h"
 #include "port/android/TourHudScope.h"
+#ifdef __ANDROID__
+#include "port/android/TourMinimap.h"
+#include "port/Engine.h"
+extern float gTourHudSafeTop, gTourHudSafeBottom; // TourMenu.c
+#endif
 
 //! @warning this macro is undef'd at the end of this file
 #define MAKE_RGB(r, g, b) (((r) << 0x10) | ((g) << 0x08) | (b << 0x00))
@@ -825,7 +830,21 @@ void func_800591B4(void) {
         gSPClearGeometryMode(gDisplayListHead++, G_ZBUFFER);
 
         if (gIsHUDVisible != 0) {
+#ifdef __ANDROID__
+            // Android: in landscape the minimap is lifted clear of the Drift and
+            // Reverse cluster; on the results it is hidden (TourMinimap.h). Its
+            // centre is moved for this draw only, so map, finish line and dots
+            // move together, and restored after.
+            const s32 tourMinimapStockY = CM_GetProps()->Minimap.Pos[0].Y;
+            const s32 tourMinimapY = tour_minimap_y(tourMinimapStockY, CM_GetProps()->Minimap.Height, gTourHudSafeTop,
+                                                    gTourHudSafeBottom,
+                                                    OTRGetDimensionFromRightEdge(SCREEN_WIDTH) > SCREEN_WIDTH + 1,
+                                                    gRaceState >= RACE_CALCULATE_RANKS);
+            if ((D_801657D8 == 0) && (tourMinimapY != TOUR_MINIMAP_HIDDEN)) {
+                CM_GetProps()->Minimap.Pos[0].Y = tourMinimapY;
+#else
             if (D_801657D8 == 0) {
+#endif
                 // Android portrait: the minimap, its finish line and every racer
                 // dot share one anchor, so they always move together.
                 TOUR_HUD_BEGIN(TOUR_HUD_FOR_Y(CM_GetProps()->Minimap.Pos[0].Y));
@@ -849,6 +868,9 @@ void func_800591B4(void) {
                     }
                 }
                 TOUR_HUD_END();
+#ifdef __ANDROID__
+                CM_GetProps()->Minimap.Pos[0].Y = tourMinimapStockY;
+#endif
             }
 #ifndef __ANDROID__
             if ((gHUDModes != 2) && (gModeSelection == GRAND_PRIX) && (D_8018D2BC != 0)) {

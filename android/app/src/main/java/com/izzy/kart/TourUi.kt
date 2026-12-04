@@ -112,7 +112,9 @@ internal class TourUi(context: Context, private val host: Host) {
         root.addView(coach.layer, FrameLayout.LayoutParams(-1, -1))
 
         genericBack.setOnClickListener { back() }
-        genericLayer.addView(genericBack, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START))
+        // Back top-left, where it is on every menu. At the bottom-left it sat on
+        // the results' big place; the bottom row is Next Race's alone.
+        genericLayer.addView(genericBack, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
         // Results: one obvious way on, and Time Trials' end menu as direct taps.
         resultsNext.setOnClickListener {
             if (state.mode == S.GRAND_PRIX) {

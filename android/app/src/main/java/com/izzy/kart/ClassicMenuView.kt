@@ -77,8 +77,29 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         RectF(left, insets.top + dp(84f), left + w, height - insets.bottom - margin)
     } else {
         val w = (width * 0.42f).coerceIn(dp(300f), dp(440f))
-        RectF(insets.left + margin, insets.top + dp(84f), insets.left + margin + w, height - insets.bottom - margin)
+        RectF(insets.left + margin, insets.top + dp(72f), insets.left + margin + w, height - insets.bottom - margin)
     }
+
+    /**
+     * Landscape's right-hand zone, beside the control column: course art or
+     * the cup card, and the screen's main action in its bottom-right corner.
+     */
+    private fun sideArea(area: RectF): RectF =
+        RectF(area.right + dp(24f), area.top, width - insets.right - margin, height - insets.bottom - margin)
+
+    /** The main action's place in landscape: bottom-right, inside the safe area. */
+    private fun actionRect(area: RectF, h: Float): RectF {
+        val side = sideArea(area)
+        val w = minOf(side.width(), dp(360f))
+        return RectF(side.right - w, side.bottom - h, side.right, side.bottom)
+    }
+
+    /** Space a screen's heading takes in its column: in landscape it sits in the top bar instead. */
+    private val headH get() = if (portrait) dp(48f) else 0f
+
+    /** Factor (at most 1) that fits a group [total] tall into [area]. */
+    private fun fit(area: RectF, total: Float) =
+        if (total <= area.height() || total <= 0f) 1f else (area.height() / total).coerceAtLeast(0.4f)
 
     /**
      * Top of a control group [total] tall. The group is placed as a whole:
@@ -90,9 +111,17 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         return area.top + spare * (if (portrait) 0.45f else 0.5f)
     }
 
-    /** Headings start the column in landscape and are centred over it in portrait. */
-    private fun heading(canvas: Canvas, label: String, area: RectF, baseline: Float, size: Float) =
-        kit.heading(canvas, label, area.left, baseline, size, centerX = if (portrait) area.centerX() else null)
+    /**
+     * Headings are centred over the column in portrait. In landscape, where
+     * height is short (about 411 dp on a Pixel), they sit in the top bar beside
+     * Back, so the column below keeps its height for controls.
+     */
+    private fun heading(canvas: Canvas, label: String, area: RectF, baseline: Float, size: Float) = if (portrait) {
+        kit.heading(canvas, label, area.left, baseline, size, centerX = area.centerX())
+    } else {
+        val barSize = minOf(size, dp(26f))
+        kit.heading(canvas, label, insets.left + margin + dp(64f), insets.top + margin + dp(24f) + barSize * 0.36f, barSize)
+    }
 
     private fun target(rect: RectF, action: () -> Unit): Boolean {
         targets += rect to action
@@ -178,7 +207,9 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val scene = course?.let { scenes.scene(it, portrait) }
         val area = controlArea()
         val cx = area.centerX()
-        val markW = if (portrait) area.width() * 0.92f else minOf(area.width(), height * 0.8f)
+        val markRatio = Brand.wordmarkHeight(100f) / 100f
+        val markW = if (portrait) area.width() * 0.92f
+            else minOf(area.width(), height * 0.8f, (area.height() - dp(40f) - dp(72f)) / markRatio)
         val markH = Brand.wordmarkHeight(markW)
         val playW = if (portrait) area.width() * 0.72f else area.width() * 0.8f
         val playH = dp(72f)
@@ -238,11 +269,11 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val modes = (0 until state.modeCount).map { state.modeId(it) }
             .filter { it == S.GRAND_PRIX || it == S.TIME_TRIALS }
             .ifEmpty { listOf(S.GRAND_PRIX, S.TIME_TRIALS) }
-        val headH = dp(48f)
         if (pickedMode < 0) {
-            val bigH = dp(88f)
-            val gap = dp(14f)
-            val practiceH = dp(72f)
+            val k = fit(area, headH + modes.size * (dp(88f) + dp(14f)) + dp(72f))
+            val bigH = dp(88f) * k
+            val gap = dp(14f) * k
+            val practiceH = dp(72f) * k
             val total = headH + modes.size * (bigH + gap) + practiceH
             var y = groupTop(area, total)
             heading(canvas, "Choose a race", area, y + dp(30f), dp(30f))
@@ -271,8 +302,9 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             } else {
                 listOf("BEGIN" to "Pick a driver and course", "RECORDS" to "Best times and ghosts")
             }
-            val rowH = dp(72f)
-            val rowGap = dp(12f)
+            val k = fit(area, headH + options.size * dp(72f) + (options.size - 1) * dp(12f))
+            val rowH = dp(72f) * k
+            val rowGap = dp(12f) * k
             val total = headH + options.size * rowH + (options.size - 1) * rowGap
             var y = groupTop(area, total)
             heading(canvas, if (pickedMode == S.GRAND_PRIX) "Grand Prix" else "Time Trials", area, y + dp(30f), dp(30f))
@@ -298,15 +330,16 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val area = controlArea()
         val chosen = state.gridCursor
         val columns = 4
-        val headH = dp(48f)
         val goH = dp(76f)
         val nameH = dp(30f)
         val gap = dp(12f)
+        // Landscape: Go moves to the bottom-right action corner, so the grid has the column's full height.
+        val goInColumn = if (portrait) goH + gap * 2 else 0f
         val cell = minOf((area.width() - gap * (columns - 1)) / columns, dp(112f),
-            (area.height() - headH - goH - gap * 3 - nameH * 2) / 2)
+            (area.height() - headH - goInColumn - gap - nameH * 2) / 2)
         val gridW = cell * columns + gap * (columns - 1)
         val gridH = (cell + nameH) * 2 + gap
-        val top = groupTop(area, headH + gridH + gap * 2 + goH)
+        val top = groupTop(area, headH + gridH + goInColumn)
         heading(canvas, "Choose your driver", area, top + dp(30f), dp(28f))
         val gridTop = top + headH
         val left = area.left + (area.width() - gridW) / 2
@@ -346,9 +379,11 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
                 else host.goal(S.GOAL_DRIVER, slot, confirm = false)
             }
         }
-        val goTop = gridTop + gridH + gap * 2
-        val goW = minOf(area.width(), dp(420f))
-        val goRect = RectF(area.centerX() - goW / 2, goTop, area.centerX() + goW / 2, goTop + goH)
+        val goRect = if (portrait) {
+            val goTop = gridTop + gridH + gap * 2
+            val goW = minOf(area.width(), dp(420f))
+            RectF(area.centerX() - goW / 2, goTop, area.centerX() + goW / 2, goTop + goH)
+        } else actionRect(area, goH)
         if (chosen in 1..8) {
             button(goRect, "GO", UiKit.Style.PRIMARY, "${S.DRIVERS[chosen - 1]} · ${S.DRIVER_WEIGHT[chosen - 1]}",
                 Paint.Align.CENTER, canvas) { host.goal(S.GOAL_DRIVER_START, chosen) }
@@ -380,25 +415,34 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         if (!portrait && preview != null) {
             backdrop.fixed = previewCourse
             backdrop.draw(canvas, width, height, 0x55000000)
-            courseCaption(canvas, previewCourse, width - insets.right - margin, height - insets.bottom - margin)
         } else {
             Brand.menuFallback(canvas, width, height)
         }
         chrome(canvas) { host.press(S.B) }
         val area = controlArea()
-        val headH = dp(48f)
-        val gap = dp(14f)
-        val cupCell = minOf((area.width() - gap * 3) / 4, if (portrait) dp(96f) else dp(78f))
-        val cupLabelH = dp(24f)
-        val rowH = if (portrait) dp(44f) else dp(36f)
-        val previewH = when {
+        val startH = dp(72f)
+        // Portrait: one centred column (cups, art, courses, Start). Landscape:
+        // two zones, so nothing is squeezed off the bottom of a short screen:
+        // cups and courses in the left column, the art (or the cup card) on the
+        // right with Start in the safe bottom-right corner.
+        val wantCell = minOf((area.width() - dp(14f) * 3) / 4, dp(96f))
+        val wantRow = if (portrait) dp(44f) else dp(40f)
+        val wantPreview = when {
             !portrait -> 0f
             preview != null -> minOf(area.width() * 9f / 16f, height * 0.24f)
             else -> dp(76f) // compact placeholder, not a big panel
         }
-        val startH = dp(72f)
+        val cupLabelH = dp(24f)
+        val inColumnStart = if (portrait) dp(14f) + startH else 0f
+        val wanted = headH + wantCell + cupLabelH + dp(14f) + (if (portrait) wantPreview + dp(14f) else 0f) +
+            courseCount * wantRow + inColumnStart
+        val k = fit(area, wanted)
+        val gap = dp(14f) * k
+        val cupCell = wantCell * k
+        val rowH = wantRow * k
+        val previewH = wantPreview * k
         val total = headH + cupCell + cupLabelH + gap + (if (portrait) previewH + gap else 0f) +
-            courseCount * rowH + gap + startH
+            courseCount * rowH + (if (portrait) gap + startH else 0f)
         var y = groupTop(area, total)
         heading(canvas, if (gp) "Choose a cup" else "Choose a course", area, y + dp(30f), dp(28f))
         y += headH
@@ -471,11 +515,25 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             if (!gp) target(row) { host.goal(S.GOAL_COURSE, i, confirm = false) }
             y += rowH
         }
-        y += gap
         val cup = state.cup.coerceAtLeast(0)
-        val startW = minOf(area.width(), dp(420f))
-        button(RectF(area.centerX() - startW / 2, y, area.centerX() + startW / 2, y + startH),
-            if (gp) "START CUP" else "START", UiKit.Style.PRIMARY, focus, Paint.Align.CENTER, canvas) {
+        val startRect = if (portrait) {
+            y += gap
+            val startW = minOf(area.width(), dp(420f))
+            RectF(area.centerX() - startW / 2, y, area.centerX() + startW / 2, y + startH)
+        } else actionRect(area, startH)
+        if (!portrait) {
+            // Right zone, above Start: the course's name over its full-bleed art, or the cup card.
+            val side = sideArea(area)
+            val above = startRect.top - gap
+            if (preview != null && previewCourse != null) {
+                courseCaption(canvas, previewCourse, side.right, above)
+            } else {
+                val cardW = minOf(side.width(), dp(420f))
+                cupPlaceholder(canvas, RectF(side.right - cardW, above - dp(76f), side.right, above),
+                    cups.getOrElse(cup) { "" })
+            }
+        }
+        button(startRect, if (gp) "START CUP" else "START", UiKit.Style.PRIMARY, focus, Paint.Align.CENTER, canvas) {
             host.goal(S.GOAL_COURSE_START, cup * 16 + selectedCourse)
         }
     }
@@ -543,26 +601,33 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         shade.color = 0x99000000.toInt()
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shade)
         val options = S.pauseOptions(state.mode).map { it.uppercase() } + "SETTINGS"
-        val rowH = dp(58f)
+        // Portrait: one column. Landscape (about 411 dp tall on a Pixel): two
+        // columns, so all of them fit above the gesture bar.
+        val columns = if (portrait) 1 else 2
+        val rows = (options.size + columns - 1) / columns
         val gap = dp(10f)
-        val panelW = minOf(width - insets.left - insets.right - margin * 2, dp(380f))
-        val panelH = dp(64f) + options.size * (rowH + gap) + dp(10f)
-        val left = (width - panelW) / 2
-        val top = ((height - panelH) / 2).coerceAtLeast(insets.top + margin)
+        val headTop = dp(64f)
+        val room = height - insets.top - insets.bottom - margin * 2 - headTop - dp(10f)
+        val rowH = minOf(dp(58f), room / rows - gap)
+        val panelW = minOf(width - insets.left - insets.right - margin * 2, if (portrait) dp(380f) else dp(620f))
+        val panelH = headTop + rows * (rowH + gap) + dp(10f)
+        val left = insets.left + (width - insets.left - insets.right - panelW) / 2
+        val top = (insets.top + (height - insets.top - insets.bottom - panelH) / 2).coerceAtLeast(insets.top + margin)
         kit.panel(canvas, RectF(left, top, left + panelW, top + panelH))
         kit.heading(canvas, "Paused", left, top + dp(44f), dp(30f), centerX = left + panelW / 2)
-        var y = top + dp(64f)
+        val cellW = (panelW - dp(36f) - (columns - 1) * gap) / columns
         options.forEachIndexed { index, label ->
             val style = when {
                 index == 0 -> UiKit.Style.PRIMARY
                 index == options.lastIndex -> UiKit.Style.GLASS
                 else -> UiKit.Style.LIGHT
             }
-            button(RectF(left + dp(18f), y, left + panelW - dp(18f), y + rowH), label, style,
+            val x = left + dp(18f) + (index % columns) * (cellW + gap)
+            val y = top + headTop + (index / columns) * (rowH + gap)
+            button(RectF(x, y, x + cellW, y + rowH), label, style,
                 align = Paint.Align.CENTER, canvas = canvas) {
                 if (index == options.lastIndex) host.openSettings() else host.choosePause(index)
             }
-            y += rowH + gap
         }
     }
 
