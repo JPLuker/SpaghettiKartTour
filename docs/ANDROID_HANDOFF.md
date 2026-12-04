@@ -43,6 +43,16 @@ hit area. Pause keeps its existing HUD icon. There is no separate item button: i
 centred, lighter scrim (0x55) over captured scenes on driver/cup. Landscape stays one rule: left column,
 scenery right.
 
+**Built and tested:** code `ab2bcd7`. [Android Build run 47251866970](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47251866970) green:
+23/23 emulator tests (API 34, including the 3 new `MenuFallbackTest` cases), host tests (`tour_pad_test` and
+others), JVM unit tests. Signed ARM64 debug APK: artifact `spaghetti-kart-debug-apk`
+([15803262429](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47251866970/artifacts/15803262429)),
+SHA-256 `34a483742cea3ccf28c8c854f5f86a7deffc56967715252680eb1da3ea775c49`, same public debug cert
+(`6780caa6…2504ec`), so it installs over earlier test builds. Screenshots: artifact `ui-screenshots`
+([15802078002](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47251866970/artifacts/15802078002)).
+They weren't copied into `docs/android-screenshots/` this round, and the new HUD controls haven't been visually
+reviewed yet.
+
 **Not done this round:** no Pixel testing. The landscape/portrait balance, control contrast on bright and dark
 courses, the full four-race cup and the Time Trial records still need the device (list below).
 
