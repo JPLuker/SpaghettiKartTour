@@ -1,20 +1,19 @@
 package com.izzy.kart
 
+import android.content.res.Resources
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 
-/**
- * SpaghettiKartTour's own identity, matching the project website: a heavy,
- * italic two-part wordmark ("SpaghettiKart" in navy with a cream offset, "Tour"
- * in white on a skewed red plate), a gold wash with racing stripes and a blue
- * checkered band. All of it is drawn here, so first-run setup ships no game art.
- */
+/** The approved logo and shared interface styling. No ROM art is used for the logo. */
 internal object Brand {
     val NAVY = Color.rgb(0x16, 0x21, 0x48)
     val CREAM = Color.rgb(0xff, 0xfc, 0xde)
@@ -28,50 +27,27 @@ internal object Brand {
     private val heavy: Typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    /**
-     * Draws the wordmark centred on [centerX], fitting [maxWidth]; returns the
-     * height used, so callers can stack things under it.
-     */
-    fun wordmark(canvas: Canvas, centerX: Float, top: Float, maxWidth: Float): Float {
-        paint.typeface = heavy
-        paint.textAlign = Paint.Align.CENTER
-        paint.textSkewX = -0.12f
-        paint.letterSpacing = -0.06f
-        paint.textSize = 100f
-        val size = 100f * maxWidth / paint.measureText("SpaghettiKart").coerceAtLeast(1f)
-        paint.textSize = size
-        val first = top + size * 0.86f
-        paint.color = CREAM
-        canvas.drawText("SpaghettiKart", centerX + size * 0.04f, first + size * 0.05f, paint)
-        paint.color = NAVY
-        canvas.drawText("SpaghettiKart", centerX, first, paint)
+    private val wordmarkPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private var wordmarkBitmap: Bitmap? = null
+    private val wordmarkSource = Rect()
+    private val wordmarkDestination = RectF()
 
-        // "Tour" on a skewed red plate, a little larger, tucked under the first line.
-        val tourSize = size * 1.1f
-        paint.textSize = tourSize
-        paint.letterSpacing = -0.04f
-        val tourWidth = paint.measureText("Tour")
-        val plateTop = first + size * 0.22f
-        val plate = RectF(centerX - tourWidth / 2 - tourSize * 0.3f, plateTop, centerX + tourWidth / 2 + tourSize * 0.3f,
-            plateTop + tourSize * 0.98f)
-        val skew = tourSize * 0.1f
-        fun plateAt(dx: Float, dy: Float, color: Int) {
-            paint.color = color
-            canvas.drawPath(Path().apply {
-                moveTo(plate.left + skew + dx, plate.top + dy)
-                lineTo(plate.right + skew + dx, plate.top + dy)
-                lineTo(plate.right - skew + dx, plate.bottom + dy)
-                lineTo(plate.left - skew + dx, plate.bottom + dy)
-                close()
-            }, paint)
-        }
-        plateAt(tourSize * 0.05f, tourSize * 0.07f, RED_DARK)
-        plateAt(0f, 0f, RED)
-        paint.color = Color.WHITE
-        canvas.drawText("Tour", centerX, plate.top + tourSize * 0.8f, paint)
-        paint.textSkewX = 0f
-        paint.letterSpacing = 0f
-        return plate.bottom + tourSize * 0.07f - top
+    // Match the site's stacked crop, excluding the asset's transparent padding.
+    fun wordmarkHeight(maxWidth: Float): Float = maxWidth * 485f / 2084f
+
+    /** Draws the approved wordmark at the given width and returns the height used. */
+    fun wordmark(resources: Resources, canvas: Canvas, centerX: Float, top: Float, maxWidth: Float): Float {
+        val height = wordmarkHeight(maxWidth)
+        val bitmap = wordmarkBitmap ?: BitmapFactory.decodeResource(
+            resources, R.drawable.tour_wordmark, BitmapFactory.Options().apply { inScaled = false }
+        )?.also {
+            wordmarkSource.set(46 * it.width / 2172, 155 * it.height / 724,
+                2130 * it.width / 2172, 640 * it.height / 724)
+            wordmarkBitmap = it
+        } ?: return height
+        wordmarkDestination.set(centerX - maxWidth / 2f, top, centerX + maxWidth / 2f, top + height)
+        canvas.drawBitmap(bitmap, wordmarkSource, wordmarkDestination, wordmarkPaint)
+        return height
     }
 
     /** The website's primary button: red, navy-edged, with a hard drop shadow. */

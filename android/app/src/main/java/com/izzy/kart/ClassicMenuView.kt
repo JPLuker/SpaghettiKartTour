@@ -120,8 +120,9 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
     private fun intro(canvas: Canvas) {
         Brand.backdrop(canvas, width, height)
         val markW = minOf(width * 0.82f, height * 1.1f)
-        val markH = Brand.wordmark(canvas, width / 2f, height * 0.36f - markW * 0.2f, markW)
-        Brand.checkerBand(canvas, height * 0.36f - markW * 0.2f + markH + markW * 0.06f, markW * 0.07f, width)
+        val markTop = height * 0.36f - Brand.wordmarkHeight(markW) / 2f
+        val markH = Brand.wordmark(resources, canvas, width / 2f, markTop, markW)
+        Brand.checkerBand(canvas, markTop + markH + markW * 0.06f, markW * 0.07f, width)
         val credit = minOf(width, height) / 38f
         Brand.credits(canvas, width / 2f, height - insets.bottom - credit * 4.6f, credit)
         targets += RectF(0f, 0f, width.toFloat(), height.toFloat()) to { host.press(S.A) }
@@ -137,12 +138,12 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val cx: Float
         val playTop: Float
         if (portrait) {
-            Brand.wordmark(canvas, width / 2f, insets.top + height * 0.08f, markW)
+            Brand.wordmark(resources, canvas, width / 2f, insets.top + height * 0.08f, markW)
             cx = width / 2f
             playTop = height - insets.bottom - playH - height * 0.1f
         } else {
             cx = insets.left + margin + dp(8f) + markW / 2f
-            Brand.wordmark(canvas, cx, insets.top + height * 0.12f, markW)
+            Brand.wordmark(resources, canvas, cx, insets.top + height * 0.12f, markW)
             playTop = height - insets.bottom - playH - height * 0.14f
         }
         val stripeW = playW * 1.3f
