@@ -275,6 +275,9 @@ static void mode_sound(int mode) {
 // exactly as if its cursor were already there. Only the confirmation is a
 // press (A), so the original confirm steps, sounds and transitions still run.
 // Nothing is walked through intermediate entries.
+static int sNextRacePending;            // Next Race, below
+static int next_race_possible(void);
+
 static void apply_goal(int kind, int value, int confirm) {
     int p = players_index();
     switch (kind) {
@@ -485,7 +488,7 @@ static void apply_goal(int kind, int value, int confirm) {
 // soon as the results reach state 11 this does what the stock A does there.
 // Cup, driver, class and points stay with the game (set_next_course). More
 // taps don't queue more advances.
-static int sNextRacePending = 0;
+static int sNextRacePending = 0; // declared above apply_goal
 
 static int next_race_possible(void) {
     return gGamestate == RACING && gModeSelection == GRAND_PRIX && !gTourPractice &&
