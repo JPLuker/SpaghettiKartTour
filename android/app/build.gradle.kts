@@ -33,20 +33,34 @@ val stageTorchAssets = tasks.register<Sync>("stageTorchAssets") {
 // over the source sets, and that failed on the missing dependency.
 val stagedTorchAssets: Provider<File> = stageTorchAssets.map { it.destinationDir }
 
+// AGP resolves legacy asset source paths without scheduling the producing Sync
+// task. Ensure the recipes exist on a clean install, including debug builds.
+tasks.named("preBuild") { dependsOn(stageTorchAssets) }
+
 android {
     namespace = "com.izzy.kart"
     compileSdk = 36
     ndkVersion = "30.0.15729638"
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         applicationId = "com.izzy.kart"
         minSdk = 24
         targetSdk = 36
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 7
         versionName = "2.0.0"
+        // Names the exact build in a shared race log (RaceLog.kt). CI sets GITHUB_SHA.
+        buildConfigField("String", "GIT_SHA", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(10)}\"")
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            abiFilters += "arm64-v8a"
+            if (!providers.gradleProperty("arm64Only").isPresent) {
+                abiFilters += "armeabi-v7a"
+            }
         }
 
         externalNativeBuild {
@@ -64,6 +78,18 @@ android {
     }
 
     signingConfigs {
+        // Debug builds are what CI hands out for sideloading. The default
+        // debug key is generated fresh on every runner, so each new APK would
+        // carry a different signature and Android would refuse to update over
+        // the last one — the only way forward would be uninstalling, which
+        // wipes the imported ROM, saves and mods. This keystore is public on
+        // purpose and signs debug builds only; never use it for a release.
+        getByName("debug") {
+            storeFile = file("tour-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         create("release") {
             val configuredStore = keystoreProperties.getProperty("storeFile")
             if (configuredStore != null) {
@@ -85,7 +111,7 @@ android {
     buildTypes {
         debug {
             isJniDebuggable = true
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".tour.debug"
         }
         release {
             // The APK is almost entirely native code and assets, so shrinking
@@ -127,6 +153,10 @@ kotlin {
 }
 
 dependencies {
+    androidTestImplementation("androidx.test:core:1.6.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("junit:junit:4.13.2")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")

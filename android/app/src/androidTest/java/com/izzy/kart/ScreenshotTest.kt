@@ -1,0 +1,389 @@
+package com.izzy.kart
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Rect
+import android.view.View
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
+import com.izzy.kart.TourState.Companion as S
+
+/**
+ * Renders SpaghettiKartTour's own screens at a Pixel's portrait and landscape
+ * sizes and saves them as PNGs (CI pulls them into the ui-screenshots
+ * artifact). There is no ROM on the emulator, so MK64 scenery and faces show
+ * their fallbacks; the race HUD is drawn over a plain dark track stand-in.
+ */
+@RunWith(AndroidJUnit4::class)
+class ScreenshotTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val dir = File(context.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+    private val host = object : TourUi.Host {
+        override fun goal(kind: Int, value: Int, confirm: Boolean) {}
+        override fun choosePause(option: Int) {}
+        override fun names(kind: Int) = when (kind) {
+            0 -> arrayOf("Mushroom Cup", "Flower Cup", "Star Cup", "Special Cup")
+            1 -> arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert")
+            else -> arrayOf("Luigi Raceway", "Mushroom Cup")
+        }
+        override fun openSettings() {}
+        override fun manualDrift(held: Boolean) {}
+        override fun swipeDrift() {}
+        override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float) {}
+        override fun minimapPlaced(left: Float, top: Float) { minimapSpot = left to top }
+        override val driftButton = true
+        override val driftSwipe = true
+    }
+    /** Where the game would draw its minimap (top-left, fractions), for the stand-in. */
+    private var minimapSpot: Pair<Float, Float>? = null
+    private val sizes = listOf("portrait" to (1080 to 2400), "landscape" to (2400 to 1080))
+    // A Pixel's status bar and cutout, so safe areas show.
+    private fun safe(portrait: Boolean) = if (portrait) Rect(0, 132, 0, 63) else Rect(132, 0, 0, 63)
+
+    private fun state(vararg slots: Pair<Int, Int>) =
+        TourState(IntArray(TourState.SLOT_COUNT).apply { slots.forEach { (k, v) -> this[k] = v } })
+
+    private fun save(name: String, view: View, w: Int, h: Int, background: Int = Color.BLACK) {
+        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        view.layout(0, 0, w, h)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(background)
+        view.draw(canvas)
+        FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+    }
+
+    @Test fun captureMenus() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val modes = arrayOf(TourState.SCREEN to S.MODE_MENU, TourState.MODE_COUNT to 2,
+                TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS)
+            for ((label, size) in sizes) {
+                val (w, h) = size
+                val portrait = h > w
+                fun shot(name: String, s: TourState, cups: Array<String> = emptyArray(), tracks: Array<String> = emptyArray(),
+                         tapIndex: Int = -1) {
+                    val view = ClassicMenuView(context, host)
+                    view.show(s, cups, tracks, safe(portrait))
+                    save("${name}_$label", view, w, h)
+                    if (tapIndex >= 0) {
+                        val t = view.hitTargets()[tapIndex]
+                        val now = android.os.SystemClock.uptimeMillis()
+                        listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP).forEach { a ->
+                            val e = android.view.MotionEvent.obtain(now, now, a, t.centerX(), t.centerY(), 0)
+                            view.dispatchTouchEvent(e)
+                            e.recycle()
+                        }
+                        save("${name}_next_$label", view, w, h)
+                    }
+                }
+                shot("01_title", state(TourState.SCREEN to S.TITLE))
+                shot("02_game_select", state(*modes), tapIndex = 1)   // and Grand Prix's classes
+                shot("03_driver_select", state(TourState.SCREEN to S.DRIVER, TourState.STEP to S.DRIVER_GRID,
+                    TourState.GRID_CURSOR to 1))
+                shot("04_course_select", state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.GRAND_PRIX,
+                    TourState.CUP_COUNT to 4, TourState.CUP to 0), host.names(0), host.names(1))
+                shot("05_pause", state(TourState.SCREEN to S.PAUSED, TourState.MODE to S.GRAND_PRIX))
+            }
+        }
+        assertTrue(dir.list().orEmpty().isNotEmpty())
+    }
+
+    @Test fun captureRaceHud() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            for ((label, size) in sizes) {
+                val (w, h) = size
+                val ui = TourUi(context, host)
+                ui.attach(GestureSurface(context, TourGesture(), { true }, {}, {}))
+                save("06_race_intro_$label", ui.root.also {
+                    it.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+                    it.layout(0, 0, w, h)
+                    ui.update(state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_SETUP,
+                        TourState.MODE to S.GRAND_PRIX, TourState.LAP to 1), true)
+                }, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                val racing = arrayOf(TourState.SCREEN to S.RACE, TourState.STARTED to 1, TourState.MODE to S.GRAND_PRIX,
+                    TourState.RACE_STATE to S.RACE_IN_PROGRESS, TourState.LAP to 2, TourState.TIME to 8345,
+                    TourState.PLACE to 2)
+                ui.update(state(*racing, TourState.SPEED to 0), true)
+                Thread.sleep(450)
+                ui.update(state(*racing, TourState.SPEED to 0), true)
+                save("07_race_hud_reverse_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                // Countdown: REV from the first light, no timing hint; the item box
+                // (the game draws its item window inside it: a stand-in here).
+                ui.update(state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_STAGING,
+                    TourState.MODE to S.GRAND_PRIX, TourState.LIGHTS to 1, TourState.LAP to 1), true)
+                saveWithItem("06b_countdown_rev_$label", ui, w, h)
+                ui.update(state(*racing, TourState.SPEED to 40, TourState.HELD_ITEM to S.ITEM_GREEN_SHELL,
+                    TourState.USABLE_ITEM to S.ITEM_GREEN_SHELL), true)
+                saveWithItem("07b_race_hud_item_box_$label", ui, w, h)
+                // Triple shells out and orbiting: the box stays, with the count.
+                ui.update(state(*racing, TourState.SPEED to 40, TourState.USABLE_ITEM to S.ITEM_TRIPLE_RED_SHELL,
+                    TourState.ITEM_COUNT to 2), true)
+                saveWithItem("07c_race_hud_triple_shells_$label", ui, w, h)
+
+                // Grand Prix results, the app's own layout: counting (no button),
+                // ready (Next Race), moving on (no button), and a lost race
+                // (Retry / Quit Cup).
+                fun results(phase: Int, place: Int, vararg more: Pair<Int, Int>) =
+                    state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1,
+                        TourState.RESULTS_PHASE to phase, TourState.PLACE to place, *standings(place), *more)
+                ui.update(results(S.RESULTS_FINISHING, 2), false)
+                ui.update(results(S.RESULTS_COUNTING, 2), false)
+                save("08_results_counting_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                ui.update(results(S.RESULTS_READY, 2), false)
+                save("08b_results_ready_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                ui.update(results(S.RESULTS_ADVANCING, 2), false)
+                save("08c_results_moving_on_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX), true)
+                ui.update(results(S.RESULTS_LOST, 6,
+                    TourState.RESULT_OPTIONS to ((1 shl S.RESULT_RETRY) or (1 shl S.RESULT_QUIT))), false)
+                save("08d_results_lost_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+
+                // Setup's last step, over the game: the same setup screen, one bar.
+                ui.update(state(TourState.SCREEN to S.RACE, TourState.SCENERY to 1), false)
+                ui.setupCover(TourUi.ArtCover(SetupScreenView.STEP_ART, "Preparing course art",
+                    "Getting course pictures from your game for the title screen.\n\nCourse 3 of 6  ·  Frappe Snowland",
+                    CourseArt.overallArt(CourseArt.ART_START, 0.4f)))
+                save("15_setup_course_art_$label", ui.root, w, h)
+                // Its intentional fallback when a course couldn't be pictured.
+                ui.setupCover(TourUi.ArtCover(SetupScreenView.STEP_ART, "Course art incomplete",
+                    "Couldn't get pictures of Frappe Snowland. Retry, or continue: the title shows the pictures it " +
+                        "has, and the brand background for the rest.", null, "RETRY" to {}, "CONTINUE" to {}))
+                save("15b_setup_course_art_failed_$label", ui.root, w, h)
+                assertTrue("setup screen shown over the game", ui.setupShown)
+                ui.setupCover(null)
+            }
+        }
+    }
+
+    /**
+     * ROM setup while it prepares the game: the real setup screen, put in its
+     * Preparing state at 42% (no ROM is used or written), in portrait and then
+     * landscape. Skipped on a device that already has game data.
+     */
+    @Test fun captureSetupScreen() {
+        org.junit.Assume.assumeFalse("A ROM or game archive is already here",
+            GameAssets.romFile(context).exists() || GameAssets.gameArchive(context).exists())
+        androidx.test.core.app.ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            // Wait for the screen to settle on the ROM picker (bundled files staged).
+            val deadline = android.os.SystemClock.uptimeMillis() + 90_000
+            var ready = false
+            while (!ready && android.os.SystemClock.uptimeMillis() < deadline) {
+                scenario.onActivity { activity ->
+                    fun shown(v: View): Boolean = when (v) {
+                        is AngledButtonView -> v.label == "CHOOSE ROM FILE" && v.isShown
+                        is android.view.ViewGroup -> (0 until v.childCount).any { shown(v.getChildAt(it)) }
+                        else -> false
+                    }
+                    ready = shown(activity.window.decorView)
+                }
+                if (!ready) android.os.SystemClock.sleep(250)
+            }
+            try {
+                SetupJob.update(SetupJob.State(SetupJob.Phase.EXTRACTING, 42))
+                // The screen follows the job from onResume (as when coming back
+                // to a running setup): pause and resume it so it shows this state.
+                scenario.moveToState(androidx.lifecycle.Lifecycle.State.STARTED)
+                scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+                for ((label, orientation) in listOf("portrait" to android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+                        "landscape" to android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)) {
+                    scenario.onActivity { it.requestedOrientation = orientation }
+                    android.os.SystemClock.sleep(2000)
+                    scenario.onActivity { activity ->
+                        val decor = activity.window.decorView
+                        val bitmap = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
+                        decor.draw(Canvas(bitmap))
+                        FileOutputStream(File(dir, "16_setup_preparing_$label.png")).use {
+                            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                        bitmap.recycle()
+                    }
+                }
+                // The job state is the test's own: put it back and check the
+                // screen really showed the Preparing state.
+                var shown = ""
+                scenario.onActivity { activity ->
+                    fun texts(v: View): List<String> = when (v) {
+                        is android.widget.TextView -> listOf(v.text.toString())
+                        is android.view.ViewGroup -> (0 until v.childCount).flatMap { texts(v.getChildAt(it)) }
+                        else -> emptyList()
+                    }
+                    shown = texts(activity.window.decorView).joinToString(" | ")
+                }
+                // With course art to follow, extraction fills the first 85% of the one bar.
+                val whole = CourseArt.overall(42)
+                assertTrue("setup screen shows Preparing: $shown", "Preparing your game" in shown && "$whole%" in shown)
+                assertTrue("no Skip anywhere in setup: $shown", "SKIP" !in shown.uppercase())
+            } finally {
+                SetupJob.update(SetupJob.State(SetupJob.Phase.IDLE))
+                scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+            }
+        }
+    }
+
+    /** A race standings snapshot with the player (Mario) finishing [place], as the engine reports it. */
+    private fun standings(place: Int): Array<Pair<Int, Int>> {
+        val order = (1..7).toMutableList().apply { add((place - 1).coerceIn(0, 7), 0) } // characters by finish
+        val cup = intArrayOf(15, 12, 9, 6, 6, 4, 1, 0)
+        val points = intArrayOf(9, 6, 3, 1)
+        return order.flatMapIndexed { rank, character ->
+            val base = TourState.STANDINGS + rank * TourState.STANDING_FIELDS
+            val scored = rank < 4 && place <= 4
+            listOf(base to character, (base + 1) to ((if (character == 0) 1 else 0) or (if (scored) 2 else 0)),
+                (base + 2) to (if (scored) points[rank] else 0), (base + 3) to cup[rank])
+        }.toTypedArray()
+    }
+
+    /** The overlay with a stand-in for the game's item window where the game draws it (no ROM here). */
+    private fun saveWithItem(name: String, ui: TourUi, w: Int, h: Int) {
+        ui.root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        ui.root.layout(0, 0, w, h)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(0x3a, 0x44, 0x52))
+        val box = ui.itemBoxBounds()
+        if (ui.itemBoxShown && box.width() > 0) {
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            // The stock window is 40x32, fitted and centred in the box.
+            val scale = minOf(box.width() / 40f, box.height() / 32f)
+            val iw = 40 * scale
+            val ih = 32 * scale
+            val r = android.graphics.RectF(box.exactCenterX() - iw / 2, box.exactCenterY() - ih / 2,
+                box.exactCenterX() + iw / 2, box.exactCenterY() + ih / 2)
+            paint.color = 0xcc1d2a6b.toInt()
+            canvas.drawRect(r, paint)
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = scale * 2
+            paint.color = Color.WHITE
+            canvas.drawRect(r, paint)
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = Color.rgb(0x2e, 0xb8, 0x4a)
+            canvas.drawCircle(r.centerX(), r.centerY(), ih * 0.28f, paint)
+            paint.color = Color.WHITE
+            paint.textSize = scale * 4.5f
+            paint.textAlign = android.graphics.Paint.Align.CENTER
+            canvas.drawText("game's item window", r.centerX(), r.bottom - scale * 2.5f, paint)
+        }
+        // The game's minimap, a stand-in at the spot the overlay reserves for it
+        // (about 64 canvas units: a third of the 4:3 canvas's height).
+        minimapSpot?.let { (fx, fy) ->
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            val unit = if (h > w) w / 320f else h / 240f
+            val r = android.graphics.RectF(fx * w, fy * h, fx * w + 64 * unit, fy * h + 64 * unit)
+            paint.color = 0x55ffffff
+            canvas.drawRoundRect(r, 12f, 12f, paint)
+            paint.color = Color.WHITE
+            paint.textSize = 10 * unit
+            paint.textAlign = android.graphics.Paint.Align.CENTER
+            canvas.drawText("minimap", r.centerX(), r.centerY(), paint)
+        }
+        ui.root.draw(canvas)
+        FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+    }
+
+    /**
+     * The same menus with captured scenes present. There is no ROM here, so the
+     * "captures" are synthetic stand-ins drawn below (sky, track, karts ahead,
+     * the player's kart low in frame, stamped TEST SCENE), written where
+     * SceneStore keeps real captures and removed afterwards. They show the
+     * layout and crops: the title's hero crop must leave the low kart out; the
+     * Flower Cup preview must be Toad's Turnpike, not Luigi Raceway; Star Cup,
+     * with nothing captured, gets the compact placeholder.
+     */
+    @Test fun captureMenusWithScenes() {
+        val store = SceneStore.get(context)
+        val scenesDir = File(context.filesDir, SceneStore.DIR).apply { mkdirs() }
+        val written = mutableListOf<File>()
+        fun fake(course: String, portrait: Boolean, sky: Int, ground: Int) {
+            val (w, h) = if (portrait) 1080 to 2400 else 2400 to 1080
+            val f = File(scenesDir, "${store.key(course)}_${if (portrait) "p" else "l"}.webp")
+            FileOutputStream(f).use { syntheticScene(w, h, sky, ground, course).compress(Bitmap.CompressFormat.WEBP, 90, it) }
+            written += f
+        }
+        try {
+            for (portrait in listOf(true, false)) {
+                fake("Luigi Raceway", portrait, Color.rgb(0x8d, 0xc7, 0xe4), Color.rgb(0x3f, 0x9b, 0x3a))
+                fake("Toad's Turnpike", portrait, Color.rgb(0x1b, 0x23, 0x4a), Color.rgb(0x2b, 0x3a, 0x2b))
+            }
+            // Luigi Raceway is the most recent capture: the title shows it.
+            written.filter { it.name.startsWith("luigiraceway") }.forEach { it.setLastModified(System.currentTimeMillis() + 5000) }
+            val modes = arrayOf(TourState.SCREEN to S.MODE_MENU, TourState.MODE_COUNT to 2,
+                TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS)
+            val cupTracks = mapOf(
+                0 to arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert"),
+                1 to arrayOf("Toad's Turnpike", "Frappe Snowland", "Choco Mountain", "Mario Raceway"),
+                2 to arrayOf("Wario Stadium", "Sherbet Land", "Royal Raceway", "Bowser's Castle"))
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                for ((label, size) in sizes) {
+                    val (w, h) = size
+                    val portrait = h > w
+                    fun shot(name: String, s: TourState, tracks: Array<String> = emptyArray()) {
+                        val view = ClassicMenuView(context, host)
+                        view.show(s, host.names(0), tracks, safe(portrait))
+                        save("${name}_$label", view, w, h)
+                    }
+                    shot("11_title_scene", state(TourState.SCREEN to S.TITLE))
+                    shot("12_game_select_scene", state(*modes))
+                    shot("13_driver_select_scene", state(TourState.SCREEN to S.DRIVER, TourState.STEP to S.DRIVER_GRID,
+                        TourState.GRID_CURSOR to 1))
+                    for ((cup, name) in listOf(0 to "14_cup_mushroom_scene", 1 to "15_cup_flower_scene", 2 to "16_cup_star_none")) {
+                        shot(name, state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.GRAND_PRIX,
+                            TourState.CUP_COUNT to 4, TourState.CUP to cup), cupTracks.getValue(cup))
+                    }
+                }
+            }
+        } finally {
+            written.forEach { it.delete() }
+        }
+    }
+
+    /** An original stand-in for a starting-grid capture (no game art). */
+    private fun syntheticScene(w: Int, h: Int, sky: Int, ground: Int, course: String): Bitmap {
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val horizon = h * 0.42f
+        p.shader = android.graphics.LinearGradient(0f, 0f, 0f, horizon, sky, Color.WHITE, android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, w.toFloat(), horizon, p)
+        p.shader = null
+        p.color = ground
+        c.drawRect(0f, horizon, w.toFloat(), h.toFloat(), p)
+        // Hills on the horizon.
+        p.color = Color.rgb(0x2e, 0x6b, 0x34)
+        c.drawOval(-w * 0.2f, horizon - h * 0.06f, w * 0.5f, horizon + h * 0.04f, p)
+        c.drawOval(w * 0.45f, horizon - h * 0.08f, w * 1.2f, horizon + h * 0.04f, p)
+        // The road narrowing to the horizon, with a start line.
+        p.color = Color.rgb(0x5b, 0x5f, 0x66)
+        c.drawPath(android.graphics.Path().apply {
+            moveTo(w * 0.47f, horizon); lineTo(w * 0.53f, horizon); lineTo(w * 1.1f, h.toFloat()); lineTo(-w * 0.1f, h.toFloat()); close()
+        }, p)
+        p.color = Color.WHITE
+        c.drawRect(w * 0.12f, h * 0.70f, w * 0.88f, h * 0.715f, p)
+        // Karts ahead on the grid, small, and the player's kart big and low.
+        val kart = { cx: Float, cy: Float, s: Float, color: Int ->
+            p.color = color; c.drawRoundRect(cx - s, cy - s * 0.5f, cx + s, cy + s * 0.5f, s * 0.3f, s * 0.3f, p)
+            p.color = Color.BLACK; c.drawCircle(cx - s * 0.7f, cy + s * 0.5f, s * 0.25f, p); c.drawCircle(cx + s * 0.7f, cy + s * 0.5f, s * 0.25f, p)
+        }
+        val unit = minOf(w, h) / 40f
+        kart(w * 0.42f, h * 0.52f, unit * 1.2f, Color.rgb(0xd0, 0x30, 0x30))
+        kart(w * 0.58f, h * 0.55f, unit * 1.4f, Color.rgb(0x30, 0x90, 0xd0))
+        kart(w * 0.38f, h * 0.62f, unit * 2f, Color.rgb(0xe0, 0xc0, 0x20))
+        kart(w * 0.64f, h * 0.66f, unit * 2.3f, Color.rgb(0x80, 0x40, 0xa0))
+        kart(w * 0.5f, h * 0.9f, unit * 6f, Color.rgb(0xe0, 0x60, 0x20)) // the player's, low in frame
+        p.color = 0x99ffffff.toInt()
+        p.textSize = unit * 1.6f
+        p.textAlign = android.graphics.Paint.Align.CENTER
+        c.drawText("TEST SCENE · $course", w / 2f, h * 0.2f, p)
+        return b
+    }
+}

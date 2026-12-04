@@ -791,8 +791,17 @@ void func_8028F970(void) {
             gIsGamePaused = (controller - gControllerOne) + 1;
             controller->buttonPressed = 0;
             func_800C9F90(1);
+#ifdef __ANDROID__
+            // Android: a pause doesn't cost the run its ghost. The race tick,
+            // the timer, the recording and the ghosts all stop together while
+            // paused (replays_loop) and carry on in step after Resume, so the
+            // stock rule (any pause makes the run unsaveable, and turns the
+            // ghosts into still CPU karts) is not applied.
+            if (0) {
+#else
             gPauseTriggered = 1;
             if (gModeSelection == TIME_TRIALS) {
+#endif
                 if (gPlayerOne->type & (PLAYER_EXISTS | PLAYER_INVISIBLE_OR_BOMB)) {
                     func_80005AE8(gPlayerOne);
                 }
@@ -940,6 +949,14 @@ void func_8028FCBC(void) {
                 }
             }
             func_8028F4E8();
+#ifdef __ANDROID__
+            // Pause works from the moment the race intro starts. The whole
+            // race tick (camera, Lakitu, the countdown) is skipped while
+            // paused, so it resumes exactly where it stopped.
+            if (!gDemoMode) {
+                func_8028F970();
+            }
+#endif
             break;
         case RACE_STAGING:
             if (gDemoMode) {
@@ -949,6 +966,11 @@ void func_8028FCBC(void) {
                 start_race();
             }
             func_8028F4E8();
+#ifdef __ANDROID__
+            if (!gDemoMode) {
+                func_8028F970();
+            }
+#endif
             break;
         case RACE_IN_PROGRESS:
             if (gModeSelection == BATTLE) {

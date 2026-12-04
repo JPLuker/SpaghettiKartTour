@@ -162,6 +162,27 @@ if(MSVC)
     PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
+# SpaghettiKartTour (Android only): lay out libultraship's 2D overlay for a
+# portrait screen separately from the 3D view (HUD, titles, menus). The change
+# is a patch so the submodule stays on its upstream commit; every line it adds
+# is inside #ifdef __ANDROID__. Applied once; a no-op when already applied.
+if(ANDROID)
+  set(TOUR_LUS_PATCH ${CMAKE_CURRENT_SOURCE_DIR}/android/patches/libultraship-tour-portrait-2d.patch)
+  execute_process(
+    COMMAND git apply --reverse --check ${TOUR_LUS_PATCH}
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/libultraship
+    RESULT_VARIABLE TOUR_LUS_PATCH_PRESENT OUTPUT_QUIET ERROR_QUIET)
+  if(NOT TOUR_LUS_PATCH_PRESENT EQUAL 0)
+    execute_process(
+      COMMAND git apply ${TOUR_LUS_PATCH}
+      WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/libultraship
+      RESULT_VARIABLE TOUR_LUS_PATCH_RESULT)
+    if(NOT TOUR_LUS_PATCH_RESULT EQUAL 0)
+      message(FATAL_ERROR "Could not apply ${TOUR_LUS_PATCH} to libultraship")
+    endif()
+  endif()
+endif()
+
 include(cmake/dependencies/common.cmake)
 
 include(cmake/dependencies/FindLib.cmake)

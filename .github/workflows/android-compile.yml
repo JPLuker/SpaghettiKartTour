@@ -98,14 +98,84 @@ jobs:
       with:
         submodules: true
 
+    - name: Test Tour input, road guide and portrait HUD
+      run: |
+        git -C libultraship apply --reverse --check ../android/patches/libultraship-tour-portrait-2d.patch 2>/dev/null \
+          || git -C libultraship apply ../android/patches/libultraship-tour-portrait-2d.patch
+        g++ -std=c++17 -Ilibultraship/include -Ilibultraship/include/libultraship android/tests/tour_pad_test.cpp -o "$RUNNER_TEMP/tour-pad-test"
+        "$RUNNER_TEMP/tour-pad-test"
+        gcc -std=c11 android/tests/tour_guide_test.c -lm -o "$RUNNER_TEMP/tour-guide-test"
+        "$RUNNER_TEMP/tour-guide-test"
+        gcc -std=c11 android/tests/tour_hud_test.c -lm -o "$RUNNER_TEMP/tour-hud-test"
+        "$RUNNER_TEMP/tour-hud-test"
+        gcc -std=c11 -Wall android/tests/tour_next_race_test.c -o "$RUNNER_TEMP/tour-next-race-test"
+        "$RUNNER_TEMP/tour-next-race-test"
+        gcc -std=c11 -Wall android/tests/tour_minimap_test.c -o "$RUNNER_TEMP/tour-minimap-test"
+        "$RUNNER_TEMP/tour-minimap-test"
+        # The game's own results and ranking code, copied out of the sources
+        # verbatim, run against simulated Grands Prix (no ROM data needed).
+        grep -q 'case TOUR_GOAL_NEXT_RACE:' src/port/android/TourMenu.c
+        grep -Pzq 'case TOUR_GOAL_NEXT_RACE:\n\s*next_race_tap\(\);' src/port/android/TourMenu.c
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/next_race_engine.inc" \
+          src/menu_items.c func_800AC458 -- src/port/android/TourMenu.c next_race_possible next_race_tap next_race_step
+        gcc -std=gnu11 -Wall -Wno-unused-function -I"$RUNNER_TEMP" android/tests/tour_next_race_engine_test.c \
+          -o "$RUNNER_TEMP/tour-next-race-engine-test"
+        "$RUNNER_TEMP/tour-next-race-engine-test"
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/gp_place_engine.inc" \
+          src/code_80005FD0.c set_places update_player_rankings func_80009258 update_player_completion \
+          -- src/racing/race_logic.c func_8028EEF0 func_8028E298 func_8028EF28 update_race_position_data \
+          -- src/menu_items.c func_800AC458
+        gcc -std=gnu11 -O1 -Wall -Wno-unused-function -Wno-unused-variable -I"$RUNNER_TEMP" \
+          android/tests/tour_gp_place_test.c -lm -o "$RUNNER_TEMP/tour-gp-place-test"
+        "$RUNNER_TEMP/tour-gp-place-test"
+        # Time Trials pause: the game's recording and ghost code, run with pauses.
+        grep -qF '#define REPLAY_MASK (ALL_BUTTONS ^ (A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | L_TRIG))' src/replays.c
+        grep -Pzq '#ifdef __ANDROID__\n(\s*//[^\n]*\n)+\s*if \(0\) \{\n#else\n\s*gPauseTriggered = 1;' src/racing/race_logic.c
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/tt_pause_engine.inc" \
+          src/replays.c replays_loop save_player_replay process_player_ghost_replay
+        for define in -D__ANDROID__ -U__ANDROID__; do
+          gcc -std=gnu11 -Wall -Wno-unused-function -Wno-unused-but-set-variable -I"$RUNNER_TEMP" $define \
+            android/tests/tour_tt_pause_test.c -o "$RUNNER_TEMP/tour-tt-pause-test"
+          "$RUNNER_TEMP/tour-tt-pause-test"
+        done
+        # Grand Prix course intro: the race's own menu setup and intro items, as built for Android.
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/course_intro_engine.inc" \
+          src/menu_items.c func_80091FA4 func_800A2D1C func_800ABC38 func_800ABCF4 func_800ABEAC \
+          func_800ABF68 func_800A9208 -- src/port/android/TourMenu.c tour_intro_bar
+        gcc -std=gnu11 -Wall -Wno-unused-function -I"$RUNNER_TEMP" -D__ANDROID__ \
+          android/tests/tour_course_intro_test.c -o "$RUNNER_TEMP/tour-course-intro-test"
+        "$RUNNER_TEMP/tour-course-intro-test"
+        # Countdown lights and REV: the game's Lakitu starter and object timers, frame by frame.
+        grep -q 'TOUR_LIGHT(1);' src/engine/objects/Lakitu.cpp
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/countdown_timers.inc" \
+          src/update_objects.c set_object_flag clear_object_flag is_obj_index_flag_status_inactive \
+          set_object_timer_state object_next_state set_and_run_timer_object func_80072E54
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/countdown_lakitu.inc" \
+          src/engine/objects/Lakitu.cpp init_obj_lakitu_starter_and_checkered_flag update_object_lakitu_starter
+        g++ -std=gnu++17 -Wall -Wno-unused-function -Wno-unused-variable -I"$RUNNER_TEMP" \
+          android/tests/tour_countdown_test.cpp -o "$RUNNER_TEMP/tour-countdown-test"
+        "$RUNNER_TEMP/tour-countdown-test"
+
     - name: Set up JDK 17
       uses: actions/setup-java@v4
       with:
         java-version: '17'
         distribution: 'temurin'
 
+    # The action's default package list still asks for the legacy `tools`
+    # package, which current sdkmanager no longer offers, so it exits 1 before
+    # Gradle runs. Name what the build actually uses instead; keep these in
+    # step with compileSdk, ndkVersion and the CMake version in
+    # android/app/build.gradle.kts.
     - name: Setup Android SDK
       uses: android-actions/setup-android@v3
+      with:
+        packages: >-
+          platform-tools
+          platforms;android-36
+          build-tools;36.0.0
+          ndk;30.0.15729638
+          cmake;3.30.3
 
     - name: Install dependencies
       run: sudo apt-get update && sudo apt-get install -y ninja-build
@@ -124,7 +194,7 @@ jobs:
 
     # Set up signing for release builds
     - name: Setup signing keystore (Release only)
-      if: github.event.inputs.build_type == 'release' || github.ref == 'refs/heads/main'
+      if: github.event.inputs.build_type == 'release'
       run: |
         echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
         test -s android/app/release.keystore || (echo "Failed to create keystore file" && exit 1)
@@ -135,11 +205,11 @@ jobs:
       if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == ''
       run: |
         cd android/
-        ./gradlew assembleDebug
+        ./gradlew -Parm64Only testDebugUnitTest assembleDebug
         mv app/build/outputs/apk/debug/app-debug.apk ../spaghettikart-debug.apk
 
     - name: Build Release APK
-      if: github.event.inputs.build_type == 'release' || github.ref == 'refs/heads/main'
+      if: github.event.inputs.build_type == 'release'
       run: |
         cd android/
         ./gradlew assembleRelease
@@ -150,6 +220,29 @@ jobs:
         KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
+    - name: Verify Android allows tap-to-install
+      run: |
+        apkanalyzer manifest print spaghettikart-*.apk > "$RUNNER_TEMP/spaghetti-manifest.xml"
+        python3 android/tests/check_install_manifest.py "$RUNNER_TEMP/spaghetti-manifest.xml"
+
+    - name: Check packaged ROM extraction inputs
+      run: python3 android/tests/check_apk_assets.py spaghettikart-*.apk
+
+    - name: Verify ARM64 native code and signature
+      run: |
+        apk=$(ls spaghettikart-*.apk)
+        unzip -l "$apk" | grep -q 'lib/arm64-v8a/libSpaghettify.so' || (echo "No arm64-v8a game library in $apk" && exit 1)
+        apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+        "$apksigner" verify --print-certs "$apk"
+
+    - name: Record APK commit and checksum
+      run: |
+        for apk in spaghettikart-*.apk; do
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          echo "$apk built from ${{ github.event.pull_request.head.sha || github.sha }}: SHA-256 $sha"
+          echo "**$apk** from \`${{ github.event.pull_request.head.sha || github.sha }}\`, SHA-256 \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+        done
+
     - name: Upload Debug APK
       if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == ''
       uses: actions/upload-artifact@v4
@@ -158,11 +251,74 @@ jobs:
         path: spaghettikart-debug.apk
 
     - name: Upload Release APK
-      if: github.event.inputs.build_type == 'release' || github.ref == 'refs/heads/main'
+      if: github.event.inputs.build_type == 'release'
       uses: actions/upload-artifact@v4
       with:
         name: spaghetti-kart-release-apk
         path: spaghettikart-release.apk
+
+    # Runs after the upload so a flaky emulator never withholds the APK.
+    # Gradle reuses the native build from the APK step; the x86_64 image runs
+    # the arm64 library through Android's ARM translation if a test needs it.
+    - name: Enable KVM for the emulator
+      if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == ''
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+
+    - name: Run instrumentation tests on an emulator
+      if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == ''
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        target: google_apis
+        arch: x86_64
+        # A Pixel 7's screen (1080x2400, 420 dpi), so layouts are checked at a
+        # real phone's density: landscape is only about 411 dp tall.
+        profile: pixel_7
+        disable-animations: true
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+        script: |
+          cd android && ./gradlew -Parm64Only connectedDebugAndroidTest
+          cd android && ./gradlew -Parm64Only installDebug installDebugAndroidTest && adb shell am instrument -w -e class com.izzy.kart.ScreenshotTest com.izzy.kart.tour.debug.test/androidx.test.runner.AndroidJUnitRunner && mkdir -p ../ui-screenshots && adb pull /sdcard/Android/data/com.izzy.kart.tour.debug/files/screenshots/. ../ui-screenshots/ || true
+
+    # Rendered on the emulator without a ROM: layout and type are real, MK64
+    # scenery and faces show their fallbacks.
+    # The (small, mostly flat) PNGs in the log too, for reviewers who can read
+    # logs but not download artifacts.
+    - name: Print UI screenshot previews
+      if: always() && (github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == '')
+      run: |
+        [ -d ui-screenshots ] || exit 0
+        for f in ui-screenshots/*.png; do
+          echo "SHOT-BEGIN $(basename "$f" .png)"
+          base64 -w 0 "$f"
+          echo
+          echo "SHOT-END"
+        done
+
+    - name: Upload UI screenshots
+      if: always() && (github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == '')
+      uses: actions/upload-artifact@v4
+      with:
+        name: ui-screenshots
+        path: ui-screenshots/
+        if-no-files-found: ignore
+
+    - name: Summarize instrumentation results
+      if: always() && (github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == '')
+      run: |
+        python3 - <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+        import glob, xml.etree.ElementTree as ET
+        files = glob.glob("android/app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
+        if not files:
+            print("No instrumentation results were produced.")
+        for case in (c for f in files for c in ET.parse(f).getroot().iter("testcase")):
+            state = "skipped" if case.find("skipped") is not None else \
+                "failed" if case.find("failure") is not None or case.find("error") is not None else "passed"
+            print(f"- {case.get('classname').rsplit('.', 1)[-1]}.{case.get('name')}: {state}")
+        EOF
 
     - name: Clean up keystore
       if: always()

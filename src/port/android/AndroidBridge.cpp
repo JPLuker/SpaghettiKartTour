@@ -1,29 +1,20 @@
-/**
- * JNI surface for the Android app.
- *
- * Two unrelated things live here because they are the only places the Java/Kotlin
- * side reaches into native code:
- *
- *  - the on-screen controller, which is fed into SDL as a virtual joystick, and
- *  - game asset generation, which runs Torch against the user's ROM.
- *
- * The asset generation entry point is deliberately independent of libultraship:
- * it is called from the launcher activity, before SDL exists, so it cannot use
- * Ship::Context to discover paths. The launcher passes them in explicitly.
- */
+// Android touch input and on-device Torch asset extraction.
 #ifdef __ANDROID__
 
+#include "TourDiag.h"
 #include <jni.h>
 #include <android/log.h>
 
-#include <SDL2/SDL.h>
-#include <SDL2/SDL_gamecontroller.h>
-
+#include <algorithm>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <mutex>
+#include "TourBridge.h"
+#include "TourNames.h"
+#include "TourPad.h"
 #include <string>
 #include <vector>
 
@@ -31,6 +22,8 @@
 #include "ship/Context.h"
 #include "ship/window/Window.h"
 #include "ship/window/gui/Gui.h"
+#include "ship/config/ConsoleVariable.h"
+#include <libultraship/bridge/consolevariablebridge.h>
 
 namespace {
 
@@ -48,98 +41,314 @@ std::string ToStdString(JNIEnv* env, jstring value) {
     return result;
 }
 
-// The on-screen controller is exposed to the game as an ordinary SDL game
-// controller so it flows through libultraship's normal input mapping.
-SDL_Joystick* gVirtualJoystick = nullptr;
-int gVirtualJoystickId = -1;
+std::mutex tourMutex;
+TourPad tourPad;
+bool inputTrace = false;
+int lastTraceKey = -1;
+bool portMenuVisible = false;
+int tourSnapshot[TOUR_SLOT_COUNT] = {};
+struct {
+    int kind = TOUR_GOAL_NONE;
+    int value = 0;
+    int confirm = 0;
+} tourGoal;
+struct SettingWrite {
+    std::string name;
+    int kind; // 0 integer CVar, 1 float CVar, 2 sound mode (save data)
+    float value;
+};
+std::vector<SettingWrite> pendingSettings;
+std::vector<std::string> cupNames;
+std::vector<std::string> trackNames;
+int namedCup = -1;
+
+jobjectArray ToJavaStrings(JNIEnv* env, const std::vector<std::string>& values) {
+    jobjectArray array = env->NewObjectArray(static_cast<jsize>(values.size()), env->FindClass("java/lang/String"), nullptr);
+    for (size_t i = 0; i < values.size(); ++i) {
+        jstring value = env->NewStringUTF(values[i].c_str());
+        env->SetObjectArrayElement(array, static_cast<jsize>(i), value);
+        env->DeleteLocalRef(value);
+    }
+    return array;
+}
 
 } // namespace
 
 extern "C" {
 
-JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_attachController(JNIEnv*, jobject) {
-    if (gVirtualJoystick != nullptr) {
-        return;
-    }
+extern int gTourDrivingGuide; // TourGuide.c
+extern float gTourHudSafeTop, gTourHudSafeBottom, gTourHudSafeLeft, gTourHudSafeRight, gTourHudRowY; // TourMenu.c
+void android_tour_set_sound_mode(int mode); // TourMenu.c
+int android_tour_get_sound_mode(void);
+void android_tour_apply_volumes(void);
 
-    gVirtualJoystickId = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, 6, 18, 0);
-    if (gVirtualJoystickId == -1) {
-        __android_log_print(ANDROID_LOG_ERROR, kLogTag, "Could not attach the on-screen controller: %s",
-                            SDL_GetError());
-        return;
+// Game thread: the native Settings screen's changes, applied between frames
+// with the same side effects the old port menu's widgets had.
+static void ApplySettings(std::vector<SettingWrite>& writes) {
+    if (writes.empty()) return;
+    bool volumes = false;
+    auto window = Ship::Context::GetRawInstance()->GetWindow();
+    for (const auto& write : writes) {
+        if (write.kind == 2) {
+            android_tour_set_sound_mode(static_cast<int>(write.value));
+            continue;
+        }
+        if (write.kind == 1) {
+            CVarSetFloat(write.name.c_str(), write.value);
+        } else {
+            CVarSetInteger(write.name.c_str(), static_cast<int32_t>(write.value));
+        }
+        if (write.name == CVAR_INTERNAL_RESOLUTION) {
+            window->SetResolutionMultiplier(CVarGetFloat(CVAR_INTERNAL_RESOLUTION, 1));
+        } else if (write.name == CVAR_MSAA_VALUE) {
+            window->SetMsaaLevel(CVarGetInteger(CVAR_MSAA_VALUE, 1));
+        } else if (write.name == "gMainMusicVolume" || write.name == "gSFXMusicVolume" ||
+                   write.name == "gEnvironmentVolume") {
+            volumes = true;
+        }
     }
-
-    gVirtualJoystick = SDL_JoystickOpen(gVirtualJoystickId);
-    if (gVirtualJoystick == nullptr) {
-        __android_log_print(ANDROID_LOG_ERROR, kLogTag, "Could not open the on-screen controller: %s", SDL_GetError());
-        SDL_JoystickDetachVirtual(gVirtualJoystickId);
-        gVirtualJoystickId = -1;
-    }
+    if (volumes) android_tour_apply_volumes();
+    window->GetGui()->SaveConsoleVariablesNextFrame();
+    writes.clear();
 }
 
-JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_detachController(JNIEnv*, jobject) {
-    if (gVirtualJoystick == nullptr) {
-        return;
+int android_tour_poll(const TourFrame* frame, uint16_t* buttons, int8_t* x, int8_t* y) {
+    // Names come from the engine's World, so read them here on the game thread.
+    std::vector<std::string> cups, tracks;
+    const bool course = frame->snapshot[TOUR_SLOT_SCREEN] == TOUR_SCREEN_COURSE;
+    if (course) {
+        cups = TourCupNames();
+        tracks = TourTrackNames();
     }
-
-    SDL_JoystickClose(gVirtualJoystick);
-    SDL_JoystickDetachVirtual(gVirtualJoystickId);
-    gVirtualJoystick = nullptr;
-    gVirtualJoystickId = -1;
+    std::vector<SettingWrite> settings;
+    {
+        std::lock_guard lock(tourMutex);
+        settings.swap(pendingSettings);
+    }
+    ApplySettings(settings);
+    std::lock_guard lock(tourMutex);
+    // The native Settings screen replaces the old port menu on Android, so it
+    // never stays open, however it was summoned (keyboard, controller combo).
+    auto menu = Ship::Context::GetRawInstance()->GetWindow()->GetGui()->GetMenu();
+    if (menu && menu->IsVisible()) menu->Hide();
+    portMenuVisible = false;
+    std::copy(frame->snapshot, frame->snapshot + TOUR_SLOT_COUNT, tourSnapshot);
+    if (tourGoal.kind != TOUR_GOAL_NONE) tourSnapshot[TOUR_SLOT_BUSY] = 1;
+    if (course) {
+        cupNames = std::move(cups);
+        trackNames = std::move(tracks);
+        namedCup = frame->snapshot[TOUR_SLOT_CUP];
+    }
+    int chosen = tourPad.poll(frame->racing && !portMenuVisible, frame->started, frame->pauseReady && !portMenuVisible,
+                              *buttons, *x, *y);
+    if (inputTrace && frame->racing) {
+        // Settings > Advanced > Developer > Log race input: one logcat line per
+        // change in what the game receives, plus whether the game reports a drift
+        // (to tell stale input from the game's own drift exit).
+        const TourPad::Trace& t = tourPad.last;
+        int gameDrift = frame->snapshot[TOUR_SLOT_DRIFTING];
+        int key = (t.buttons << 16) ^ ((uint8_t) t.x << 8) ^ (uint8_t) t.y ^ (t.buttonDrift << 24) ^ (t.latched << 25) ^
+                  (t.armed << 26) ^ (t.reverse << 27) ^ (gameDrift << 28);
+        if (key != lastTraceKey) {
+            lastTraceKey = key;
+            __android_log_print(ANDROID_LOG_INFO, "TourInput",
+                                "A=%d B=%d R=%d Z=%d x=%d y=%d | dragButton=%d swipeLatch=%d armed=%d reverse=%d "
+                                "started=%d | gameDrifting=%d",
+                                !!(t.buttons & A_BUTTON), !!(t.buttons & B_BUTTON), !!(t.buttons & R_TRIG),
+                                !!(t.buttons & Z_TRIG), t.x, t.y, t.buttonDrift, t.latched, t.armed, t.reverse,
+                                t.started, gameDrift);
+        }
+    }
+    return chosen;
 }
 
-JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setButton(JNIEnv*, jobject, jint button, jboolean value) {
-    if (gVirtualJoystick == nullptr) {
-        return;
-    }
+extern int gTourHideHudFrames; // TourMenu.c
+void android_tour_achievement_facts(int* out); // TourAchievements.c
 
-    // Negative ids address an axis instead, so the triggers can be driven by a
-    // plain on/off button in the overlay.
-    if (button < 0) {
-        SDL_JoystickSetVirtualAxis(gVirtualJoystick, -button, value ? SDL_MAX_SINT16 : -SDL_MAX_SINT16);
-    } else {
-        SDL_JoystickSetVirtualButton(gVirtualJoystick, button, value);
-    }
+// Local Achievements: committed trophies, Time Trials records and the last finished cup.
+JNIEXPORT jintArray JNICALL Java_com_izzy_kart_MainActivity_achievementFacts(JNIEnv* env, jobject) {
+    int facts[ACHIEVEMENT_FACTS] = {};
+    android_tour_achievement_facts(facts);
+    jintArray result = env->NewIntArray(ACHIEVEMENT_FACTS);
+    env->SetIntArrayRegion(result, 0, ACHIEVEMENT_FACTS, facts);
+    return result;
 }
 
-/**
- * Whether libultraship's menu is currently up.
- *
- * The overlay needs this because the menu is not only opened by its own Menu
- * button — a keyboard, a gamepad, or the menu closing itself all change it
- * behind the overlay's back. Reading the engine's state instead of mirroring it
- * in Java is what keeps the two from drifting apart.
- *
- * Called from the UI thread while the game thread renders. It reads a bool the
- * game thread may be writing, which is worth accepting here: the value only
- * drives which overlay buttons are shown, and a torn read self-corrects on the
- * next poll.
- */
+// Scene capture: hide the HUD and road guide for [frames] game frames.
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_hideHudFor(JNIEnv*, jobject, jint frames) {
+    gTourHideHudFrames = frames;
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setInputTrace(JNIEnv*, jobject, jboolean enabled) {
+    std::lock_guard lock(tourMutex);
+    inputTrace = enabled;
+    lastTraceKey = -1;
+}
+
+int android_tour_goal(int* value, int* confirm) {
+    std::lock_guard lock(tourMutex);
+    if (portMenuVisible) return TOUR_GOAL_NONE;
+    *value = tourGoal.value;
+    *confirm = tourGoal.confirm;
+    return tourGoal.kind;
+}
+
+void android_tour_goal_done(void) {
+    std::lock_guard lock(tourMutex);
+    tourGoal.kind = TOUR_GOAL_NONE;
+}
+
+void android_tour_press(uint16_t button) {
+    std::lock_guard lock(tourMutex);
+    tourPad.menuAction(button);
+}
+
+int android_tour_pressing(void) {
+    std::lock_guard lock(tourMutex);
+    return tourPad.pressing();
+}
+
+JNIEXPORT jboolean JNICALL Java_com_izzy_kart_MainActivity_isTourRace(JNIEnv*, jobject) {
+    std::lock_guard lock(tourMutex);
+    return tourPad.racing;
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_updateTour(JNIEnv*, jobject, jboolean enabled,
+                                                                  jint steer, jboolean drift, jint item,
+                                                                  jboolean reverse, jboolean rev) {
+    std::lock_guard lock(tourMutex);
+    tourPad.update(enabled, steer, drift, item, reverse, rev);
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_backgroundPause(JNIEnv*, jobject) {
+    std::lock_guard lock(tourMutex);
+    tourPad.backgroundPause();
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_latchDrift(JNIEnv*, jobject) {
+    std::lock_guard lock(tourMutex);
+    tourPad.latchDrift();
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_menuAction(JNIEnv*, jobject, jint button) {
+    std::lock_guard lock(tourMutex);
+    tourPad.menuAction(button);
+    if (!button) tourGoal.kind = TOUR_GOAL_NONE;
+}
+
 JNIEXPORT jboolean JNICALL Java_com_izzy_kart_MainActivity_isMenuOpen(JNIEnv*, jobject) {
-    auto* context = Ship::Context::GetRawInstance();
-    if (context == nullptr) {
-        return JNI_FALSE;
-    }
-
-    auto window = context->GetWindow();
-    if (window == nullptr) {
-        return JNI_FALSE;
-    }
-
-    auto gui = window->GetGui();
-    if (gui == nullptr) {
-        return JNI_FALSE;
-    }
-
-    return gui->GetMenuOrMenubarVisible() ? JNI_TRUE : JNI_FALSE;
+    std::lock_guard lock(tourMutex);
+    return portMenuVisible;
 }
 
-JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setAxis(JNIEnv*, jobject, jint axis, jshort value) {
-    if (gVirtualJoystick == nullptr) {
-        return;
-    }
+JNIEXPORT jintArray JNICALL Java_com_izzy_kart_MainActivity_tourState(JNIEnv* env, jobject) {
+    jintArray result = env->NewIntArray(TOUR_SLOT_COUNT);
+    std::lock_guard lock(tourMutex);
+    env->SetIntArrayRegion(result, 0, TOUR_SLOT_COUNT, tourSnapshot);
+    return result;
+}
 
-    SDL_JoystickSetVirtualAxis(gVirtualJoystick, axis, value);
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_tourGoal(JNIEnv*, jobject, jint kind, jint value,
+                                                                jboolean confirm) {
+    std::lock_guard lock(tourMutex);
+    tourGoal.kind = kind;
+    tourGoal.value = value;
+    tourGoal.confirm = confirm;
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_nativeChoosePause(JNIEnv*, jobject, jint option) {
+    std::lock_guard lock(tourMutex);
+    tourPad.choosePause(option);
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setHudSafeArea(JNIEnv*, jobject, jfloat top, jfloat bottom,
+                                                                      jfloat left, jfloat right, jfloat rowY) {
+    gTourHudRowY = rowY;
+    gTourHudSafeTop = top;
+    gTourHudSafeBottom = bottom;
+    gTourHudSafeLeft = left;
+    gTourHudSafeRight = right;
+}
+
+extern float gTourItemBox[4]; // TourMenu.c
+
+// The item box's place on screen (TourUi.kt), as fractions of the window;
+// a negative left puts it back where the game draws it.
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setItemBox(JNIEnv*, jobject, jfloat left, jfloat top,
+                                                                  jfloat right, jfloat bottom) {
+    gTourItemBox[1] = top;
+    gTourItemBox[2] = right;
+    gTourItemBox[3] = bottom;
+    gTourItemBox[0] = left; // last: the game reads it to decide
+}
+
+extern float gTourMinimap[2]; // TourMenu.c
+
+// Where the minimap's top-left goes (TourUi.kt), as fractions of the window;
+// a negative left puts it back where the game draws it.
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setMinimapSpot(JNIEnv*, jobject, jfloat left, jfloat top) {
+    gTourMinimap[1] = top;
+    gTourMinimap[0] = left; // last: the game reads it to decide
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setRaceDiagnostics(JNIEnv*, jobject, jboolean enabled) {
+    gTourDiagEnabled = enabled ? 1 : 0;
+}
+
+JNIEXPORT jstring JNICALL Java_com_izzy_kart_MainActivity_raceLog(JNIEnv* env, jobject) {
+    static char copy[24576];
+    android_tour_diag_copy(copy, sizeof copy);
+    return env->NewStringUTF(copy);
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_raceNote(JNIEnv* env, jobject, jstring note) {
+    if (!gTourDiagEnabled || note == nullptr) return;
+    const char* text = env->GetStringUTFChars(note, nullptr);
+    if (text == nullptr) return;
+    android_tour_diag("app: %s", text);
+    env->ReleaseStringUTFChars(note, text);
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setDrivingGuide(JNIEnv*, jobject, jboolean enabled) {
+    gTourDrivingGuide = enabled ? 1 : 0;
+}
+
+// Native Settings screen. Reads are direct; writes are queued for the game thread.
+// Before the game has started (the launcher), there is no CVar store yet.
+JNIEXPORT jboolean JNICALL Java_com_izzy_kart_NativeSettings_available(JNIEnv*, jclass) {
+    auto context = Ship::Context::GetRawInstance();
+    return context != nullptr && context->GetConsoleVariables() != nullptr;
+}
+
+JNIEXPORT jfloat JNICALL Java_com_izzy_kart_NativeSettings_get(JNIEnv* env, jclass, jstring jName, jint kind,
+                                                              jfloat fallback) {
+    if (!Java_com_izzy_kart_NativeSettings_available(env, nullptr)) return fallback;
+    if (kind == 2) return static_cast<jfloat>(android_tour_get_sound_mode());
+    const std::string name = ToStdString(env, jName);
+    return kind == 1 ? CVarGetFloat(name.c_str(), fallback)
+                     : static_cast<jfloat>(CVarGetInteger(name.c_str(), static_cast<int32_t>(fallback)));
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_NativeSettings_set(JNIEnv* env, jclass, jstring jName, jint kind,
+                                                             jfloat value) {
+    if (!Java_com_izzy_kart_NativeSettings_available(env, nullptr)) return;
+    SettingWrite write{ ToStdString(env, jName), kind, value };
+    std::lock_guard lock(tourMutex);
+    pendingSettings.push_back(std::move(write));
+}
+
+JNIEXPORT jobjectArray JNICALL Java_com_izzy_kart_MainActivity_tourNames(JNIEnv* env, jobject, jint kind) {
+    std::vector<std::string> names;
+    {
+        std::lock_guard lock(tourMutex);
+        if (kind == 2) {
+            // This race's course and cup, for the intro banner.
+            names = { android_tour_course_name(), android_tour_cup_name() };
+        } else {
+            names = kind == 0 ? cupNames : trackNames;
+        }
+    }
+    return ToJavaStrings(env, names);
 }
 
 /**

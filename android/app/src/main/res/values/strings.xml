@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Spaghetti Kart</string>
+    <string name="app_name">Spaghetti Kart Tour</string>
     <string name="mods_button">Mods</string>
     <string name="saves_title">Saves</string>
     <string name="launcher_choose_rom">Choose Mario Kart 64 ROM</string>

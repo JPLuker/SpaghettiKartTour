@@ -53,6 +53,11 @@
 #include "src/port/interpolation/FrameInterpolation.h"
 #include "audio/heap.h"
 #include <assets/models/startup_logo.h>
+#include "port/android/TourHudScope.h"
+#ifdef __ANDROID__
+int tour_menu_item_hidden(int type); // TourMenu.c
+s32 tour_intro_bar(s32 height, int bottom);
+#endif
 
 const char* GetCupName(void);
 
@@ -1524,6 +1529,7 @@ void func_80091FA4(void) {
     func_80092258();
 
     // Do not display grand prix name/cup name in editor at race staging
+    // (Android keeps this stock course intro: letterbox, cup and course name.)
     if ((Editor_IsEnabled() == false) && (CM_IsTourEnabled() == false)) {
         add_menu_item(MENU_ITEM_TYPE_096, 0x00000064, 0x00000024, MENU_ITEM_PRIORITY_1);
         add_menu_item(MENU_ITEM_TYPE_097, 0x00000064, 0x000000DD, MENU_ITEM_PRIORITY_1);
@@ -2851,10 +2857,13 @@ void func_80095574(void) {
     // in the last moments before the attract timeout let this overwrite the
     // press-start fade's gMenuFadeType mid-fade, hijacking it into the demo
     // with the menu music already faded out. (Vanilla bug.)
+#ifndef __ANDROID__
+    // Android never starts the idle demo races from the title.
     if (gMenuTimingCounter >= 0x12D && is_screen_being_faded() == 0) {
         func_8009E230();
         func_800CA0A0();
     }
+#endif
     gSPDisplayList(gDisplayListHead++, D_020076E0);
 }
 
@@ -6376,6 +6385,13 @@ void render_menus(MenuItem* arg0) {
     UNUSED s32 stackPadding4;
     f32 scaleX;
 
+#ifdef __ANDROID__
+    // The app is copying the course for its menus (or running a course-art
+    // pass): the race's own text stays off for those frames.
+    if (tour_menu_item_hidden(arg0->type)) {
+        return;
+    }
+#endif
     if ((s8) arg0->visible) {
         gDPPipeSync(gDisplayListHead++);
         switch (arg0->type) {
@@ -6757,12 +6773,19 @@ void render_menus(MenuItem* arg0) {
                 func_800A15EC(arg0);
                 break;
             case MENU_ITEM_TYPE_096:
+                // Android portrait: the cup name sits under the touch HUD row,
+                // fitted to the screen's width; landscape is unchanged.
+                TOUR_HUD_BEGIN(TOUR_HUD_TOP);
                 set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_1);
                 print_text1_left(arg0->column, arg0->row, gCupNames[D_800DC540], arg0->param1, arg0->paramf, 1.0f);
+                TOUR_HUD_END();
                 break;
             case MENU_ITEM_TYPE_097:
+                // ... and the course name above the Drift and Reverse controls.
+                TOUR_HUD_BEGIN(TOUR_HUD_BOTTOM);
                 set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
                 print_text_mode_1(arg0->column, arg0->row, CM_GetProps()->Name, arg0->param1, arg0->paramf, 1.0f);
+                TOUR_HUD_END();
                 break;
             case MENU_ITEM_TYPE_098:
                 func_800A2D1C(arg0);
@@ -7633,18 +7656,28 @@ void func_800A1FB0(MenuItem* arg0) {
 GLOBAL_ASM("asm/non_matchings/menu_items/func_800A1FB0.s")
 #endif
 
+#ifdef __ANDROID__
+// Portrait reaches the bars past the touch HUD (TourMenu.c); else the stock height.
+#define TOUR_BAR_TOP(h) tour_intro_bar((h), 0)
+#define TOUR_BAR_BOTTOM(h) tour_intro_bar((h), 1)
+#else
+#define TOUR_BAR_TOP(h) (h)
+#define TOUR_BAR_BOTTOM(h) (h)
+#endif
+
 void func_800A2D1C(MenuItem* arg0) {
     switch (D_80164A28) {
         case 1:
-            gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x13F, 0x28);
-            gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0xC7, 0x13F, 0xEF);
+            gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x13F, TOUR_BAR_TOP(0x28));
+            gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0xEF - TOUR_BAR_BOTTOM(0x28), 0x13F, 0xEF);
             arg0->param1 = 0x28;
             break;
         case 2:
             arg0->param1 -= 2;
             if (arg0->param1 > 0) {
-                gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x13F, arg0->param1);
-                gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0xEF - arg0->param1, 0x13F, 0xEF);
+                gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x13F, TOUR_BAR_TOP(arg0->param1));
+                gDisplayListHead =
+                    func_80098FC8_wide(gDisplayListHead, 0, 0xEF - TOUR_BAR_BOTTOM(arg0->param1), 0x13F, 0xEF);
             } else {
                 arg0->type = 0;
             }
@@ -7655,8 +7688,9 @@ void func_800A2D1C(MenuItem* arg0) {
             } else {
                 arg0->param1 -= 2;
                 if (arg0->param1 > 0) {
-                    gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x13F, arg0->param1);
-                    gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0xEF - arg0->param1, 0x13F, 0xEF);
+                    gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x13F, TOUR_BAR_TOP(arg0->param1));
+                    gDisplayListHead =
+                        func_80098FC8_wide(gDisplayListHead, 0, 0xEF - TOUR_BAR_BOTTOM(arg0->param1), 0x13F, 0xEF);
                 } else {
                     arg0->type = 0;
                 }
@@ -7691,6 +7725,16 @@ void func_800A2EB8(MenuItem* arg0) {
         set_text_color(var_a0);
         func_800A32B4(arg0->column + 7, arg0->row + (0x10 * var_s2) + 0x38, (s32) sp70[var_s2], var_s2);
     }
+#ifdef __ANDROID__
+    // Portrait: one readable list, 1st to 8th, instead of two staggered
+    // columns that the narrow screen turns into diagonal quadrants.
+    if (OTRGetAspectRatio() < 4.0f / 3.0f) {
+        for (var_s2 = 4; var_s2 < 8; var_s2++) {
+            set_text_color((gGPCurrentRacePlayerIdByRank[var_s2] < gPlayerCount) ? (s32) gGlobalTimer % 3 : TEXT_YELLOW);
+            func_800A32B4(arg0->column + 7, arg0->row + (0x10 * var_s2) + 0x38, (s32) sp70[var_s2], var_s2);
+        }
+    } else
+#endif
     for (var_s2 = 4; var_s2 < 8; var_s2++) {
         if (gGPCurrentRacePlayerIdByRank[var_s2] < gPlayerCount) {
             var_a0 = (s32) gGlobalTimer % 3;
@@ -7816,6 +7860,14 @@ void func_800A34A8(MenuItem* arg0) {
                     var_a0 = 3;
                 }
                 set_text_color(var_a0);
+#ifdef __ANDROID__
+                // Portrait: continue the one list under 4th place.
+                if (OTRGetAspectRatio() < 4.0f / 3.0f) {
+                    func_800A3ADC(arg0, arg0->column + ((arg0->state < 9) ? 0 : 0x0D) + 0x1C,
+                                  ((rank * 0x10) - arg0->row) + 0x38, sp80[rank], rank, sp80);
+                    continue;
+                }
+#endif
                 func_800A3ADC(arg0, 0xBE - arg0->column, arg0->row + (rank * 0x10) + 0x5A, sp80[rank], rank, sp80);
             }
         }
@@ -7952,6 +8004,11 @@ void func_800A3E60(MenuItem* arg0) {
         case 9:
         case 10:
         case 30:
+#ifdef __ANDROID__
+            // Android draws these options as direct-tap buttons (TourUi);
+            // the lap times above stay.
+            return;
+#endif
             for (var_s1 = 0; var_s1 < 6; var_s1++) {
                 var_v1 = 0;
                 text_rainbow_effect(arg0->state - 5, var_s1, 1);
@@ -8202,6 +8259,11 @@ void render_menu_item_announce_ghost(MenuItem* arg0) {
 }
 
 void render_pause_menu(MenuItem* arg0) {
+#ifdef __ANDROID__
+    // Android draws one touch pause screen with the game's own font
+    // (ClassicMenuView); drawing this one too would show two pause menus.
+    return;
+#endif
     if (gIsGamePaused != 0) {
         switch (gModeSelection) {
             case TIME_TRIALS:
@@ -8453,6 +8515,9 @@ void func_800A54EC(void) {
     if (gIsGamePaused == 0) {
         return;
     }
+#ifdef __ANDROID__
+    return; // The pause cursor belongs to the touch pause screen on Android.
+#endif
 
     why = gModeSelection;
     sp48 = find_menu_items(MENU_ITEM_PAUSE);
@@ -9523,7 +9588,11 @@ void handle_menus_with_pri_arg(s32 priSpecial) {
                 isRendered = true;
             }
             if (isRendered && (j == (s8) menuItem->priority)) {
+                // Android portrait: on-screen text and menus (course intro,
+                // results) are fitted to the screen's width, centred.
+                TOUR_HUD_BEGIN(TOUR_HUD_CENTER);
                 render_menus(menuItem);
+                TOUR_HUD_END();
             }
         }
     }

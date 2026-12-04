@@ -1,181 +1,206 @@
 package com.izzy.kart
 
+import android.Manifest
 import android.content.Intent
-import android.graphics.Color
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.ScrollView
-import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
-import java.io.File
-import java.io.FileOutputStream
 import kotlin.concurrent.thread
 
 /**
- * First-run flow: unpack the bundled game files, take a ROM from the user, and
- * turn it into mk64.o2r before handing off to the game.
+ * Setup, in the look of the game's own menus: unpack the bundled game files,
+ * take a ROM from the player, and get the game ready from it.
  *
- * Nothing about the game is shipped in the APK — the ROM stays on the device
- * and the extraction runs here, on demand.
+ * The work itself is [SetupJob], run by [SetupService] in the foreground: it
+ * carries on with this screen closed, the app in the background or the phone
+ * locked, and reopening this screen shows where it is instead of starting it
+ * again. The steps are named on screen (SetupScreenView): Checking ROM,
+ * Preparing, Course art, Ready. Course art is made by the game itself, so
+ * MainActivity carries on with the same screen over the game (CourseArt).
+ *
+ * Nothing about the game is shipped in the APK: the ROM stays on the device and
+ * the extraction runs here, on demand.
  */
 class LauncherActivity : ComponentActivity() {
 
-    private lateinit var status: TextView
-    private lateinit var chooseButton: Button
-    private lateinit var progress: ProgressBar
+    private lateinit var screen: SetupScreenView
+    private var stopObserving: (() -> Unit)? = null
+    private var staged = false
+    private var leaving = false
 
     private val pickRom =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-            if (uri != null) importRom(uri)
+            if (uri != null) begin(uri)
         }
+
+    /** Asked once, on the way into setup. Either answer is fine: the screen shows progress too. */
+    private val notifications =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> pendingStart?.invoke() }
+    private var pendingStart: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TourSettings(this).orient()
         buildUi()
         prepare()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::screen.isInitialized) screen.arrange()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Coming back (from the notification, recents, a locked phone): show
+        // the job as it is now; never start another.
+        if (staged && stopObserving == null) attach()
+    }
+
+    override fun onPause() {
+        stopObserving?.invoke()
+        stopObserving = null
+        super.onPause()
+    }
+
     /**
      * Unpacks the bundled game files, then decides what still has to happen:
-     * nothing (start the game), extract an already-imported ROM, or ask for one.
-     *
-     * The unpacking moves tens of megabytes out of the APK, so it cannot run on
-     * the main thread.
+     * nothing (start the game), follow a job already running, carry on with an
+     * already-imported ROM, or ask for one. The unpacking moves tens of
+     * megabytes out of the APK, so it cannot run on the main thread.
      */
     private fun prepare() {
-        setBusy(true, getString(R.string.launcher_preparing))
-
+        show(Step.BUSY, "Getting ready", getString(R.string.launcher_preparing))
         thread(name = "mk64-prepare") {
-            val stagingError = GameAssets.stageBundledAssets(this)
-
+            // A running job owns the files; don't touch them under it.
+            val stagingError = if (SetupJob.running) null else GameAssets.stageBundledAssets(this)
+            // Course art follows extraction on the same bar when the title will
+            // still need it. Already extracted (an upgrade): the game does only
+            // the art, on a bar of its own from 0.
+            CourseArt.follows = (SetupJob.running || !GameAssets.isExtracted(this)) && CourseArt.needed(this)
             runOnUiThread {
+                if (stagingError != null) {
+                    show(Step.FAILED, "Setup problem", stagingError)
+                    screen.button(screen.primary, null)
+                    screen.button(screen.secondary, null)
+                    return@runOnUiThread
+                }
+                staged = true
                 when {
-                    // Nothing else will work without the bundled files, so
-                    // leave the button disabled rather than invite a retry.
-                    stagingError != null -> {
-                        setBusy(false, stagingError)
-                        chooseButton.isEnabled = false
-                    }
+                    SetupJob.running -> attach()
                     GameAssets.isExtracted(this) -> startGame()
-                    GameAssets.romFile(this).isFile -> extractRom()
-                    else -> setBusy(false, romInstructions)
+                    SetupJob.state.phase == SetupJob.Phase.FAILED -> attach()
+                    // Imported before (the app was closed mid-extraction): carry on.
+                    GameAssets.romFile(this).isFile -> begin(null)
+                    else -> show(Step.CHOOSE, "Choose ROM", romInstructions)
                 }
             }
+        }
+    }
+
+    /** Follows the job: every change of it redraws this screen. */
+    private fun attach() {
+        stopObserving?.invoke()
+        stopObserving = SetupJob.observe { state -> render(state) }
+    }
+
+    private fun render(state: SetupJob.State) {
+        when (state.phase) {
+            SetupJob.Phase.IDLE -> if (!GameAssets.isExtracted(this)) show(Step.CHOOSE, "Choose ROM", romInstructions)
+            SetupJob.Phase.CHECKING -> show(Step.CHECKING, "Checking ROM", "Making sure it's a supported Mario Kart 64 dump…")
+            SetupJob.Phase.EXTRACTING -> {
+                show(Step.EXTRACTING, "Preparing your game",
+                    "This happens once, on this phone, and can take a few minutes. You can leave the app or lock " +
+                        "the phone; it carries on.")
+                screen.setProgress(CourseArt.overall(state.percent))
+            }
+            SetupJob.Phase.READY -> {
+                if (CourseArt.follows) {
+                    // The game opens on this same screen and carries on from here.
+                    show(Step.ART, "Preparing course art", ART_MESSAGE)
+                    screen.setProgress(CourseArt.ART_START)
+                } else {
+                    show(Step.READY, "Ready", "Ready to race.")
+                    screen.setProgress(100)
+                }
+                if (!leaving) {
+                    leaving = true
+                    screen.postDelayed({ if (!isFinishing && !isDestroyed) startGame() },
+                        if (CourseArt.follows) 150L else 450L)
+                }
+            }
+            SetupJob.Phase.FAILED -> if (state.romRefused) {
+                show(Step.FAILED_ROM, "Choose ROM", "${state.message ?: "That file can't be used."}\n\n$romInstructions")
+            } else {
+                show(Step.FAILED, "Setup stopped",
+                    "${state.message ?: "Extraction failed."}\n\nRetry carries on with the ROM you chose, or choose it again.")
+            }
+        }
+    }
+
+    /** Starts the job (checking [rom] first, if given), after asking once about notifications. */
+    private fun begin(rom: Uri?) {
+        SetupJob.clearFailure()
+        val go = {
+            pendingStart = null
+            runCatching { SetupService.start(this, rom) }
+                .onFailure { show(Step.FAILED, "Setup stopped", "Setup couldn't start: ${it.message}. Tap Retry.") }
+            attach()
+        }
+        val prefs = getSharedPreferences("com.izzy.kart.prefs", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean(ASKED_NOTIFICATIONS, false) &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            prefs.edit().putBoolean(ASKED_NOTIFICATIONS, true).apply()
+            pendingStart = go
+            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            go()
         }
     }
 
     private fun buildUi() {
-        val padding = (24 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(padding, padding, padding, padding)
-            setBackgroundColor(Color.rgb(8, 16, 28))
-        }
-
-        status = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 16f
-            gravity = Gravity.CENTER
-        }
-        chooseButton = Button(this).apply {
-            text = getString(R.string.launcher_choose_rom)
-            setOnClickListener { pickRom.launch(arrayOf("*/*")) }
-        }
-        progress = ProgressBar(this).apply { visibility = View.GONE }
-
-        // The failure messages can run long, and the launcher is fixed to
-        // landscape, so let the text scroll rather than push the button away.
-        val scroller = ScrollView(this).apply {
-            addView(
-                status,
-                ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            )
-        }
-
-        root.addView(scroller, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(chooseButton)
-        root.addView(progress)
-        setContentView(root)
+        screen = SetupScreenView(this)
+        setContentView(screen)
     }
 
-    private fun importRom(uri: Uri) {
-        setBusy(true, getString(R.string.launcher_verifying))
+    private enum class Step { BUSY, CHOOSE, CHECKING, EXTRACTING, ART, READY, FAILED, FAILED_ROM }
 
-        thread(name = "mk64-rom-import") {
-            val result = runCatching {
-                val target = GameAssets.romFile(this)
-                val partial = File(target.parentFile, "${GameAssets.ROM_NAME}.part")
-                partial.delete()
-
-                contentResolver.openInputStream(uri).use { input ->
-                    requireNotNull(input) { "The document provider did not open the file." }
-                    FileOutputStream(partial).use { output ->
-                        input.copyTo(output, COPY_BUFFER_BYTES)
-                        output.fd.sync()
-                    }
-                }
-
-                val sha1 = GameAssets.sha1Of(partial)
-                if (sha1 != GameAssets.ROM_SHA1) {
-                    partial.delete()
-                    error(
-                        "That is not the supported Mario Kart 64 (USA) ROM.\n\n" +
-                            "Expected SHA-1 ${GameAssets.ROM_SHA1}\nGot      $sha1"
-                    )
-                }
-
-                if (target.exists() && !target.delete()) {
-                    error("Could not replace the previous ROM.")
-                }
-                check(partial.renameTo(target)) { "Could not store the ROM in the app's files directory." }
-            }
-
-            runOnUiThread {
-                result.fold(
-                    onSuccess = { extractRom() },
-                    onFailure = {
-                        setBusy(false, "${it.message ?: it}\n\n$romInstructions")
-                    }
-                )
-            }
+    /** One state at a time: the heading names it, and only its own controls show. */
+    private fun show(step: Step, title: String, message: String) {
+        screen.heading.text = title
+        screen.status.text = message
+        val working = step == Step.CHECKING || step == Step.EXTRACTING || step == Step.BUSY || step == Step.ART
+        screen.steps.visibility = if (step == Step.BUSY) View.INVISIBLE else View.VISIBLE
+        screen.steps.current = when (step) {
+            Step.CHECKING -> SetupScreenView.STEP_CHECKING
+            Step.EXTRACTING -> SetupScreenView.STEP_PREPARING
+            Step.ART -> SetupScreenView.STEP_ART
+            Step.READY -> SetupScreenView.STEP_READY
+            else -> -1
         }
-    }
-
-    private fun extractRom() {
-        setBusy(true, getString(R.string.launcher_extracting))
-
-        thread(name = "mk64-extract") {
-            val error = GameAssets.generateGameArchive(this)
-
-            runOnUiThread {
-                if (error == null) {
-                    startGame()
-                } else {
-                    setBusy(false, "$error\n\n$romInstructions")
-                }
-            }
+        if (step == Step.BUSY || step == Step.CHECKING) screen.setProgress(-1, "")
+        if (!working && step != Step.READY) screen.setProgress(null)
+        val choosing = step == Step.CHOOSE || step == Step.FAILED_ROM || step == Step.FAILED
+        val pick = { pickRom.launch(arrayOf("*/*")) }
+        if (step == Step.FAILED && GameAssets.romFile(this).isFile) {
+            // One obvious way on: Retry with the ROM chosen, or choose it again.
+            screen.button(screen.primary, "RETRY", UiKit.Style.PRIMARY) { begin(null) }
+            screen.button(screen.secondary, "CHOOSE ROM AGAIN", UiKit.Style.GLASS, pick)
+        } else if (choosing) {
+            screen.button(screen.primary, if (step == Step.FAILED) "CHOOSE ROM AGAIN" else "CHOOSE ROM FILE",
+                UiKit.Style.PRIMARY, pick)
+            screen.button(screen.secondary, null)
+        } else {
+            screen.button(screen.primary, null)
+            screen.button(screen.secondary, null)
         }
-    }
-
-    /**
-     * Both long-running steps keep the screen awake: the extraction has no
-     * progress to report and can outlast the display timeout, and being killed
-     * part-way through leaves a truncated archive behind.
-     */
-    private fun setBusy(busy: Boolean, message: String) {
-        status.text = message
-        chooseButton.isEnabled = !busy
-        progress.visibility = if (busy) View.VISIBLE else View.GONE
-        if (busy) {
+        if (working) {
             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         } else {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -183,18 +208,17 @@ class LauncherActivity : ComponentActivity() {
     }
 
     private fun startGame() {
-        startActivity(Intent(this, MainActivity::class.java))
+        startActivity(Intent(this, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_ART_BASE, if (CourseArt.follows) CourseArt.ART_START else 0))
         finish()
     }
 
-    /** Spelled out from the real path so debug builds don't point at the release one. */
     private val romInstructions: String
-        get() = "Select your own Mario Kart 64 (USA) .z64 ROM. It is verified, kept in this app's " +
-            "private storage and converted into the game's asset archive on this device — no " +
-            "game data ships with the app.\n\n" +
-            "Mods go in ${GameAssets.modsDir(this)}."
+        get() = "Choose a compatible ROM dump from your own legally acquired copy of Mario Kart 64."
 
     private companion object {
-        const val COPY_BUFFER_BYTES = 1 shl 17
+        const val ASKED_NOTIFICATIONS = "askedSetupNotifications"
+        const val ART_MESSAGE = "Getting course pictures from your game for the title screen. Keep the app open; " +
+            "this takes about a minute."
     }
 }

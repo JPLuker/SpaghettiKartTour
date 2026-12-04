@@ -593,6 +593,10 @@ void race_begin_viewport_4p(ScreenContext* screen) {
     func_802A39E0(screen);
 }
 
+#ifdef __ANDROID__
+void tour_draw_guide(s32 screenId);
+#endif
+
 void render_screens(ScreenContext* screen, s32 mode, s32 someId, s32 playerId) {
     Mat4 matrix;
     Camera* camera = screen->camera;
@@ -685,6 +689,11 @@ void render_screens(ScreenContext* screen, s32 mode, s32 someId, s32 playerId) {
             render_players(camera, screenId);
         }
     }
+
+#ifdef __ANDROID__
+    // Tour driving guide on the road ahead (src/port/android/TourGuide.c).
+    tour_draw_guide(screenId);
+#endif
 
     if (CVarGetInteger("gDrawTransparentTrack", true) == true) {
         // Track geography

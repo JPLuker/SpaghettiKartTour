@@ -361,11 +361,19 @@ s32 func_800B5218(void) {
 GLOBAL_ASM("asm/non_matchings/save/func_800B5218.s")
 #endif
 
+#ifdef __ANDROID__
+// Local Achievements (TourAchievements.c): the finished cup, as the game commits it.
+extern void android_tour_cup_finished(s32 rank);
+#endif
+
 void func_800B536C(s32 arg0) {
     u8* points;
     u8 tmp;
     s32 tmp2;
 
+#ifdef __ANDROID__
+    android_tour_cup_finished(arg0);
+#endif
     if (arg0 >= 0) {
         points = &gSaveData.main.saveInfo.grandPrixPoints[gCCSelection];
         tmp = func_800B54EC(GetCupIndex(), *points);
