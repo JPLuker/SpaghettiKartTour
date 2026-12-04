@@ -3,6 +3,99 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Consolidated review round (2026-12-04, later): status
+
+**Not ready for the consolidated review build.** The layout, title and cup-art work below is done and tested
+in CI. The three GP blockers can't be proven here: there is **no playable, ROM-backed test** in this
+environment or in CI. MK64 game data isn't available, and it must not be downloaded or bundled. So Next Race
+end to end, the finish-placement report and two-finger drift in a real race have no engine-level evidence.
+Per the handoff, no APK from this round is offered as the consolidated build.
+
+### Landscape (the same review gate), fixed and checked at Pixel density
+The emulator used to run at about 1.0 density, where everything fit. CI now uses a **Pixel 7 profile**
+(1080x2400, 420 dpi; landscape is about 914x411 dp). On it, the reported failures follow from the old sizes:
+- cup select needed about 394 dp in a 287 dp column;
+- Game Select needed about 324 dp;
+- the class list with Mirror needed about 372 dp;
+- pause needed about 414 dp.
+
+Changes:
+- **Classic menus, landscape:**
+  - Headings move into the top bar beside Back.
+  - Groups shrink to fit the column (`fit()`).
+  - Driver Go and Start Cup sit in a safe **bottom-right action corner**.
+  - The cup picker has two zones: cups and courses on the left; the selected cup's art, or its compact card,
+    on the right, with Start Cup under it.
+  - Pause uses two columns.
+  - Portrait is unchanged apart from sharing the fitting.
+- **In-race minimap (native, `TourMinimap.h`):**
+  - In landscape it is anchored to the right edge at y≈170, which put it behind Drift with Reverse below.
+  - It is now lifted as a whole (map, finish line and dots) until its bottom clears the Drift/Reverse cluster.
+    The cluster top comes from the safe-area fraction Android already sends.
+  - Portrait is untouched: the portrait 2D layout already places it above that band.
+- **Results:**
+  - The minimap is hidden in both orientations (`gRaceState >= RACE_CALCULATE_RANKS`, the same test that
+    shows the results screen).
+  - Back moves **top-left**, where it is on every menu, off the big place text at the bottom-left.
+  - The bottom row is Next Race's alone.
+- **Tests:**
+  - `LandscapeFitTest` checks every menu control is inside the safe area, with no overlaps, at the device's
+    density. It covers portrait and both landscape rotations (cutout left, then right), including the class
+    list with Mirror.
+  - `tour_minimap_test` (host) checks:
+    - the map clears the cluster for heights 48–72;
+    - it stays on screen;
+    - portrait is unchanged;
+    - it is hidden on results.
+
+**What the screenshots can't show:** the minimap and the big place are drawn by the game, which has no ROM in
+CI. Landscape race and results shots show only the Android layer. Their native placement is covered by the
+host test, not by a picture.
+
+### Title and cup visuals
+- **Title:** its own composition.
+  - Portrait: a hero band cropped above the player's kart, the wordmark on the seam, Play below.
+  - Landscape: full-bleed scene, left scrim, wordmark and Play grouped.
+  - No capture: the gold brand wash.
+- **Cup picker:**
+  - The art is always the selected cup's own: the first raced course of that cup, or the chosen course in TT
+    (Flower Cup shows Toad's Turnpike, never Luigi Raceway).
+  - Otherwise a compact card names the cup.
+  - The opaque fallback is kept.
+  - An unreadable or too-small capture is ignored and only that file is removed. Other saves and captures
+    are never touched.
+- Nothing ROM-derived or from a website is bundled. No video, no blown-up 128×78 previews.
+
+### GP blockers: exact status
+1. **Next Race:**
+   - Logic is fixed and tested:
+     - host test `tour_next_race_test` (one advance per tap, only at results state 11);
+     - `ResultsTest` (one goal for four taps; again on the next race).
+   - **Not proven end to end**: no ROM-backed run exists here.
+2. **Wrong place at finish:**
+   - Display, points and trophy all read the rank arrays frozen at the finish (code reading, not a run).
+     `TourResult` logs them.
+   - Leading non-bug explanation: the portrait camera's horizontal FOV is about 40.6°, against 51.8° on the
+     N64 at 4:3 and about 77.9° in landscape. Rivals level with you can be out of view, so "first" can look
+     right when you aren't.
+   - **Unconfirmed, and not fixed.** No ranking code was changed.
+3. **Two-finger drift:** cause found and fixed in the view layer, and tested through real multi-pointer
+   `MotionEvent` dispatch (`RaceHudTest`). Mini-turbo in a real race isn't proven: no ROM.
+
+### Test coverage and its limits
+- **Emulator, Pixel 7 profile, no ROM:**
+  - menus, Results buttons, the race HUD layer and touch dispatch (27 tests);
+  - screenshots of every Android screen in both orientations, with and without synthetic scene captures
+    stamped TEST SCENE.
+- **Host:**
+  - TourPad input, road guide, portrait HUD math, Next Race decision, minimap placement.
+- **Not covered:**
+  - anything that needs the game running (race flow, ranking, Next Race transition, minimap and place
+    drawing, mini-turbo);
+  - real captures;
+  - an over-install on a device;
+  - desktop and Switch builds (no changes there).
+
 ## Follow-up: Pixel playtest fixes (Next Race, drift with two fingers, placement)
 
 **Drift stuck while a steering finger stayed down: found and fixed.**

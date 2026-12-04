@@ -622,7 +622,9 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
                 index == options.lastIndex -> UiKit.Style.GLASS
                 else -> UiKit.Style.LIGHT
             }
-            val x = left + dp(18f) + (index % columns) * (cellW + gap)
+            // A last button alone on its row is centred under the pair above it.
+            val alone = columns > 1 && index == options.lastIndex && options.size % columns == 1
+            val x = if (alone) left + (panelW - cellW) / 2 else left + dp(18f) + (index % columns) * (cellW + gap)
             val y = top + headTop + (index / columns) * (rowH + gap)
             button(RectF(x, y, x + cellW, y + rowH), label, style,
                 align = Paint.Align.CENTER, canvas = canvas) {
