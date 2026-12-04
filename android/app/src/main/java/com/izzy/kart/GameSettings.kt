@@ -70,15 +70,8 @@ internal object GameSettings {
             toggle("driftButton", "Hold Drift button", true, store = Store.PREF_BOOL,
                 help = "Hold to hop and drift; let go to end it."),
             toggle("driftSwipe", "Swipe down to drift", true, store = Store.PREF_BOOL,
-                help = "Swipe down from the DRIFT area beside the button: the drift holds itself and ends " +
-                    "when your kart straightens out."),
-            Link("Practice Drive", "A short drive to try steering, drifting and throwing items. Skippable.") {
-                (it as? MainActivity)?.startPractice() ?: run {
-                    android.widget.Toast.makeText(it, "Practice Drive starts from the title screen.",
-                        android.widget.Toast.LENGTH_SHORT).show()
-                    false
-                }
-            },
+                help = "Swipe down in the area to the left of the Drift button (Practice Drive on Game Select " +
+                    "shows where): the drift holds itself and ends when your kart straightens out."),
         )),
         Section("Display", listOf(
             Option("orientation", "Screen orientation", Store.PREF_INT, Kind.CHOICE, TourSettings.FOLLOW_DEVICE.toFloat(),
@@ -166,6 +159,9 @@ internal object GameSettings {
             toggle("gBetterResultPortraits", "Wide result portraits", false,
                 help = "Spaces the results-screen portraits for wide screens."),
             Header("Developer"),
+            toggle("inputTrace", "Log race input", false, store = Store.PREF_BOOL,
+                help = "Writes what the game receives from touch (accelerate, brake, drift, stick) to logcat, " +
+                    "tag TourInput, for bug reports."),
             toggle("gEnableDebugMode", "Debug mode", false),
             toggle("gRenderCollisionMesh", "Show collision mesh", false),
             toggle("gModifyInterpolationTargetFPS", "Override interpolation target", false),

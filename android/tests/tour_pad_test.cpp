@@ -368,4 +368,60 @@ int main() {
         assert(!still.pausing());
         assert(sample(still, false, false) == 0);
     }
+
+    // Drift button release (Pixel report: the kart kept drifting after lifting
+    // the Drift button). R must drop on the very next poll after release,
+    // with both drift methods enabled, and no latch may survive or be created.
+    {
+        auto rOut = [&](TourPad& pad, int steer, bool held) {
+            pad.update(true, steer, held, 2);
+            buttons = 0;
+            int8_t rx = 0, ry = 0;
+            pad.poll(true, true, false, buttons, rx, ry);
+            return (buttons & R_TRIG) != 0;
+        };
+        // Button only.
+        TourPad button;
+        rOut(button, 60, false);
+        for (int frame = 0; frame < 30; ++frame) assert(rOut(button, frame % 3 ? 70 : 40, true));
+        assert(!rOut(button, 70, false));          // released: R off immediately, still turning
+        for (int frame = 0; frame < 30; ++frame) assert(!rOut(button, 70, false));
+
+        // Both enabled: a swipe that was latched before the button is pressed
+        // ends with the button's release, not when the kart straightens.
+        TourPad both;
+        rOut(both, 60, false);
+        both.latchDrift();
+        assert(rOut(both, 60, false) && both.driftLatched());
+        assert(rOut(both, 60, true));               // button pressed: it takes over
+        assert(!both.driftLatched());
+        assert(!rOut(both, 60, false));             // released mid-corner: off now
+        assert(!both.driftLatched());
+
+        // A swipe that lands while the button is held is ignored.
+        rOut(both, 60, true);
+        both.latchDrift();
+        assert(!both.driftLatched());
+        assert(!rOut(both, 60, false));
+
+        // Pause, restart and backgrounding while the button is held: R drops.
+        rOut(both, 60, true);
+        buttons = 0;
+        int8_t px = 0, py = 0;
+        both.poll(false, false, false, buttons, px, py);  // paused
+        assert(!(buttons & R_TRIG));
+        both.update(true, 60, true, 2);
+        both.backgroundPause();
+        buttons = 0;
+        both.poll(true, true, false, buttons, px, py);
+        assert(!(buttons & R_TRIG));
+
+        // The trace records what went out.
+        TourPad traced;
+        rOut(traced, 50, false);
+        rOut(traced, 50, true);
+        assert(traced.last.buttonDrift && (traced.last.buttons & R_TRIG) && traced.last.x == 50);
+        rOut(traced, 50, false);
+        assert(!traced.last.buttonDrift && !(traced.last.buttons & R_TRIG));
+    }
 }

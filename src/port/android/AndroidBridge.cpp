@@ -42,6 +42,8 @@ std::string ToStdString(JNIEnv* env, jstring value) {
 
 std::mutex tourMutex;
 TourPad tourPad;
+bool inputTrace = false;
+int lastTraceKey = -1;
 bool portMenuVisible = false;
 int tourSnapshot[TOUR_SLOT_COUNT] = {};
 struct {
@@ -136,8 +138,40 @@ int android_tour_poll(const TourFrame* frame, uint16_t* buttons, int8_t* x, int8
         trackNames = std::move(tracks);
         namedCup = frame->snapshot[TOUR_SLOT_CUP];
     }
-    return tourPad.poll(frame->racing && !portMenuVisible, frame->started, frame->pauseReady && !portMenuVisible,
-                        *buttons, *x, *y);
+    int chosen = tourPad.poll(frame->racing && !portMenuVisible, frame->started, frame->pauseReady && !portMenuVisible,
+                              *buttons, *x, *y);
+    if (inputTrace && frame->racing) {
+        // Settings > Advanced > Developer > Log race input: one logcat line per
+        // change in what the game receives, plus whether the game reports a drift
+        // (to tell stale input from the game's own drift exit).
+        const TourPad::Trace& t = tourPad.last;
+        int gameDrift = frame->snapshot[TOUR_SLOT_DRIFTING];
+        int key = (t.buttons << 16) ^ ((uint8_t) t.x << 8) ^ (uint8_t) t.y ^ (t.buttonDrift << 24) ^ (t.latched << 25) ^
+                  (t.armed << 26) ^ (t.reverse << 27) ^ (gameDrift << 28);
+        if (key != lastTraceKey) {
+            lastTraceKey = key;
+            __android_log_print(ANDROID_LOG_INFO, "TourInput",
+                                "A=%d B=%d R=%d Z=%d x=%d y=%d | dragButton=%d swipeLatch=%d armed=%d reverse=%d "
+                                "started=%d | gameDrifting=%d",
+                                !!(t.buttons & A_BUTTON), !!(t.buttons & B_BUTTON), !!(t.buttons & R_TRIG),
+                                !!(t.buttons & Z_TRIG), t.x, t.y, t.buttonDrift, t.latched, t.armed, t.reverse,
+                                t.started, gameDrift);
+        }
+    }
+    return chosen;
+}
+
+extern int gTourHideHudFrames; // TourMenu.c
+
+// Scene capture: hide the HUD and road guide for [frames] game frames.
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_hideHudFor(JNIEnv*, jobject, jint frames) {
+    gTourHideHudFrames = frames;
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setInputTrace(JNIEnv*, jobject, jboolean enabled) {
+    std::lock_guard lock(tourMutex);
+    inputTrace = enabled;
+    lastTraceKey = -1;
 }
 
 int android_tour_goal(int* value, int* confirm) {

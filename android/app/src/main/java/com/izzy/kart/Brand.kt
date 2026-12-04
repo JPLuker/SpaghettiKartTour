@@ -116,6 +116,30 @@ internal object Brand {
         canvas.restore()
     }
 
+    /**
+     * The menus' backdrop before any course has been captured: deep blue with
+     * faint diagonal racing stripes and a checker accent near the bottom.
+     */
+    fun menuFallback(canvas: Canvas, width: Int, height: Int) {
+        paint.shader = LinearGradient(0f, 0f, width * 0.3f, height.toFloat(),
+            Color.rgb(0x0b, 0x2a, 0x63), Color.rgb(0x12, 0x1a, 0x3a), Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        paint.shader = null
+        paint.color = 0x0fffffff
+        val stripe = minOf(width, height) * 0.05f
+        var x = -height.toFloat()
+        while (x < width) {
+            canvas.drawPath(Path().apply {
+                moveTo(x, height.toFloat())
+                lineTo(x + stripe, height.toFloat())
+                lineTo(x + stripe + height * 0.62f, 0f)
+                lineTo(x + height * 0.62f, 0f)
+                close()
+            }, paint)
+            x += stripe * 3.2f
+        }
+    }
+
     /** A sky-to-gold fade behind the title's race picture. */
     fun skyFade(canvas: Canvas, rect: RectF) {
         paint.shader = LinearGradient(0f, rect.top, 0f, rect.bottom, Color.rgb(0x8d, 0xc7, 0xe4), GOLD, Shader.TileMode.CLAMP)

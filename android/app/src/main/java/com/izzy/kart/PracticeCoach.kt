@@ -96,6 +96,15 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
         }
     }
 
+    private var driftX = -1f
+    private var driftY = -1f
+
+    /** Where the Drift button sits, so the drift step can point at it. */
+    fun driftCenter(x: Float, y: Float) {
+        driftX = x
+        driftY = y
+    }
+
     /** The race layer reports item gestures here as they go to the game. */
     fun itemGesture(direction: Int) {
         if (direction == TourGesture.NONE) return
@@ -194,7 +203,9 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
                 Step.DRIFT -> {
                     // A ring around the Drift button; the swipe area lights itself (DriftZone).
                     val r = 46 * density + 12 * density * pulse
-                    canvas.drawCircle(w - 48 * density, h - 48 * density, r, paint)
+                    val cx = if (driftX > 0) driftX else w - 80 * density
+                    val cy = if (driftY > 0) driftY else h - 120 * density
+                    canvas.drawCircle(cx, cy, r, paint)
                 }
                 Step.FORWARD -> arrow(canvas, w * 0.72f, h * 0.62f, w * 0.72f, h * 0.62f - s * 0.22f)
                 Step.BACK -> arrow(canvas, w * 0.72f, h * 0.5f, w * 0.72f, h * 0.5f + s * 0.22f)

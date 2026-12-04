@@ -76,8 +76,14 @@ class ClassicMenuTest {
                 TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
                 emptyArray(), emptyArray(), Rect())
             layout(view, 1080, 2400)
-            // No legacy L Option / R Data entries: Back, Settings and the two modes only.
-            assertEquals(4, view.hitTargets().size)
+            // No legacy L Option / R Data entries: Back, Settings, the two modes and Practice Drive.
+            assertEquals(5, view.hitTargets().size)
+            val practice = view.hitTargets()[4]
+            assertTrue("Practice Drive sits under Time Trials", practice.top > view.hitTargets()[3].top)
+            tap(view, practice.centerX(), practice.centerY())
+            assertEquals(listOf(Triple(S.GOAL_PRACTICE, 0, false)), goals)
+            goals.clear()
+            layout(view, 1080, 2400)
             val timeTrials = view.hitTargets()[3] // Back, Settings, Grand Prix, Time Trials
             tap(view, timeTrials.centerX(), timeTrials.centerY())
             assertEquals(emptyList<Triple<Int, Int, Boolean>>(), goals) // shows Begin / Records first

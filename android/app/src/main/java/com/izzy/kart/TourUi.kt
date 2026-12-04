@@ -74,8 +74,6 @@ internal class TourUi(context: Context, private val host: Host) {
     private var stagingAt = 0L
     // Reverse appears when the kart is (nearly) stopped and stays while held.
     private var reverseHeld = false
-    private var slowSince = 0L
-    private var fastSince = 0L
 
     fun attach(surface: GestureSurface) {
         this.surface = surface
@@ -92,16 +90,23 @@ internal class TourUi(context: Context, private val host: Host) {
             host.manualDrift(held)
             true
         }
-        raceLayer.addView(driftButton, FrameLayout.LayoutParams(dp(76), dp(76), Gravity.BOTTOM or Gravity.END))
-        // The swipe-drift area: beside the button, drawn only in Practice Drive.
-        raceLayer.addView(driftZone, FrameLayout.LayoutParams(dp(84), dp(76), Gravity.BOTTOM or Gravity.END).apply {
-            marginEnd = dp(76 + 8)
-        })
+        // Bottom-right cluster, each control with its own hit area: Reverse
+        // fixed in the corner, Drift above it, and the (invisible) swipe-drift
+        // area to Drift's left with a clear gap, so a thumb aimed at one can't
+        // start another.
         reverseButton.onHold = { held ->
             reverseHeld = held
             host.reverse(held)
         }
-        raceLayer.addView(reverseButton, FrameLayout.LayoutParams(dp(156), dp(60), Gravity.BOTTOM or Gravity.START))
+        raceLayer.addView(reverseButton, FrameLayout.LayoutParams(dp(REVERSE_W), dp(REVERSE_H), Gravity.BOTTOM or Gravity.END))
+        raceLayer.addView(driftButton, FrameLayout.LayoutParams(dp(DRIFT), dp(DRIFT), Gravity.BOTTOM or Gravity.END).apply {
+            bottomMargin = dp(REVERSE_H + CLUSTER_GAP)
+            marginEnd = dp((REVERSE_W - DRIFT) / 2)
+        })
+        raceLayer.addView(driftZone, FrameLayout.LayoutParams(dp(84), dp(DRIFT), Gravity.BOTTOM or Gravity.END).apply {
+            bottomMargin = dp(REVERSE_H + CLUSTER_GAP)
+            marginEnd = dp((REVERSE_W - DRIFT) / 2 + DRIFT + ZONE_GAP)
+        })
         root.addView(raceLayer, FrameLayout.LayoutParams(-1, -1))
         root.addView(coach.layer, FrameLayout.LayoutParams(-1, -1))
 
@@ -152,15 +157,18 @@ internal class TourUi(context: Context, private val host: Host) {
         banner.bannerTop = (top + size + dp(14)).toFloat()
         // The game's top group (item window) starts below the row; the bottom
         // group (place, minimap, speedometer) stays above Drift and Reverse.
-        host.safeArea(top + size + dp(6), insets.bottom + m + dp(84), insets.left, insets.right, width, height, -1f)
+        host.safeArea(top + size + dp(6), insets.bottom + m + dp(REVERSE_H + CLUSTER_GAP + DRIFT + 8), insets.left,
+            insets.right, width, height, -1f)
         coach.place(top + size + dp(12), width - dp(32))
     }
 
     /** The swipe-drift area, in root coordinates (for tests). */
     internal fun driftZoneBounds(): Rect = Rect().also { driftZone.getHitRect(it); it.offset(raceLayer.left, raceLayer.top) }
 
-    /** The Reverse control's state (for tests). */
+    /** The Reverse control's state and place (for tests). */
     internal val reverseShown get() = reverseButton.visibility == View.VISIBLE
+    internal fun reverseBounds(): Rect = Rect().also { reverseButton.getHitRect(it); it.offset(raceLayer.left, raceLayer.top) }
+    internal fun driftButtonBounds(): Rect = Rect().also { driftButton.getHitRect(it); it.offset(raceLayer.left, raceLayer.top) }
 
     fun hideAll() {
         listOf(surface, hud, banner, raceLayer, pauseButton, coach.layer, genericLayer, menus).forEach { it.visibility = View.GONE }
@@ -179,6 +187,8 @@ internal class TourUi(context: Context, private val host: Host) {
             host.driftButton -> "Hold DRIFT while you turn; let go to stop."
             else -> "Swipe down in the lit area while you turn. It lets go when you straighten out."
         }
+        coach.driftCenter(driftButton.left + driftButton.width / 2f + raceLayer.left,
+            driftButton.top + driftButton.height / 2f + raceLayer.top)
         coach.update(next, steer, host.driftButton || host.driftSwipe, label)
         // Practice reveals where the swipe starts, and lights it when the drift registers.
         driftZone.reveal = coach.step == PracticeCoach.Step.DRIFT && next.practice
@@ -201,19 +211,12 @@ internal class TourUi(context: Context, private val host: Host) {
         hud.visibility = visible(race)
         if (race) hud.set(next.lap, next.time, next.lapTime)
         updateBanner(next, race)
-        updateReverse(next, driving)
+        updateReverse(driving)
 
-        // Either drift control, both, or neither. With the button off, the
-        // (invisible) swipe area takes its corner.
+        // Either drift control, both, or neither. Neither moves: the swipe
+        // area keeps its own place even when the button is off.
         driftButton.visibility = visible(driving && host.driftButton)
         driftZone.visibility = visible(driving && host.driftSwipe)
-        (driftZone.layoutParams as FrameLayout.LayoutParams).let {
-            val end = if (host.driftButton) dp(76 + 8) else 0
-            if (it.marginEnd != end) {
-                it.marginEnd = end
-                driftZone.layoutParams = it
-            }
-        }
         genericLayer.visibility = visible(screen == S.OTHER || screen == S.RESULTS)
         resultsNext.visibility = visible(screen == S.RESULTS && options == 0)
         resultsNext.label = if (next.mode == S.GRAND_PRIX && next.cupRace < 3) "NEXT RACE" else "CONTINUE"
@@ -255,29 +258,10 @@ internal class TourUi(context: Context, private val host: Host) {
         banner.visibility = visible(show && banner.title.isNotEmpty())
     }
 
-    private fun updateReverse(next: TourState, driving: Boolean) {
-        val now = SystemClock.uptimeMillis()
-        if (!driving || !next.started) {
-            if (reverseHeld) releaseHeld()
-            reverseButton.visibility = View.GONE
-            slowSince = 0L
-            fastSince = 0L
-            return
-        }
-        if (next.speed <= REVERSE_SHOW_SPEED) {
-            if (slowSince == 0L) slowSince = now
-            fastSince = 0L
-        } else if (next.speed >= REVERSE_HIDE_SPEED) {
-            if (fastSince == 0L) fastSince = now
-            slowSince = 0L
-        }
-        val shown = reverseButton.visibility == View.VISIBLE
-        val show = when {
-            reverseHeld -> true
-            !shown -> slowSince != 0L && now - slowSince >= REVERSE_SHOW_MS
-            else -> !(fastSince != 0L && now - fastSince >= REVERSE_HIDE_MS)
-        }
-        reverseButton.visibility = visible(show)
+    /** Reverse is always there in active gameplay, in the same place; it only ever acts after GO (TourPad). */
+    private fun updateReverse(driving: Boolean) {
+        if (!driving && reverseHeld) releaseHeld()
+        reverseButton.visibility = visible(driving)
     }
 
     private fun visible(show: Boolean) = if (show) View.VISIBLE else View.GONE
@@ -358,10 +342,11 @@ internal class TourUi(context: Context, private val host: Host) {
     private companion object {
         const val PAUSE_SIZE = 52
         const val BANNER_STAGING_MS = 900L
-        // Speedometer scale: Reverse appears at a crawl and leaves once moving.
-        const val REVERSE_SHOW_SPEED = 6
-        const val REVERSE_HIDE_SPEED = 14
-        const val REVERSE_SHOW_MS = 400L
-        const val REVERSE_HIDE_MS = 700L
+        // Bottom-right cluster, in dp.
+        const val REVERSE_W = 132
+        const val REVERSE_H = 56
+        const val DRIFT = 76
+        const val CLUSTER_GAP = 14
+        const val ZONE_GAP = 24
     }
 }

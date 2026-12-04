@@ -236,28 +236,30 @@ internal class UiKit private constructor(context: Context) {
 
 /**
  * Full-bleed, HUD-free course views crossfading slowly behind a still menu.
- * Uses the player's own game data; courses whose art is missing are skipped,
- * and with none at all the project's sky gradient stands in.
+ * The views are captured from the player's own races (SceneStore); a course
+ * that hasn't been raced yet is simply skipped. With none captured, a clean
+ * drawn backdrop stands in: the game's tiny 128x78 previews are never
+ * stretched to full screen.
  */
-internal class CourseBackdrop(private val art: MenuArt) {
+internal class CourseBackdrop(private val scenes: SceneStore) {
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val shade = Paint()
     private var start = SystemClock.uptimeMillis()
     /** Fixed course instead of rotating (course picker, title). */
     var fixed: String? = null
 
-    private fun scenes(): List<Bitmap> {
+    private fun list(portrait: Boolean): List<Bitmap> {
         val f = fixed
         val names = if (f != null) listOf(f) else UiKit.COURSES
-        return names.mapNotNull { art.selection("gTextureCoursePreview$it") }
+        return names.mapNotNull { scenes.scene(it, portrait) }
     }
 
     /** Draws the backdrop; returns the delay in ms until it next needs drawing, or -1. */
     fun draw(canvas: Canvas, width: Int, height: Int, darken: Int = 0x55000000): Long {
         val full = Rect(0, 0, width, height)
-        val list = scenes()
+        val list = list(height > width)
         if (list.isEmpty()) {
-            Brand.skyFade(canvas, RectF(full))
+            Brand.menuFallback(canvas, width, height)
             return -1
         }
         if (list.size == 1) {
@@ -269,7 +271,7 @@ internal class CourseBackdrop(private val art: MenuArt) {
         val index = ((elapsed / HOLD_MS) % list.size).toInt()
         val into = elapsed % HOLD_MS
         MenuArt.drawCover(canvas, list[index], full, smooth)
-        var next = HOLD_MS - into
+        val next: Long
         if (into > HOLD_MS - FADE_MS) {
             val t = (into - (HOLD_MS - FADE_MS)).toFloat() / FADE_MS
             smooth.alpha = (255 * t).toInt().coerceIn(0, 255)

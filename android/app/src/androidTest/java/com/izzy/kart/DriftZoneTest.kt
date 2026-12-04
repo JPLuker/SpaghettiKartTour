@@ -140,9 +140,12 @@ class DriftZoneTest {
                 ui.root.layout(0, 0, 1080, 2400)
                 val zone = ui.driftZoneBounds()
                 assertEquals("swipe area shown for $button/$swipe", swipe, zone.width() > 0)
+                // Its own place, clear of Drift and Reverse, whatever is switched on.
+                val reverse = ui.reverseBounds()
+                val drift = ui.driftButtonBounds()
                 if (swipe) {
-                    // Swipe-only: the area takes the button's corner.
-                    if (!button) assertTrue(zone.right >= 1080 - 30 * dp)
+                    assertTrue(!android.graphics.Rect.intersects(zone, reverse))
+                    assertTrue(zone.right + 16 * dp <= drift.left)
                     val x = zone.exactCenterX()
                     val y = zone.top + 6 * dp
                     send(ui.root, event(0, MotionEvent.ACTION_DOWN, Triple(0, x, y)))

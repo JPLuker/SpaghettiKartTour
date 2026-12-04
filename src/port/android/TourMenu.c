@@ -41,6 +41,32 @@ float gTourHudSafeRight = 0.0f;
 // the Android pause control (HudRow.kt). Negative leaves the stock layout.
 float gTourHudRowY = -1.0f;
 
+// Scene capture (SceneStore.kt): for a few frames the game draws no HUD and no
+// road guide, so the app can copy a clean view of the course from the screen.
+int gTourHideHudFrames = 0;
+static s8 sSavedHudDisable = -1;
+static int sSavedGuide = -1;
+extern int gTourDrivingGuide; // TourGuide.c
+
+static void apply_scene_capture(void) {
+    if (gTourHideHudFrames > 0 && gGamestate == RACING) {
+        if (sSavedHudDisable < 0) {
+            sSavedHudDisable = gHUDDisable;
+            sSavedGuide = gTourDrivingGuide;
+        }
+        gHUDDisable = 1;
+        gTourDrivingGuide = 0;
+        gTourHideHudFrames--;
+    } else {
+        gTourHideHudFrames = 0;
+        if (sSavedHudDisable >= 0) {
+            gHUDDisable = sSavedHudDisable;
+            gTourDrivingGuide = sSavedGuide;
+            sSavedHudDisable = -1;
+        }
+    }
+}
+
 // Game-side half of a tagged 2D group: Engine.cpp's edge helpers read the
 // scope while the group's display list is built, and the G_NOOP tag tells the
 // interpreter when it is drawn.
@@ -483,6 +509,7 @@ void android_tour_frame(void) {
     // start_race() at GO moves to RACE_IN_PROGRESS and lifts the start sequence.
     frame.started = frame.racing && gRaceState == RACE_IN_PROGRESS && !(gPlayerOne->type & PLAYER_START_SEQUENCE);
     frame.pauseReady = pause != NULL && pause->state >= first && pause->state <= last && !is_screen_being_faded();
+    apply_scene_capture();
     // A Practice Drive ends when its race does, and never runs a full lap:
     // after two laps it goes back to Game Select, before the finish saves anything.
     if (gTourPractice) {

@@ -35,10 +35,14 @@ class TourPad {
     void update(bool active, int steering, bool drifting, int item, bool reversing = false) {
         enabled = active;
         steer = steering;
+        // The Drift button owns R while it's held, and letting go of it ends
+        // the drift there and then: it never leaves (or starts) a swipe latch.
+        if (drifting || drift) {
+            latched = false;
+            armed = false;
+        }
         drift = drifting;
         reverse = reversing;
-        // Holding the Drift button takes over from a swiped drift.
-        if (drifting) latched = false;
         if (!active) {
             itemFrames = 0;
             latched = false;
@@ -53,7 +57,8 @@ class TourPad {
     // a finger on it, until the kart straightens out. Only accepted once the
     // race is running, and dropped on pause, restart and leaving the race.
     void latchDrift() {
-        if (!racing || !enabled || !running || reverse) return;
+        // Never while the Drift button is held or Reverse is: one owner of R at a time.
+        if (!racing || !enabled || !running || reverse || drift) return;
         latched = true;
         turned = false;
         latchFrames = centeredFrames = 0;
@@ -86,6 +91,14 @@ class TourPad {
     bool driftArmed() const {
         return latched && armed;
     }
+
+    // What the last poll sent, for the optional input trace.
+    struct Trace {
+        uint16_t buttons;
+        int8_t x, y;
+        bool buttonDrift, latched, armed, reverse, started;
+    };
+    Trace last{};
 
     // A press for menus: delivered for one frame, then released for one.
     void menuAction(uint16_t button) {
@@ -178,6 +191,7 @@ class TourPad {
             outX = steer;
         }
         if (outX) x = outX;
+        last = { buttons, x, y, drift, latched, armed, reverse, started };
         if (itemFrames > 0) {
             if (itemFrames > 1) buttons |= Z_TRIG;
             // Banana and shell actors check the stick on the press and release frames.

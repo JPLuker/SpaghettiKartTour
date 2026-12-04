@@ -113,6 +113,6 @@ internal class DriftZone(context: Context, private val onSwipe: () -> Unit) : Vi
 }
 
 internal object DriftSwipe {
-    /** Down by at least 22dp, and clearly more down than sideways. */
-    fun isSwipeDown(dx: Float, dy: Float, density: Float) = dy >= 22 * density && dy > abs(dx) * 1.3f
+    /** Down by at least 28dp, and clearly more down than sideways (a thumb resting or rolling doesn't count). */
+    fun isSwipeDown(dx: Float, dy: Float, density: Float) = dy >= 28 * density && dy > abs(dx) * 1.5f
 }

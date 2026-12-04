@@ -265,5 +265,14 @@ internal class MenuArt private constructor(private val zip: ZipFile?) {
             val top = (bitmap.height - h) / 2
             canvas.drawBitmap(bitmap, Rect(left, top, left + w, top + h), dst, paint)
         }
+
+        /** Draws [bitmap] whole inside [dst], centred, without distortion (icons). */
+        fun drawContain(canvas: Canvas, bitmap: Bitmap, dst: RectF, paint: Paint) {
+            val scale = minOf(dst.width() / bitmap.width, dst.height() / bitmap.height)
+            val w = bitmap.width * scale
+            val h = bitmap.height * scale
+            canvas.drawBitmap(bitmap, null, RectF(dst.centerX() - w / 2, dst.centerY() - h / 2,
+                dst.centerX() + w / 2, dst.centerY() + h / 2), paint)
+        }
     }
 }

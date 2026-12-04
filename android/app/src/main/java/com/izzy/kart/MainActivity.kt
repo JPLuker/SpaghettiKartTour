@@ -28,6 +28,8 @@ class MainActivity : SDLActivity() {
     private external fun isTourRace(): Boolean
     private external fun menuAction(button: Int)
     private external fun latchDrift()
+    private external fun setInputTrace(enabled: Boolean)
+    private external fun hideHudFor(frames: Int)
     private external fun backgroundPause()
     private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int, reverse: Boolean)
     private external fun tourState(): IntArray
@@ -78,6 +80,7 @@ class MainActivity : SDLActivity() {
             ui.surface.clear()
         }
         driving = touchRace
+        captureScene()
         ui.update(state, driving)
         ui.coach(state, gesture.steer)
         send()
@@ -90,22 +93,46 @@ class MainActivity : SDLActivity() {
         updateTour(driving, gesture.steer, settings.driftButton && manualHeld && !reverseHeld, item, driving && reverseHeld)
     }
 
-    // ---- What the touch UI can ask of the game -------------------------------
+    // ---- Course scenery for the menus (SceneStore) -----------------------------
 
-    /** Practice Drive, from Settings › Controls. Only from the title or menus, not mid-race. */
-    internal fun startPractice(): Boolean {
-        if (state.screen != S.TITLE && state.screen != S.MODE_MENU) {
-            android.widget.Toast.makeText(this, "Practice Drive starts from the title or Game Select.",
-                android.widget.Toast.LENGTH_SHORT).show()
-            return false
+    private var sceneTried = false
+    private var stagingSince = 0L
+
+    /**
+     * On the starting grid, once per race, keep a clean full-resolution view of
+     * the course for the menus if this course hasn't one for this orientation:
+     * the game drops its HUD and road guide for a few frames, and the game's
+     * surface (never the app's overlay) is copied.
+     */
+    private fun captureScene() {
+        val raceState = if (state.screen == S.RACE || state.screen == S.PAUSED) state.raceState else 0
+        if (raceState == 0 || raceState == S.RACE_SETUP) {
+            sceneTried = false
+            stagingSince = 0L
+            return
         }
-        tourGoal(S.GOAL_PRACTICE, 0, false)
-        return true
+        if (sceneTried || state.screen != S.RACE || raceState != S.RACE_STAGING || state.started) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (stagingSince == 0L) stagingSince = now
+        if (now - stagingSince < 400) return
+        sceneTried = true
+        val surface: android.view.SurfaceView = SDLActivity.mSurface ?: return
+        val course = runCatching { tourNames(2).getOrNull(0) }.getOrNull() ?: return
+        val portrait = surface.height > surface.width
+        val store = SceneStore.get(this)
+        if (store.has(course, portrait)) return
+        hideHudFor(12)
+        handler.postDelayed({
+            if (state.screen == S.RACE && !state.started) store.capture(surface, course, portrait) {}
+        }, 180)
     }
+
+    // ---- What the touch UI can ask of the game -------------------------------
 
     internal fun onSettingsChanged() {
         setDrivingGuide(settings.drivingGuide)
         gesture.sensitivity = settings.steeringSensitivity / 100f
+        setInputTrace(settings.inputTrace)
     }
 
     private val host = object : TourUi.Host {

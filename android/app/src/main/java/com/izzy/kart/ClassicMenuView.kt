@@ -26,7 +26,8 @@ import com.izzy.kart.TourState.Companion as S
 internal class ClassicMenuView(context: Context, private val host: TourUi.Host) : View(context) {
     private val art = MenuArt.get(context)
     private val kit = UiKit.get(context)
-    private val backdrop = CourseBackdrop(art)
+    private val scenes = SceneStore.get(context)
+    private val backdrop = CourseBackdrop(scenes)
     private val crisp = MenuArt.crisp()
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG)
     private var state = TourState(IntArray(0))
@@ -62,12 +63,27 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
 
     private val margin get() = dp(16f)
 
-    /** Where a screen's controls go: left column in landscape, under the scenery in portrait. */
+    /**
+     * Where a screen's controls go: a left column in landscape; in portrait a
+     * centred column below the Back/Settings row, inside the safe area.
+     */
     private fun controlArea(): RectF = if (portrait) {
-        RectF(insets.left + margin, height * 0.42f, width - insets.right - margin, height - insets.bottom - margin)
+        val w = minOf(width - insets.left - insets.right - margin * 2, dp(520f))
+        val left = insets.left + (width - insets.left - insets.right - w) / 2
+        RectF(left, insets.top + dp(84f), left + w, height - insets.bottom - margin)
     } else {
         val w = (width * 0.42f).coerceIn(dp(300f), dp(440f))
         RectF(insets.left + margin, insets.top + dp(84f), insets.left + margin + w, height - insets.bottom - margin)
+    }
+
+    /**
+     * Top of a control group [total] tall. The group is placed as a whole:
+     * centred in landscape; in portrait a little below centre, so it's in
+     * thumb reach without leaving the top of the screen empty.
+     */
+    private fun groupTop(area: RectF, total: Float): Float {
+        val spare = (area.height() - total).coerceAtLeast(0f)
+        return area.top + spare * (if (portrait) 0.6f else 0.5f)
     }
 
     private fun target(rect: RectF, action: () -> Unit): Boolean {
@@ -130,22 +146,24 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
 
     /** Title: one composed shot from the player's game, the wordmark, one big Play, the gear. */
     private fun title(canvas: Canvas) {
-        backdrop.fixed = "LuigiRaceway"
-        backdrop.draw(canvas, width, height, 0x22000000)
-        val markW = if (portrait) width * 0.78f else minOf(width * 0.4f, height * 0.85f)
-        val playW = if (portrait) width * 0.66f else minOf(width * 0.32f, dp(360f))
-        val playH = dp(72f)
-        val cx: Float
-        val playTop: Float
-        if (portrait) {
-            Brand.wordmark(resources, canvas, width / 2f, insets.top + height * 0.08f, markW)
-            cx = width / 2f
-            playTop = height - insets.bottom - playH - height * 0.1f
+        // A captured scene (Luigi Raceway first, else any raced course), or the bright brand wash.
+        val shot = UiKit.COURSES.firstOrNull { scenes.has(it, portrait) } ?: UiKit.COURSES.firstOrNull { scenes.has(it, !portrait) }
+        if (shot != null) {
+            backdrop.fixed = shot
+            backdrop.draw(canvas, width, height, 0x22000000)
         } else {
-            cx = insets.left + margin + dp(8f) + markW / 2f
-            Brand.wordmark(resources, canvas, cx, insets.top + height * 0.12f, markW)
-            playTop = height - insets.bottom - playH - height * 0.14f
+            Brand.backdrop(canvas, width, height)
         }
+        val area = controlArea()
+        val markW = if (portrait) area.width() * 0.92f else minOf(area.width(), height * 0.8f)
+        val markH = Brand.wordmarkHeight(markW)
+        val playW = if (portrait) area.width() * 0.72f else area.width() * 0.8f
+        val playH = dp(72f)
+        val gap = if (portrait) height * 0.12f else dp(40f)
+        val top = groupTop(area, markH + gap + playH)
+        val cx = area.centerX()
+        Brand.wordmark(resources, canvas, cx, top, markW)
+        val playTop = top + markH + gap
         val stripeW = playW * 1.3f
         Brand.checkerBand(canvas, playTop + playH * 0.3f, playH * 0.4f, 0, cx - stripeW / 2, cx + stripeW / 2)
         button(RectF(cx - playW / 2, playTop, cx + playW / 2, playTop + playH), "PLAY", UiKit.Style.PRIMARY,
@@ -153,7 +171,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         chrome(canvas, back = null)
     }
 
-    /** Game Select: two big one-tap actions, then the class (or Begin / Records). */
+    /** Game Select: Grand Prix, Time Trials and Practice Drive, then the class (or Begin / Records). */
     private fun gameSelect(canvas: Canvas) {
         backdrop.fixed = null
         scheduleBackdrop(backdrop.draw(canvas, width, height))
@@ -162,26 +180,31 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val modes = (0 until state.modeCount).map { state.modeId(it) }
             .filter { it == S.GRAND_PRIX || it == S.TIME_TRIALS }
             .ifEmpty { listOf(S.GRAND_PRIX, S.TIME_TRIALS) }
-        val bigH = if (portrait) dp(88f) else dp(84f)
-        val gap = dp(14f)
+        val headH = dp(48f)
         if (pickedMode < 0) {
-            val total = modes.size * bigH + (modes.size - 1) * gap + dp(44f)
-            var y = area.bottom - total
-            kit.heading(canvas, "Choose a race", area.left, y + dp(26f), dp(28f))
-            y += dp(44f)
+            val bigH = dp(88f)
+            val gap = dp(14f)
+            val practiceH = dp(72f)
+            val total = headH + modes.size * (bigH + gap) + practiceH
+            var y = groupTop(area, total)
+            kit.heading(canvas, "Choose a race", area.left, y + dp(30f), dp(30f))
+            y += headH
             modes.forEach { mode ->
                 val (name, sub) = when (mode) {
                     S.GRAND_PRIX -> "GRAND PRIX" to "Four races, one cup"
                     else -> "TIME TRIALS" to "Race the clock and your ghost"
                 }
                 val style = if (mode == S.GRAND_PRIX) UiKit.Style.PRIMARY else UiKit.Style.LIGHT
-                button(RectF(area.left, y, area.right, y + bigH), name, style, sub, canvas = canvas) {
+                button(RectF(area.left, y, area.right, y + bigH), name, style, sub, Paint.Align.CENTER, canvas) {
                     pickedMode = mode
                     pressedIndex = -1
                     invalidate()
                 }
                 y += bigH + gap
             }
+            // Its own entry, right under Time Trials: a short guided drive where nothing counts.
+            button(RectF(area.left, y, area.right, y + practiceH), "PRACTICE DRIVE", UiKit.Style.GLASS,
+                "Learn steering, drifting and items", Paint.Align.CENTER, canvas) { host.goal(S.GOAL_PRACTICE, 0) }
         } else {
             val options = if (pickedMode == S.GRAND_PRIX) {
                 listOf("50CC" to "Relaxed", "100CC" to "Quicker", "150CC" to "Full speed") +
@@ -189,16 +212,16 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             } else {
                 listOf("BEGIN" to "Pick a driver and course", "RECORDS" to "Best times and ghosts")
             }
-            val rowH = if (portrait) dp(64f) else dp(58f)
-            val rowGap = dp(10f)
-            val total = options.size * rowH + (options.size - 1) * rowGap + dp(44f)
-            var y = area.bottom - total
-            kit.heading(canvas, if (pickedMode == S.GRAND_PRIX) "Grand Prix" else "Time Trials", area.left, y + dp(26f), dp(28f))
-            y += dp(44f)
+            val rowH = dp(72f)
+            val rowGap = dp(12f)
+            val total = headH + options.size * rowH + (options.size - 1) * rowGap
+            var y = groupTop(area, total)
+            kit.heading(canvas, if (pickedMode == S.GRAND_PRIX) "Grand Prix" else "Time Trials", area.left, y + dp(30f), dp(30f))
+            y += headH
             options.forEachIndexed { index, (name, sub) ->
                 val style = if (name == "150CC" || name == "BEGIN") UiKit.Style.PRIMARY else UiKit.Style.LIGHT
                 val mode = pickedMode
-                button(RectF(area.left, y, area.right, y + rowH), name, style, sub, canvas = canvas) {
+                button(RectF(area.left, y, area.right, y + rowH), name, style, sub, Paint.Align.CENTER, canvas) {
                     host.goal(S.GOAL_START, mode * 16 + index)
                     // The game moves on; coming back to Game Select starts from the two modes.
                     pickedMode = -1
@@ -216,30 +239,32 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val area = controlArea()
         val chosen = state.gridCursor
         val columns = 4
-        val goH = dp(64f)
-        val nameH = dp(22f)
-        val gap = dp(10f)
-        val cell = minOf((area.width() - gap * (columns - 1)) / columns,
-            (area.height() - goH - dp(56f) - gap * 2 - nameH * 2) / 2)
+        val headH = dp(48f)
+        val goH = dp(76f)
+        val nameH = dp(30f)
+        val gap = dp(12f)
+        val cell = minOf((area.width() - gap * (columns - 1)) / columns, dp(112f),
+            (area.height() - headH - goH - gap * 3 - nameH * 2) / 2)
         val gridW = cell * columns + gap * (columns - 1)
         val gridH = (cell + nameH) * 2 + gap
-        val top = area.bottom - goH - dp(18f) - gridH
-        kit.heading(canvas, "Choose your driver", area.left, top - dp(16f), dp(26f))
+        val top = groupTop(area, headH + gridH + gap * 2 + goH)
+        kit.heading(canvas, "Choose your driver", area.left, top + dp(30f), dp(28f))
+        val gridTop = top + headH
         val left = area.left + (area.width() - gridW) / 2
         for (slot in 1..8) {
             val index = slot - 1
             val x = left + (index % columns) * (cell + gap)
-            val y = top + (index / columns) * (cell + nameH + gap)
+            val y = gridTop + (index / columns) * (cell + nameH + gap)
             val rect = RectF(x, y, x + cell, y + cell)
             val selected = chosen == slot
             val pressed = isPressedNext()
             shade.style = Paint.Style.FILL
             shade.color = if (selected) Brand.GOLD else 0xcc0d1530.toInt()
-            canvas.drawRoundRect(rect, dp(10f), dp(10f), shade)
+            canvas.drawRoundRect(rect, dp(12f), dp(12f), shade)
             val frameIndex = if (selected) (SystemClock.uptimeMillis() / 70 % 17).toInt() else 0
             val face = art.selection("%s_face_%02d".format(FACE_NAMES[index], frameIndex))
                 ?: art.selection("%s_face_00".format(FACE_NAMES[index]))
-            val inset = dp(4f) + if (pressed) dp(2f) else 0f
+            val inset = dp(6f) + if (pressed) dp(2f) else 0f
             val faceRect = RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
             if (face != null) {
                 canvas.drawBitmap(face, null, faceRect, crisp)
@@ -252,73 +277,151 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             shade.style = Paint.Style.STROKE
             shade.strokeWidth = dp(if (selected) 3f else 1.5f)
             shade.color = if (selected) Brand.NAVY else 0x66ffffff
-            canvas.drawRoundRect(rect, dp(10f), dp(10f), shade)
+            canvas.drawRoundRect(rect, dp(12f), dp(12f), shade)
             shade.style = Paint.Style.FILL
-            kit.label(canvas, S.DRIVERS[index], rect.centerX(), rect.bottom + nameH * 0.8f, minOf(nameH * 0.8f, cell * 0.2f),
+            val nameSize = minOf(dp(16f), cell * 0.17f)
+            kit.label(canvas, S.DRIVERS[index], rect.centerX(), rect.bottom + dp(8f) + nameSize, nameSize,
                 if (selected) Brand.GOLD else Color.WHITE, kit.textBold, Paint.Align.CENTER)
             target(RectF(rect.left, rect.top, rect.right, rect.bottom + nameH)) {
                 if (state.gridCursor == slot) host.goal(S.GOAL_DRIVER_START, slot)
                 else host.goal(S.GOAL_DRIVER, slot, confirm = false)
             }
         }
-        val goTop = area.bottom - goH
+        val goTop = gridTop + gridH + gap * 2
+        val goW = minOf(area.width(), dp(420f))
+        val goRect = RectF(area.centerX() - goW / 2, goTop, area.centerX() + goW / 2, goTop + goH)
         if (chosen in 1..8) {
-            val name = S.DRIVERS[chosen - 1]
-            button(RectF(area.left, goTop, area.right, goTop + goH), "GO", UiKit.Style.PRIMARY,
-                "$name · ${S.DRIVER_WEIGHT[chosen - 1]}", canvas = canvas) { host.goal(S.GOAL_DRIVER_START, chosen) }
+            button(goRect, "GO", UiKit.Style.PRIMARY, "${S.DRIVERS[chosen - 1]} · ${S.DRIVER_WEIGHT[chosen - 1]}",
+                Paint.Align.CENTER, canvas) { host.goal(S.GOAL_DRIVER_START, chosen) }
         } else {
-            button(RectF(area.left, goTop, area.right, goTop + goH), "PICK A DRIVER", UiKit.Style.DISABLED,
-                canvas = canvas, action = null)
+            button(goRect, "PICK A DRIVER", UiKit.Style.DISABLED, align = Paint.Align.CENTER, canvas = canvas, action = null)
         }
     }
 
-    /** Course select: cups as one-tap buttons, the cup's courses, then Start. */
+    /**
+     * Cup picker: the four cups as icons, one preview of the selected cup, its
+     * four courses as one list, and one centred Start. All three refer to the
+     * same cup; Start goes straight into the race.
+     */
     private fun courseSelect(canvas: Canvas) {
         val gp = state.mode == S.GRAND_PRIX
-        val count = minOf(state.cupCount, cups.size).coerceAtLeast(0)
+        val count = minOf(state.cupCount, cups.size, 4).coerceAtLeast(0)
         val courseCount = if (state.courseCount > 0) minOf(state.courseCount, tracks.size) else tracks.size
-        val focus = tracks.getOrNull(if (gp) 0 else state.course.coerceIn(0, (courseCount - 1).coerceAtLeast(0)))
-        backdrop.fixed = focus?.let { previewName(it) } ?: UiKit.COURSES.first()
-        backdrop.draw(canvas, width, height, 0x66000000)
+        val selectedCourse = if (gp) 0 else state.course.coerceIn(0, (courseCount - 1).coerceAtLeast(0))
+        val focus = tracks.getOrNull(selectedCourse)
+        val focusScene = focus?.let { previewName(it) }
+        // Landscape: the selected course is the full-bleed backdrop. Portrait: it gets its own card.
+        backdrop.fixed = if (!portrait) focusScene ?: "" else null
+        backdrop.draw(canvas, width, height, 0x77000000)
         chrome(canvas) { host.press(S.B) }
         val area = controlArea()
-        val cupH = dp(52f)
-        val rowH = dp(40f)
-        val startH = dp(64f)
-        val gap = dp(10f)
-        val cupRows = (count + 1) / 2
-        val listH = courseCount * (rowH + dp(6f))
-        val total = dp(44f) + cupRows * (cupH + gap) + dp(8f) + listH + gap + startH
-        var y = (area.bottom - total).coerceAtLeast(area.top)
-        kit.heading(canvas, if (gp) "Choose a cup" else "Choose a course", area.left, y + dp(26f), dp(26f))
-        y += dp(44f)
-        val colW = (area.width() - gap) / 2
+        val headH = dp(48f)
+        val gap = dp(14f)
+        val cupCell = minOf((area.width() - gap * 3) / 4, if (portrait) dp(96f) else dp(78f))
+        val cupLabelH = dp(24f)
+        val rowH = if (portrait) dp(44f) else dp(36f)
+        val previewH = if (portrait) minOf(area.width() * 9f / 16f, height * 0.24f) else 0f
+        val startH = dp(72f)
+        val total = headH + cupCell + cupLabelH + gap + (if (portrait) previewH + gap else 0f) +
+            courseCount * rowH + gap + startH
+        var y = groupTop(area, total)
+        kit.heading(canvas, if (gp) "Choose a cup" else "Choose a course", area.left, y + dp(30f), dp(28f))
+        y += headH
+
+        // Four cup icons from the player's game, the selected one framed in gold.
+        val cupsW = cupCell * count + gap * (count - 1).coerceAtLeast(0)
+        var x = area.centerX() - cupsW / 2
         for (i in 0 until count) {
-            val x = area.left + (i % 2) * (colW + gap)
-            val cy = y + (i / 2) * (cupH + gap)
-            val name = cups[i].uppercase().removeSuffix(" CUP")
-            button(RectF(x, cy, x + colW, cy + cupH), name, if (state.cup == i) UiKit.Style.SELECTED else UiKit.Style.GLASS,
-                canvas = canvas) { host.goal(S.GOAL_CUP, i, confirm = false) }
-        }
-        y += cupRows * (cupH + gap) + dp(8f)
-        for (i in 0 until courseCount) {
-            val rect = RectF(area.left, y, area.right, y + rowH)
-            val selected = !gp && state.course == i
-            if (gp) {
-                kit.panel(canvas, rect)
-                kit.label(canvas, "${i + 1}", rect.left + dp(24f), rect.centerY() + dp(7f), dp(20f), Brand.GOLD, kit.display)
-                kit.label(canvas, tracks[i], rect.left + dp(52f), rect.centerY() + dp(6f), dp(17f), Color.WHITE, kit.textBold)
+            val rect = RectF(x, y, x + cupCell, y + cupCell)
+            val selected = state.cup == i
+            val pressed = isPressedNext()
+            shade.style = Paint.Style.FILL
+            shade.color = if (selected) Brand.GOLD else 0xcc0d1530.toInt()
+            canvas.drawRoundRect(rect, dp(12f), dp(12f), shade)
+            val icon = cupTexture(cups[i])
+            val inset = dp(8f) + if (pressed) dp(2f) else 0f
+            val iconRect = RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset)
+            if (icon != null) {
+                MenuArt.drawContain(canvas, icon, iconRect, crisp)
             } else {
-                button(rect, tracks[i].uppercase(), if (selected) UiKit.Style.SELECTED else UiKit.Style.GLASS,
-                    canvas = canvas) { host.goal(S.GOAL_COURSE, i, confirm = false) }
+                kit.label(canvas, cups[i].take(1), iconRect.centerX(), iconRect.centerY() + cupCell * 0.16f, cupCell * 0.46f,
+                    if (selected) Brand.NAVY else Color.WHITE, kit.display, Paint.Align.CENTER, shadow = false)
             }
-            y += rowH + dp(6f)
+            shade.style = Paint.Style.STROKE
+            shade.strokeWidth = dp(if (selected) 3f else 1.5f)
+            shade.color = if (selected) Brand.NAVY else 0x66ffffff
+            canvas.drawRoundRect(rect, dp(12f), dp(12f), shade)
+            shade.style = Paint.Style.FILL
+            kit.label(canvas, cups[i].removeSuffix(" Cup").removeSuffix(" CUP"), rect.centerX(), rect.bottom + dp(18f),
+                dp(14f), if (selected) Brand.GOLD else Color.WHITE, kit.textBold, Paint.Align.CENTER)
+            target(RectF(rect.left, rect.top, rect.right, rect.bottom + cupLabelH)) { host.goal(S.GOAL_CUP, i, confirm = false) }
+            x += cupCell + gap
+        }
+        y += cupCell + cupLabelH + gap
+
+        // Portrait: one preview of the selected cup (its first course, or the chosen one).
+        if (portrait) {
+            val card = RectF(area.left, y, area.right, y + previewH)
+            val scene = focus?.let { scenes.scene(it, true) }
+            canvas.save()
+            canvas.clipRect(card)
+            if (scene != null) {
+                MenuArt.drawCover(canvas, scene, android.graphics.Rect(card.left.toInt(), card.top.toInt(),
+                    card.right.toInt(), card.bottom.toInt()), smooth)
+            } else {
+                // Not raced yet: the cup's own icon on the brand panel, never a stretched preview.
+                Brand.menuFallback(canvas, width, height)
+                cupTexture(cups.getOrElse(state.cup.coerceAtLeast(0)) { "" })?.let { icon ->
+                    val s = previewH * 0.6f
+                    MenuArt.drawContain(canvas, icon, RectF(card.centerX() - s / 2, card.centerY() - s / 2,
+                        card.centerX() + s / 2, card.centerY() + s / 2), crisp)
+                }
+            }
+            canvas.restore()
+            shade.style = Paint.Style.STROKE
+            shade.strokeWidth = dp(2f)
+            shade.color = 0xccffffff.toInt()
+            canvas.drawRect(card, shade)
+            shade.style = Paint.Style.FILL
+            y += previewH + gap
+        }
+
+        // The cup's courses as one grouped list.
+        val list = RectF(area.left, y, area.right, y + courseCount * rowH)
+        kit.panel(canvas, list)
+        for (i in 0 until courseCount) {
+            val row = RectF(list.left, y, list.right, y + rowH)
+            val selected = !gp && selectedCourse == i
+            if (selected) {
+                shade.color = 0x55fff090
+                canvas.drawRect(row.left + dp(10f), row.top + dp(3f), row.right - dp(10f), row.bottom - dp(3f), shade)
+            }
+            kit.label(canvas, "${i + 1}", row.left + dp(30f), row.centerY() + dp(7f), dp(20f), Brand.GOLD, kit.display)
+            kit.label(canvas, tracks[i], row.left + dp(58f), row.centerY() + dp(6f), dp(17f),
+                if (selected) Brand.GOLD else Color.WHITE, kit.textBold)
+            if (!gp) target(row) { host.goal(S.GOAL_COURSE, i, confirm = false) }
+            y += rowH
         }
         y += gap
         val cup = state.cup.coerceAtLeast(0)
-        val course = if (gp) 0 else state.course.coerceAtLeast(0)
-        button(RectF(area.left, y, area.right, y + startH), if (gp) "START CUP" else "START", UiKit.Style.PRIMARY,
-            focus, canvas = canvas) { host.goal(S.GOAL_COURSE_START, cup * 16 + course) }
+        val startW = minOf(area.width(), dp(420f))
+        button(RectF(area.centerX() - startW / 2, y, area.centerX() + startW / 2, y + startH),
+            if (gp) "START CUP" else "START", UiKit.Style.PRIMARY, focus, Paint.Align.CENTER, canvas) {
+            host.goal(S.GOAL_COURSE_START, cup * 16 + selectedCourse)
+        }
+    }
+
+    private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+
+    private fun cupTexture(name: String): Bitmap? {
+        val key = name.lowercase()
+        return when {
+            "mushroom" in key -> art.tkmk("gTextureMenuMushroomCup")
+            "flower" in key -> art.tkmk("gTextureMenuFlowerCup")
+            "star" in key -> art.tkmk("gTextureMenuStarCup")
+            "special" in key -> art.tkmk("gTextureMenuSpecialCup")
+            else -> null
+        }
     }
 
     /** Pause: the race stays frozen behind; one panel of direct actions. */

@@ -16,12 +16,13 @@ import com.izzy.kart.TourState.Companion as S
 @RunWith(AndroidJUnit4::class)
 class RaceHudTest {
     private val reverses = mutableListOf<Boolean>()
+    private val drifts = mutableListOf<Boolean>()
     private val host = object : TourUi.Host {
         override fun goal(kind: Int, value: Int, confirm: Boolean) {}
         override fun choosePause(option: Int) {}
         override fun names(kind: Int) = arrayOf("Luigi Raceway", "Mushroom Cup")
         override fun openSettings() {}
-        override fun manualDrift(held: Boolean) {}
+        override fun manualDrift(held: Boolean) { drifts += held }
         override fun swipeDrift() {}
         override fun reverse(held: Boolean) { reverses += held }
         override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float) {}
@@ -52,26 +53,32 @@ class RaceHudTest {
         return pixels.any { it != 0 }
     }
 
-    @Test fun reverseShowsWhenStoppedAndStaysWhileHeld() {
+    @Test fun reverseHasAFixedHomeBottomRightThroughoutTheRace() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val dp = InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
             for ((w, h) in listOf(1080 to 2400, 2400 to 1080)) {
                 val ui = ui(w, h)
-                val racing = arrayOf(TourState.SCREEN to S.RACE, TourState.STARTED to 1,
-                    TourState.RACE_STATE to S.RACE_IN_PROGRESS, TourState.LAP to 1)
-                // Before GO: never, even stopped.
-                ui.update(state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_STAGING), true)
-                Thread.sleep(450)
-                ui.update(state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_STAGING), true)
-                assertFalse(ui.reverseShown)
-                // Driving at speed: hidden.
-                ui.update(state(*racing, TourState.SPEED to 60), true)
-                assertFalse(ui.reverseShown)
-                // Stuck against a wall: appears after a moment.
-                ui.update(state(*racing, TourState.SPEED to 0), true)
-                Thread.sleep(450)
-                ui.update(state(*racing, TourState.SPEED to 0), true)
-                assertTrue(ui.reverseShown)
-                // Pausing lets go of a held Reverse.
+                val spec = { v: Int -> View.MeasureSpec.makeMeasureSpec(v, View.MeasureSpec.EXACTLY) }
+                fun relayout() { ui.root.measure(spec(w), spec(h)); ui.root.layout(0, 0, w, h) }
+                var first: android.graphics.Rect? = null
+                // Grid, racing fast, stopped: always shown, always in the same place.
+                for (s in listOf(
+                    state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_STAGING),
+                    state(TourState.SCREEN to S.RACE, TourState.STARTED to 1, TourState.RACE_STATE to S.RACE_IN_PROGRESS,
+                        TourState.LAP to 1, TourState.SPEED to 60),
+                    state(TourState.SCREEN to S.RACE, TourState.STARTED to 1, TourState.RACE_STATE to S.RACE_IN_PROGRESS,
+                        TourState.LAP to 1, TourState.SPEED to 0))) {
+                    ui.update(s, true)
+                    relayout()
+                    assertTrue(ui.reverseShown)
+                    val r = ui.reverseBounds()
+                    if (first == null) first = r else assertEquals(first, r)
+                }
+                val r = first!!
+                assertTrue("bottom right", r.right >= w - 40 * dp && r.bottom >= h - 100 * dp)
+                // Its own hit area, apart from Drift.
+                assertFalse(android.graphics.Rect.intersects(r, ui.driftButtonBounds()))
+                // Paused: gone, and a held Reverse is let go.
                 reverses.clear()
                 ui.update(state(TourState.SCREEN to S.PAUSED), false)
                 assertFalse(ui.reverseShown)
@@ -96,6 +103,34 @@ class RaceHudTest {
             assertFalse(drawsAnything(view, 1080, 2400)) // ...but invisible
             view.reveal = true                          // Practice Drive shows it
             assertTrue(drawsAnything(view, 1080, 2400))
+        }
+    }
+
+    @Test fun driftAndReverseLetGoOnReleaseAndCancel() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            for ((w, h) in listOf(1080 to 2400, 2400 to 1080)) {
+                val ui = ui(w, h)
+                ui.update(state(TourState.SCREEN to S.RACE, TourState.STARTED to 1, TourState.RACE_STATE to S.RACE_IN_PROGRESS,
+                    TourState.LAP to 1), true)
+                ui.root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+                ui.root.layout(0, 0, w, h)
+                fun touch(rect: android.graphics.Rect, vararg actions: Int) {
+                    actions.forEach { a ->
+                        val e = android.view.MotionEvent.obtain(0, 10, a, rect.exactCenterX(), rect.exactCenterY(), 0)
+                        ui.root.dispatchTouchEvent(e)
+                        e.recycle()
+                    }
+                }
+                for (end in listOf(android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL)) {
+                    drifts.clear()
+                    touch(ui.driftButtonBounds(), android.view.MotionEvent.ACTION_DOWN, end)
+                    assertEquals(listOf(true, false), drifts)
+                    reverses.clear()
+                    touch(ui.reverseBounds(), android.view.MotionEvent.ACTION_DOWN, end)
+                    assertEquals(listOf(true, false), reverses)
+                }
+            }
         }
     }
 }
