@@ -60,7 +60,9 @@ class ResultsTest {
             assertEquals(listOf(S.GOAL_NEXT_RACE to 0), goals)
             ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1), false)
             assertTrue(buttons(ui.root).any { it.text == "LOADING…" })
-            assertTrue(buttons(ui.root).any { it.text == "Back" })
+            // Back would end the cup here, so it says so (and asks first, see back()).
+            assertTrue(buttons(ui.root).any { it.text == "Quit Cup" })
+            assertTrue(buttons(ui.root).none { it.text == "Back" })
             // While the results stay up the request is repeated (never more than
             // every 500 ms), so one lost in the bridge can't strand the tap. The
             // game advances once however often it's asked (tour_next_race_engine_test).
@@ -83,6 +85,25 @@ class ResultsTest {
             ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 3), false)
             ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 3), false)
             assertTrue(buttons(ui.root).any { it.text == "CONTINUE" })
+        }
+    }
+
+    @Test fun startupHoldsTheBrandedScreenThenBackWorksAsUsual() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val ui = ui()
+            // Before the game reports a screen (empty snapshot = OTHER): no lone
+            // Back on black, only the intro screen, which takes no taps yet.
+            ui.update(TourState(IntArray(0)), false)
+            assertTrue(buttons(ui.root).isEmpty())
+            ui.update(state(TourState.SCREEN to S.INTRO), false)
+            assertTrue(buttons(ui.root).isEmpty())
+            // Once the title has been reached, a stock screen gets its normal Back.
+            ui.update(state(TourState.SCREEN to S.TITLE), false)
+            ui.update(state(TourState.SCREEN to S.OTHER), false)
+            assertTrue(buttons(ui.root).any { it.text == "Back" })
+            // Time Trials results keep plain Back (their own Quit is in the menu).
+            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.TIME_TRIALS), false)
+            assertTrue(buttons(ui.root).any { it.text == "Back" })
         }
     }
 

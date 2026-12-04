@@ -26,6 +26,17 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <!--
+        Setup (SetupService): extracting the game from the player's ROM carries
+        on in the background and with the screen locked, with its progress in
+        the notification shade. Notifications are optional; the setup screen
+        shows the same progress.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <!--
         No storage permissions: the ROM is read once through the document
         picker, and everything the game writes lives in the app's own external
         files directory (Android/data/com.izzy.kart/files), which is also where
@@ -47,6 +58,7 @@
 
         <activity
             android:name=".LauncherActivity"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:label="@string/app_name"
@@ -82,6 +94,11 @@
             android:label="@string/saves_title"
             android:screenOrientation="fullUser"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <service
+            android:name=".SetupService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
     </application>
 
 </manifest>

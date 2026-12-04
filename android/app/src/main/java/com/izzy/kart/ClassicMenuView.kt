@@ -144,7 +144,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
      * Back top-left and Settings top-right, the same on every screen. Game
      * Select's first page has Settings in its own labelled row instead.
      */
-    private fun chrome(canvas: Canvas, back: (() -> Unit)?, settings: Boolean = true) {
+    private fun chrome(canvas: Canvas, settings: Boolean = true, back: (() -> Unit)?) {
         val y = insets.top + margin + dp(24f)
         if (back != null) {
             val pressed = isPressedNext()
@@ -188,6 +188,10 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         }
     }
 
+    /** True while the game is still starting: the intro screen says so and takes no taps. */
+    var loading = false
+        set(value) { if (field != value) { field = value; invalidate() } }
+
     /** Our opening mark in place of the startup logos, with credits kept apart from it. */
     private fun intro(canvas: Canvas) {
         Brand.backdrop(canvas, width, height)
@@ -197,6 +201,11 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         Brand.checkerBand(canvas, markTop + markH + markW * 0.06f, markW * 0.07f, width)
         val credit = minOf(width, height) / 38f
         Brand.credits(canvas, width / 2f, height - insets.bottom - credit * 4.6f, credit)
+        if (loading) {
+            kit.label(canvas, "Loading…", width / 2f, markTop + markH + markW * 0.2f, dp(16f), 0xccffffff.toInt(),
+                kit.textBold, Paint.Align.CENTER)
+            return
+        }
         targets += RectF(0f, 0f, width.toFloat(), height.toFloat()) to { host.press(S.A) }
     }
 

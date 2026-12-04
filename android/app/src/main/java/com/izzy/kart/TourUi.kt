@@ -238,6 +238,9 @@ internal class TourUi(context: Context, private val host: Host) {
         driftZone.registered = driftZone.reveal && next.drifting
     }
 
+    /** The game has reached its first menu since the app started. */
+    private var startedUp = false
+
     private var nextSentAt = 0L
     /** Next Race's request, sent at most every [NEXT_RESEND_MS] while the results are up. */
     private fun sendNextRace() {
@@ -254,7 +257,13 @@ internal class TourUi(context: Context, private val host: Host) {
     fun announce(unlocks: List<Achievement>) = unlockToast.queue(unlocks)
 
     /** Called on the UI thread every refresh with the game's latest snapshot. */
-    fun update(next: TourState, driving: Boolean) {
+    fun update(reported: TourState, driving: Boolean) {
+        // Until the game has shown its first menu (the title), it is still
+        // starting: hold the branded intro screen, never a black screen with
+        // a lone Back over whatever the engine has (not) drawn yet.
+        if (reported.screen != S.OTHER && reported.screen != S.INTRO) startedUp = true
+        val next = if (!startedUp && reported.screen == S.OTHER) STARTING else reported
+        menus.loading = !startedUp
         val screen = next.screen
         val race = screen == S.RACE
         state = next
@@ -277,6 +286,10 @@ internal class TourUi(context: Context, private val host: Host) {
         genericLayer.visibility = visible(screen == S.OTHER || screen == S.RESULTS)
         resultsNext.visibility = visible(screen == S.RESULTS && options == 0)
         resultsShare.visibility = visible(screen == S.RESULTS && host.raceDiagnostics)
+        // On Grand Prix results, Back ends the cup: it says so, and asks first.
+        val quitsCup = screen == S.RESULTS && next.mode == S.GRAND_PRIX && !next.practice
+        val backLabel = if (quitsCup) "Quit Cup" else "Back"
+        if (genericBack.text != backLabel) genericBack.text = backLabel
         if (screen != S.RESULTS && nextRequested) {
             nextRequested = false
             resultsNext.style = UiKit.Style.PRIMARY
@@ -360,14 +373,17 @@ internal class TourUi(context: Context, private val host: Host) {
             s.screen != S.RESULTS -> host.press(S.B)
             s.resultOptions and (1 shl S.RESULT_QUIT) != 0 -> host.goal(S.GOAL_RESULT_OPTION, S.RESULT_QUIT)
             s.mode == S.GRAND_PRIX && s.cupRace < 3 -> confirmQuit("Quit this cup?",
-                "You'll go back to Game Select and this cup ends. Trophies, records and ghosts already saved stay saved.")
+                "You'll go back to Game Select and this cup's progress and points are lost. Trophies, records and " +
+                    "ghosts already saved stay saved.")
+            s.mode == S.GRAND_PRIX && !s.practice -> confirmQuit("Quit this cup?",
+                "You'll go back to Game Select without the cup's final result. Tap Continue instead to finish the cup.")
             else -> confirmQuit("Back to Game Select?", "Records and ghosts already saved stay saved.")
         }
     }
 
     private fun confirmQuit(title: String, message: String) {
         AlertDialog.Builder(root.context).setTitle(title).setMessage(message)
-            .setPositiveButton("Quit") { _, _ -> host.goal(S.GOAL_QUIT, 0) }
+            .setPositiveButton(if (state.mode == S.GRAND_PRIX) "Quit Cup" else "Quit") { _, _ -> host.goal(S.GOAL_QUIT, 0) }
             .setNegativeButton("Keep playing", null)
             .show()
     }
@@ -393,6 +409,8 @@ internal class TourUi(context: Context, private val host: Host) {
         const val PAUSE_SIZE = 52
         const val NEXT_RESEND_MS = 500L
         const val BANNER_STAGING_MS = 900L
+        /** Stand-in snapshot while the game starts: the branded intro screen. */
+        private val STARTING = TourState(IntArray(TourState.SLOT_COUNT).also { it[TourState.SCREEN] = S.INTRO })
         // Bottom-right cluster, in dp.
         const val REVERSE_W = 132
         const val REVERSE_H = 56

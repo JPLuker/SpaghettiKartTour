@@ -39,7 +39,8 @@ class FirstRunTest {
                     val views = descendants(activity.window.decorView)
                     status = views.filterIsInstance<TextView>().joinToString(" | ") { it.text }
                     ready = views.any { it is TextView && it.text.startsWith("Choose a compatible ROM dump") } &&
-                        views.any { it is Button && it.text.toString() == "Choose ROM" && it.isEnabled } &&
+                        views.any { it is AngledButtonView && it.label == "CHOOSE ROM FILE" && it.isShown } &&
+                        views.none { it is AngledButtonView && it.label == "RETRY" && it.isShown } &&
                         // One action: no Settings button during setup.
                         views.none { it is Button && it.text.toString() == "Settings" && it.isShown }
                 }
@@ -68,6 +69,59 @@ class FirstRunTest {
             assertTrue("Progress must stay below 100% on failure", values.all { it < 100 })
         } finally {
             rom.delete()
+        }
+    }
+
+    /**
+     * The setup job belongs to the app: one job however often it is asked
+     * for, its state survives the screen closing, and a failed extraction
+     * ends on a clear Retry. (An empty ROM file makes extraction fail fast.)
+     */
+    @Test fun setupRunsOnceAndAFailureOffersRetry() {
+        assertNull(GameAssets.stageBundledAssets(context))
+        // Don't stop for the notification question in a test.
+        context.getSharedPreferences("com.izzy.kart.prefs", android.content.Context.MODE_PRIVATE).edit()
+            .putBoolean("askedSetupNotifications", true).commit()
+        val rom = GameAssets.romFile(context)
+        rom.writeBytes(ByteArray(0))
+        try {
+            val phases = java.util.Collections.synchronizedList(mutableListOf<SetupJob.Phase>())
+            var stop: (() -> Unit)? = null
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                stop = SetupJob.observe { phases += it.phase }
+            }
+            var screen = ""
+            var retry = false
+            ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+                // A ROM is already imported: the screen carries on with it by itself.
+                val deadline = SystemClock.uptimeMillis() + 60_000
+                while (SetupJob.state.phase != SetupJob.Phase.FAILED && SystemClock.uptimeMillis() < deadline) {
+                    // Asking again while it runs never starts a second job.
+                    scenario.onActivity { SetupService.start(it, null) }
+                    SystemClock.sleep(100)
+                }
+                SystemClock.sleep(300)
+                scenario.onActivity { activity ->
+                    val views = descendants(activity.window.decorView)
+                    screen = views.filterIsInstance<TextView>().joinToString(" | ") { it.text }
+                    retry = views.any { it is AngledButtonView && it.label == "RETRY" && it.isShown }
+                }
+                // Reopened (rotation, recents): the same failure, not a new run.
+                scenario.recreate()
+                SystemClock.sleep(500)
+                assertEquals(SetupJob.Phase.FAILED, SetupJob.state.phase)
+            }
+            stop?.invoke()
+            assertEquals("Setup should have failed on an empty ROM. Screen: $screen",
+                SetupJob.Phase.FAILED, SetupJob.state.phase)
+            assertTrue("A failure needs a visible Retry. Screen: $screen", retry)
+            assertTrue(screen, screen.contains("Setup stopped"))
+            assertEquals("exactly one extraction ran: $phases", 1,
+                phases.zipWithNext().count { (a, b) -> a != SetupJob.Phase.EXTRACTING && b == SetupJob.Phase.EXTRACTING })
+            assertFalse(GameAssets.isExtracted(context))
+        } finally {
+            rom.delete()
+            SetupJob.clearFailure()
         }
     }
 
