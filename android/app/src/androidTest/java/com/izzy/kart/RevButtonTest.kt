@@ -12,7 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import com.izzy.kart.TourState.Companion as S
 
-/** Rocket start: Rev is there for the countdown only, and lets go at GO. */
+/** Rocket start: Rev is there from the first countdown light until GO, with no timing hint. */
 @RunWith(AndroidJUnit4::class)
 class RevButtonTest {
     private val revs = mutableListOf<Boolean>()
@@ -54,17 +54,29 @@ class RevButtonTest {
                 View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY))
             ui.root.layout(0, 0, 1080, 2400)
 
-            val countdown = state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_STAGING)
+            // On the grid during the course intro (no light yet): no Rev.
+            ui.update(state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_STAGING), true)
+            assertNull("no Rev during the course intro", rev(ui.root))
+
+            // Lakitu's first light: Rev appears, with no timing hint on it.
+            val countdown = state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_STAGING, TourState.LIGHTS to 1)
             ui.update(countdown, true)
             val button = rev(ui.root)
-            assertNotNull("Rev is offered during the countdown", button)
-            button!!.layout(0, 0, 400, 150)
+            assertNotNull("Rev appears with the first light", button)
+            assertNull("no timing cue on Rev", button!!.sub)
+            ui.update(state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_STAGING, TourState.LIGHTS to 2), true)
+            assertNotNull("Rev stays for the second light", rev(ui.root))
+            button.layout(0, 0, 400, 150)
             touch(button, MotionEvent.ACTION_DOWN)
             assertEquals(listOf(true), revs)
 
-            // GO: the accelerator is automatic, Rev goes and lets go of itself.
+            // GO: the accelerator is automatic, Rev goes and lets go of itself
+            // once the race has started (it holds through the green light's
+            // last frames, so the game's rocket-start check sees the hold).
+            ui.update(state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_STAGING, TourState.LIGHTS to 3), true)
+            assertEquals(listOf(true), revs)
             ui.update(state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_IN_PROGRESS,
-                TourState.STARTED to 1), true)
+                TourState.STARTED to 1, TourState.LIGHTS to 3), true)
             assertNull("no Rev once the race is running", rev(ui.root))
             assertEquals(listOf(true, false), revs)
 

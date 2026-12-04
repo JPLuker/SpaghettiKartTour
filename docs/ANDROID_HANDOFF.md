@@ -3,6 +3,85 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Pixel playtest follow-up on `2039c82` (2026-12-04, night)
+
+Everything from the consolidated playtest notes, in one change. Host and emulator tests cover what can be
+run without game data; the rest is listed under "Needs the Pixel" and is **not verified**.
+
+**GP results, Next Race, failure, return to menu**
+- The game now reports what its own results are doing (`tour_results_phase`, `TourNextRace.h`):
+  finishing → counting → ready (state 11) → advancing, or lost (the stock lose menu, `0AC`).
+- NEXT RACE can be tapped from the finish on. The tap is queued once, and the game advances once, at
+  state 11 (`next_race_step`, unchanged rule). Until then the button reads "Race finishing", "Counting points"
+  or "Starts when the points are in". **LOADING… only appears once the game is actually moving on**
+  (advancing). Resends stop there, and taps on LOADING do nothing.
+- The stock split results are covered by `ResultsView` once the scoreboard is up: heading with your place,
+  cup · course · race n of 4, "This race" (+points from `gGPPointRewards`) and "Cup standings" (live
+  `gGPPointsByCharacterId`, so it counts with the game). Stacked in portrait, side by side in landscape.
+  Every number comes from the engine (`fill_standings`, `TourMenu.c`). The finish camera itself is not covered.
+- 5th or worse: RETRY and QUIT CUP as two labelled buttons, which are the engine's own two options (mask from
+  `result_options`). QUIT CUP and system Back ask first. The choice goes through the stock state 11/12 + A
+  (`GOAL_RESULT_OPTION`), so the retry/quit rules are the game's.
+- "Choose a race" (Game Select) and the driver page now always draw the menus' own background. The "race
+  footage + Mushroom Cup banner" were scene captures taken during the restored intro. Captures now happen
+  with every menu item hidden (`tour_menu_item_hidden`), and old captures are discarded once
+  (`SceneStore.DIR = scenes2`).
+- Race logs: unchanged and still opt-in. Placement (2nd/3rd) stays **open** until a device log shows finish
+  order, place and points agreeing.
+
+**Intro and REV**
+- Stock GP intro kept. Portrait: the bars reach past the HUD row and the cup/course names sit in the safe top
+  band (`tour_intro_bar`, `TOUR_HUD_BEGIN` around 096/097). Landscape: stock bars. LAP/TIME wait until the
+  first light; Pause stays (pause before GO kept). Startup/attract movies stay skipped.
+- Lakitu reports its lights (`gTourCountdownLights`: 1, 2 red, 3 green, set on the frames the stock sounds
+  play). REV shows from light 1 until the race starts. It holds through the green light's last frames up to
+  `start_race`, so the stock rocket-start check (`player_controller.c`) always sees a held rev. "Hold at the 2nd
+  light" is gone, with no replacement cue. Manual timing, boost/spin-out, auto-accel after GO: unchanged.
+- `tour_countdown_test` runs the real Lakitu starter and object timers frame by frame. It checks lights on the
+  sound frames, no light during the intro, REV up through the whole 8-frame boost window, and stock rules intact.
+
+**Item box**
+- `ItemBoxView`: 136×108 dp at the right safe edge, 18 dp above Drift. The game draws its own item window
+  (frame, roulette, icon) fitted inside it (`gTourItemBox`, `tour_draw_item_window_placed`). That is about
+  1.75× the stock window in landscape and much larger than before in portrait.
+- Gestures that start in the box (`ItemGesture`): tap = use, swipe up = forward, swipe down = behind,
+  judged once on lift. A swipe never also taps. Directions only where the game has them: banana/bunch
+  forward only with up (else dropped behind), green shell behind only with down (else forward), everything
+  else plain use.
+- Steering never fires items any more (`TourGesture` has no item path). The box is its own child of the root,
+  so a second finger uses it while the first steers, and a drag that slides over it stays steering.
+  With nothing held, it takes no touches.
+- Placement: portrait keeps the bottom HUD group above the box. Landscape moves the minimap left of the box
+  (`tour_minimap_x`, host-tested).
+- Tests: `ItemGestureTest`, `TourGestureTest` (JVM), `ItemBoxTest` (emulator, two fingers, both orientations,
+  with Drift held), `DriftZoneTest` updated. Practice Drive's throw steps point at the box.
+
+**Title and setup**
+- Title: full-bleed scenes slide behind one fixed wordmark and PLAY in both orientations. No frame, no badge,
+  and the stretched 128×78 pictures are no longer used on the title.
+- First-run art (`SceneryPass`): MarioWiki pictures are Nintendo's artwork, so they can't be bundled (the APK
+  carries no game content), and the game's 128×78 previews are too small. So on first reaching the title,
+  the app visits six cup courses as muted Time Trials runs to the grid, under its own cover (progress, Skip).
+  It captures the game's own frame at screen resolution and quits on the grid, so nothing is recorded. It runs
+  once (`sceneryPass1`). Logic covered by `SceneryPassTest`. The engine side reuses the Practice Drive path.
+- ROM setup: the card sits right under the logo in portrait. The bar is a thick gold bar with a large
+  percentage. Copy reads "Preparing your game" (screen, steps, notification). Real progress, background
+  processing, the notification and Retry are unchanged.
+
+**Needs the Pixel (CI has no game data)**
+1. Next Race tapped early (during the finish) and repeatedly. It must advance once and show LOADING only as it
+   moves on. Repeat for all four races.
+2. Lose a race (5th+): Retry restarts it, and Quit Cup asks, then lands on Game Select with its plain background.
+3. Quit Cup from the results and from pause: Game Select background is clean, in both orientations.
+4. Intro in portrait and landscape: bars and names not fighting the HUD. REV appears with the first light,
+   is gone at GO, and the rocket start still works at the stock timing.
+5. Item box: size and reach. Tap, swipe up and swipe down with a banana and a green shell. Use it with a second
+   finger while steering. Drift released while the item is used.
+6. First run (fresh install or cleared data): the scenery pass and its Skip; the title's sliding scenes.
+7. Setup screen layout and copy (fresh install).
+8. Unchanged areas to recheck: saves and over-install, two-finger drift release, TT ghost after pause, race log
+   export, the finish-placement log.
+
 ## Consolidated APK round with the setup, HUD and Time Trials amendments (2026-12-04, evening)
 
 One APK carries everything below. Nothing has been seen on a Pixel yet;

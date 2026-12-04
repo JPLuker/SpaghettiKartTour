@@ -42,3 +42,22 @@ static inline int tour_minimap_y(int y, int height, float safeTop, float safeBot
     }
     return (int) moved;
 }
+
+// Landscape only: the app's item box (TourUi.kt) sits at the right safe edge,
+// just above Drift, where the lifted minimap would be. The minimap moves left
+// until its right edge clears the box's left edge, keeping its height.
+//
+// x: the stock centre (0-320, drawn from the right edge); width: the map's
+// width in canvas units; itemLeft: the box's left edge as a fraction of the
+// window's width, negative when there is no box; aspect: window width/height.
+// The minimap is drawn right-edge anchored: canvas x + (240 * aspect - 320) / 2.
+static inline int tour_minimap_x(int x, int width, float itemLeft, float aspect, int wide) {
+    if (!wide || itemLeft < 0.0f || itemLeft > 1.0f) {
+        return x;
+    }
+    const float limit = 320.0f - TOUR_MINIMAP_CANVAS_H * aspect * (1.0f - itemLeft) - TOUR_MINIMAP_GAP - width * 0.5f;
+    if ((float) x <= limit) {
+        return x;
+    }
+    return (int) limit;
+}

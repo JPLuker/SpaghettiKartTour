@@ -11,9 +11,10 @@ import org.junit.runner.RunWith
 import com.izzy.kart.TourState.Companion as S
 
 /**
- * Each touch belongs to Drift or to Items, never both: swipes that start in
- * the drift area beside the button only drift, downward flicks anywhere else
- * still use items, and steering (however sharp) never drifts.
+ * Each touch belongs to one control: swipes that start in the drift area
+ * beside the button only drift, a downward flick on the road does nothing
+ * (items are on the item box only, ItemBoxTest), and steering (however
+ * sharp) never drifts or throws.
  */
 @RunWith(AndroidJUnit4::class)
 class DriftZoneTest {
@@ -41,7 +42,7 @@ class DriftZoneTest {
 
     private fun send(root: View, e: MotionEvent) { try { root.dispatchTouchEvent(e) } finally { e.recycle() } }
 
-    @Test fun driftAreaAndItemFlicksClaimSeparateGestures() {
+    @Test fun driftAreaAndRoadGesturesClaimSeparateGestures() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val context = instrumentation.targetContext
@@ -72,17 +73,16 @@ class DriftZoneTest {
                 assertEquals(1, swipes)
                 assertEquals(emptyList<Int>(), items)
 
-                // 2. A downward flick elsewhere uses the item backward, and doesn't drift.
+                // 2. A downward flick on the road neither throws nor drifts.
                 val ox = width * 0.3f
                 val oy = height * 0.4f
                 send(ui.root, event(100, MotionEvent.ACTION_DOWN, Triple(0, ox, oy)))
                 send(ui.root, event(116, MotionEvent.ACTION_UP, Triple(0, ox, oy + down * 2)))
-                assertEquals(listOf(-1), items)
+                assertEquals(emptyList<Int>(), items)
                 assertEquals(1, swipes)
 
                 // 3. Steering hard with one finger while a second flicks down
-                //    elsewhere: a backward throw while steering, no drift.
-                items.clear()
+                //    on the road: steering holds, nothing thrown, no drift.
                 val sx = width * 0.5f
                 val sy = height * 0.5f
                 send(ui.root, event(200, MotionEvent.ACTION_DOWN, Triple(0, sx, sy)))
@@ -91,7 +91,7 @@ class DriftZoneTest {
                     Triple(0, sx + width * 0.4f, sy), Triple(1, ox, oy)))
                 send(ui.root, event(248, MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
                     Triple(0, sx + width * 0.4f, sy), Triple(1, ox, oy + down * 2)))
-                assertEquals(listOf(-1), items)
+                assertEquals(emptyList<Int>(), items)
                 assertTrue(gesture.steer > 0)
                 send(ui.root, event(264, MotionEvent.ACTION_UP, Triple(0, sx - width * 0.4f, sy)))
                 assertEquals(1, swipes)

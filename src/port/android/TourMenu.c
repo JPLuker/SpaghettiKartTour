@@ -23,12 +23,15 @@
 #include "replays.h"
 #include "racing/race_logic.h"
 #include "code_80057C60.h"
+#include "code_80005FD0.h"
 #include "update_objects.h"
 #include "engine/TrackBrowser.h"
 #include "engine/tracks/Track.h"
 #include <string.h>
 
 extern int android_tour_cup_count(void);
+extern void android_tour_select_cup(int index); // TourNames.cpp
+extern float OTRGetAspectRatio(void);          // Engine.cpp
 extern void android_tour_result_trace(void); // TourAchievements.c
 
 #define PAUSE_MENU_ITEM 0xC7
@@ -51,7 +54,50 @@ static s8 sSavedHudDisable = -1;
 static int sSavedGuide = -1;
 extern int gTourDrivingGuide; // TourGuide.c
 
+// Course art (SceneryPass.kt): a muted Time Trials run to the starting grid
+// that saves nothing and is quit as soon as the app has its picture.
+int gTourScenery = 0;
+
+// Starting lights shown so far this race (Lakitu.cpp): 1 and 2 red, 3 green.
+int gTourCountdownLights = 0;
+
+// The item box the app places at the right safe edge (TourUi.kt), as fractions
+// of the window: left, top, right, bottom. Negative: the stock position.
+float gTourItemBox[4] = { -1.0f, -1.0f, -1.0f, -1.0f };
+
+// While the app copies the course for the menus, or during a course-art run,
+// the race's own on-screen text (the intro's names, ghost notices) stays off.
+int tour_menu_item_hidden(int type) {
+    (void) type;
+    return (gTourHideHudFrames > 0 || gTourScenery) && gGamestate == RACING;
+}
+
+// Portrait: the intro's letterbox bars reach past the HUD row at the top and
+// the controls at the bottom, so the cup and course names sit on black beside
+// the touch HUD instead of under it. Landscape keeps the stock bars. height is
+// the stock bar's height (40 down to 0 as the bars open).
+s32 tour_intro_bar(s32 height, int bottom) {
+    const float aspect = OTRGetAspectRatio();
+    if (gTourHudMode == 0 || !(aspect > 0.1f) || aspect >= 4.0f / 3.0f || height <= 0) return height;
+    const float band = aspect * 0.75f; // the 4:3 canvas fitted to the width, as a share of the height
+    const float safe = bottom ? gTourHudSafeBottom : gTourHudSafeTop;
+    return (s32) (240.0f * safe * ((float) height / 40.0f) + (float) height * band + 0.5f);
+}
+
 static void apply_scene_capture(void) {
+    if (gTourScenery && gGamestate == RACING) {
+        // A course-art run shows the course only, and makes no sound.
+        if (sSavedHudDisable < 0) {
+            sSavedHudDisable = gHUDDisable;
+            sSavedGuide = gTourDrivingGuide;
+        }
+        gHUDDisable = 1;
+        gTourDrivingGuide = 0;
+        audio_set_player_volume(SEQ_PLAYER_LEVEL, 0.0f);
+        audio_set_player_volume(SEQ_PLAYER_ENV, 0.0f);
+        audio_set_player_volume(SEQ_PLAYER_SFX, 0.0f);
+        return;
+    }
     if (gTourHideHudFrames > 0 && gGamestate == RACING) {
         if (sSavedHudDisable < 0) {
             sSavedHudDisable = gHUDDisable;
@@ -184,12 +230,53 @@ static void start_practice(void) {
     gTourPractice = 1;
 }
 
+// Course art: the same way into a race as Practice Drive, on any cup course.
+// Time Trials saves nothing until a run is finished, and the app quits it on
+// the grid, so no time, record or ghost is written.
+static void start_scenery(int cup, int course) {
+    if (gMenuSelection != START_MENU && gMenuSelection != MAIN_MENU) return;
+    if (cup < 0 || cup >= android_tour_cup_count() || course < 0 || course > 3) return;
+    if (!start_mode(TIME_TRIALS, 0, 0)) return;
+    gCharacterSelections[0] = MARIO;
+    android_tour_select_cup(cup);
+    if (course >= (int) GetCupSize()) return;
+    SetCupCursorPosition(course);
+    gCourseIndexInCup = course;
+    D_800DC540 = GetCupIndex();
+    TrackBrowser_SetTrackFromCup();
+    if (gCupSelection >= 0 && gCupSelection < NUM_CUPS) {
+        gCurrentCourseId = gCupCourseOrder[gCupSelection][course];
+    }
+    gMenuSelection = COURSE_SELECT_MENU;
+    func_8009E1C0();
+    gTourScenery = 1;
+    android_tour_diag("Course art: cup %d course %d", cup, course);
+}
+
 // Time Trials' end menu (Retry, Course change, Driver change, Quit, Replay,
 // Save ghost) is menu item 0BA in states 5..10, highlighted state = option.
 #define RESULT_FIRST_STATE 5
 #define RESULT_OPTION_COUNT 6
 
+// A Grand Prix race finished 5th or worse ends on the stock lose menu
+// (MENU_ITEM_TYPE_0AC): state 11 Retry, 12 Quit, taken once it reaches 11.
+#define LOST_RETRY_STATE 11
+#define LOST_QUIT_STATE 12
+#define RESULT_RETRY 0
+#define RESULT_QUIT 3
+
+static MenuItem* lost_menu(void) {
+    if (gGamestate != RACING || gModeSelection != GRAND_PRIX || gTourPractice) return NULL;
+    return find_menu_items(MENU_ITEM_TYPE_0AC);
+}
+
 static int result_options(MenuItem** found) {
+    MenuItem* lost = lost_menu();
+    if (lost != NULL) {
+        if (found) *found = lost;
+        if (lost->state != LOST_RETRY_STATE && lost->state != LOST_QUIT_STATE) return 0;
+        return (1 << RESULT_RETRY) | (1 << RESULT_QUIT);
+    }
     MenuItem* item = (gModeSelection == TIME_TRIALS) ? find_menu_items(MENU_ITEM_TYPE_0BA) : NULL;
     if (found) *found = item;
     if (item == NULL || item->state < RESULT_FIRST_STATE || item->state >= RESULT_FIRST_STATE + RESULT_OPTION_COUNT) {
@@ -202,6 +289,41 @@ static int result_options(MenuItem** found) {
         mask |= 1 << n;
     }
     return mask;
+}
+
+// Next Race was acted on for the results now up (cleared once they're gone).
+static int sNextRaceAdvanced = 0;
+
+static int results_phase(void) {
+    int grandPrix = gGamestate == RACING && gModeSelection == GRAND_PRIX && !gTourPractice && !gTourScenery &&
+                    gRaceState >= RACE_CALCULATE_RANKS;
+    MenuItem* board = grandPrix ? find_menu_items(MENU_ITEM_TYPE_0AB) : NULL;
+    return tour_results_phase(grandPrix, grandPrix && lost_menu() != NULL,
+                              grandPrix && find_menu_items(MENU_ITEM_TYPE_0AA) != NULL, board != NULL,
+                              board ? board->state : 0, D_800DDB24 != 0, sNextRaceAdvanced);
+}
+
+// The engine's own results for the app's results screen, by finishing order:
+// who finished where, the points this race gives (only when the player
+// qualified; a lost race gives none), and the cup total as the game holds it,
+// which the stock scoreboard counts up as it goes.
+static void fill_standings(int* s, int screen) {
+    int* out = &s[TOUR_SLOT_STANDINGS];
+    memset(out, 0, sizeof(int) * 8 * TOUR_STANDING_FIELDS);
+    s[TOUR_SLOT_PLACE] = 0;
+    if (screen != TOUR_SCREEN_RESULTS || gGamestate != RACING || gModeSelection != GRAND_PRIX || gTourPractice) return;
+    const int scored = gGPCurrentRaceRankByPlayerId[0] < 4;
+    s[TOUR_SLOT_PLACE] = gGPCurrentRaceRankByPlayerId[0] + 1;
+    for (int rank = 0; rank < 8; rank++) {
+        int player = gGPCurrentRacePlayerIdByRank[rank];
+        if (player < 0 || player >= NUM_PLAYERS) continue;
+        int character = gPlayers[player].characterId;
+        int* row = &out[rank * TOUR_STANDING_FIELDS];
+        row[0] = character;
+        row[1] = (player < gPlayerCount ? TOUR_STANDING_HUMAN : 0) | (scored ? TOUR_STANDING_SCORED : 0);
+        row[2] = (scored && rank < 4) ? gGPPointRewards[rank] : 0;
+        row[3] = (character >= 0 && character < 8) ? gGPPointsByCharacterId[character] : 0;
+    }
 }
 
 static void fill_snapshot(int* s, int screen) {
@@ -239,8 +361,15 @@ static void fill_snapshot(int* s, int screen) {
     {
         MenuItem* results = NULL;
         s[TOUR_SLOT_RESULT_OPTIONS] = (screen == TOUR_SCREEN_RESULTS) ? result_options(&results) : 0;
-        s[TOUR_SLOT_RESULT_CURSOR] = s[TOUR_SLOT_RESULT_OPTIONS] ? results->state - RESULT_FIRST_STATE : 0;
+        if (!s[TOUR_SLOT_RESULT_OPTIONS]) s[TOUR_SLOT_RESULT_CURSOR] = 0;
+        else if (results->type == MENU_ITEM_TYPE_0AC)
+            s[TOUR_SLOT_RESULT_CURSOR] = (results->state == LOST_RETRY_STATE) ? RESULT_RETRY : RESULT_QUIT;
+        else s[TOUR_SLOT_RESULT_CURSOR] = results->state - RESULT_FIRST_STATE;
     }
+    s[TOUR_SLOT_RESULTS_PHASE] = (screen == TOUR_SCREEN_RESULTS) ? results_phase() : TOUR_RESULTS_NONE;
+    s[TOUR_SLOT_LIGHTS] = (gGamestate == RACING) ? gTourCountdownLights : 0;
+    s[TOUR_SLOT_SCENERY] = gTourScenery;
+    fill_standings(s, screen);
     switch (screen) {
         case TOUR_SCREEN_MODE:
             s[TOUR_SLOT_STEP] = gMainMenuSelection;
@@ -261,8 +390,6 @@ static void fill_snapshot(int* s, int screen) {
             break;
     }
 }
-
-extern void android_tour_select_cup(int index); // TourNames.cpp
 
 static void mode_sound(int mode) {
     switch (mode) {
@@ -378,12 +505,21 @@ static void apply_goal(int kind, int value, int confirm) {
             MenuItem* item = NULL;
             int mask = result_options(&item);
             if (!mask || value < 0 || value >= RESULT_OPTION_COUNT || !(mask & (1 << value))) return;
-            item->state = RESULT_FIRST_STATE + value;
+            if (item->type == MENU_ITEM_TYPE_0AC) {
+                // The lose menu's own choice and confirm: Retry replays the
+                // race (D_8016556E), Quit goes back to the menus, both through
+                // the game's fade (func_8009CE64).
+                item->state = (value == RESULT_RETRY) ? LOST_RETRY_STATE : LOST_QUIT_STATE;
+                android_tour_diag("Lost race: %s", value == RESULT_RETRY ? "Retry" : "Quit");
+            } else {
+                item->state = RESULT_FIRST_STATE + value;
+            }
             android_tour_press(A_BUTTON);
             return;
         }
 
         case TOUR_GOAL_NEXT_RACE:
+            if (sNextRaceAdvanced) return; // already on its way: a late resend changes nothing
             if (next_race_possible()) {
                 if (!sNextRacePending) android_tour_diag("Next Race: tap taken, waiting for the results");
                 sNextRacePending = 1;
@@ -403,6 +539,10 @@ static void apply_goal(int kind, int value, int confirm) {
 
         case TOUR_GOAL_PRACTICE:
             if (gGamestate != RACING) start_practice();
+            return;
+
+        case TOUR_GOAL_SCENERY:
+            if (gGamestate != RACING) start_scenery(value / 4, value % 4);
             return;
 
         case TOUR_GOAL_PRACTICE_ITEM:
@@ -504,6 +644,8 @@ static int next_race_possible(void) {
 }
 
 static void next_race_step(void) {
+    // A new race (or the menus) has started: the next results start fresh.
+    if (gGamestate != RACING || gRaceState < RACE_CALCULATE_RANKS) sNextRaceAdvanced = 0;
     MenuItem* item = sNextRacePending ? find_menu_items(MENU_ITEM_TYPE_0AB) : NULL;
     static int lastLogged = -100;
     switch (tour_next_race_decide(sNextRacePending, next_race_possible(), item != NULL, item ? item->state : 0,
@@ -513,6 +655,7 @@ static void next_race_step(void) {
             item->param2 = item->row;
             play_sound2(SOUND_ACTION_NEXT_COURSE);
             sNextRacePending = 0;
+            sNextRaceAdvanced = 1;
             lastLogged = -100;
             android_tour_diag("Next Race: advanced (results state 11 -> 12); the next course loads next");
             break;
@@ -592,6 +735,13 @@ void android_tour_frame(void) {
     android_tour_result_trace();
     // A Practice Drive ends when its race does, and never runs a full lap:
     // after two laps it goes back to Game Select, before the finish saves anything.
+    // A course-art run ends when the app quits it (or anything else leaves
+    // the race): the menus' sound comes back as the player set it.
+    if (gTourScenery && gGamestate != RACING && gMenuSelection != COURSE_SELECT_MENU) {
+        gTourScenery = 0;
+        android_tour_apply_volumes();
+    }
+    if (gGamestate != RACING) gTourCountdownLights = 0;
     if (gTourPractice) {
         if (gGamestate != RACING && gMenuSelection != COURSE_SELECT_MENU) {
             gTourPractice = 0;

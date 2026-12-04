@@ -55,8 +55,19 @@ enum TourSlot {
     TOUR_SLOT_TIME,           // race time in hundredths
     TOUR_SLOT_LAP_TIME,       // the lap just completed, in hundredths, while the game flashes it; -1 otherwise
     TOUR_SLOT_SPEED,          // player one's speed on the speedometer's scale (speed / 18 * 216), rounded
-    TOUR_SLOT_COUNT
+    TOUR_SLOT_RESULTS_PHASE,  // Grand Prix results: TOUR_RESULTS_* (TourNextRace.h)
+    TOUR_SLOT_LIGHTS,         // starting lights shown: 0 none yet, 1-2 red, 3 green (Lakitu.cpp)
+    TOUR_SLOT_SCENERY,        // 1 while a course-art capture race is running (no UI over it, muted)
+    TOUR_SLOT_PLACE,          // player one's finishing place this race, 1..8 (results), 0 otherwise
+    // Grand Prix results, by this race's finishing order: TOUR_STANDING_FIELDS
+    // values per place (character, flags, points this race, cup total).
+    TOUR_SLOT_STANDINGS,
+    TOUR_SLOT_COUNT = TOUR_SLOT_STANDINGS + 8 * 4
 };
+
+#define TOUR_STANDING_FIELDS 4
+#define TOUR_STANDING_HUMAN 1  // flags: this racer is the player
+#define TOUR_STANDING_SCORED 2 // flags: this race's points count (the player finished 4th or better)
 
 // Goals the Android menus ask for. The game thread walks the stock menu's own
 // cursor there with ordinary button presses, so every sound, animation and
@@ -71,7 +82,8 @@ enum TourGoalKind {
     TOUR_GOAL_CUP = 6,     // value: cup index; confirm opens it
     TOUR_GOAL_COURSE = 7,  // value: position in cup; confirm accepts it
     TOUR_GOAL_MAIN_BUTTON = 8, // value: L_TRIG (Option) or R_TRIG (Data) on Game Select
-    TOUR_GOAL_RESULT_OPTION = 9, // value: Time Trials end-menu option 0..5 (Retry, Course, Driver, Quit, Replay, Save ghost)
+    TOUR_GOAL_RESULT_OPTION = 9, // value: end-menu option 0..5 (Retry, Course, Driver, Quit, Replay, Save ghost);
+                                 // Time Trials' end menu, or a lost Grand Prix race's Retry / Quit
     TOUR_GOAL_QUIT = 10,         // leave the race or results for Game Select, as the pause menu's Quit does
     TOUR_GOAL_PRACTICE = 11,     // start a Practice Drive from the title or menus
     TOUR_GOAL_PRACTICE_ITEM = 12, // value: ITEM_* id to hand the player during a Practice Drive
@@ -81,6 +93,7 @@ enum TourGoalKind {
     TOUR_GOAL_DRIVER_START = 14, // value: grid slot 1..8 -> course select
     TOUR_GOAL_COURSE_START = 15, // value: cup * 16 + course (course ignored in Grand Prix) -> race
     TOUR_GOAL_NEXT_RACE = 16,    // Grand Prix results: on to the next race (or the cup's end), once
+    TOUR_GOAL_SCENERY = 17,      // value: cup * 4 + course; a muted, unsaved run to the grid for course art
 };
 
 // Local Achievements facts (TourAchievements.c, Achievements.kt): 16 trophies

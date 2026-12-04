@@ -36,6 +36,25 @@ internal class TourState(private val slots: IntArray) {
     val lapTime get() = at(LAP_TIME)
     /** Speed on the speedometer's scale. */
     val speed get() = at(SPEED)
+    /** Grand Prix results: what the game's own results are doing (RESULTS_*). */
+    val resultsPhase get() = at(RESULTS_PHASE)
+    /** Starting lights shown so far: 0 none, 1-2 red, 3 green. */
+    val lights get() = at(LIGHTS)
+    /** A course-art capture run is under way: the app shows its own screen over it. */
+    val scenery get() = at(SCENERY) != 0
+    /** The player's finishing place this race, 1-8, on the results. */
+    val place get() = at(PLACE)
+
+    /** The engine's results by this race's finishing order (index 0 = 1st). */
+    class Standing(val character: Int, val human: Boolean, val scored: Boolean, val racePoints: Int, val cupPoints: Int) {
+        val driver get() = CHARACTER_NAMES.getOrElse(character) { "?" }
+    }
+
+    fun standings(): List<Standing> = (0 until 8).map { rank ->
+        val base = STANDINGS + rank * STANDING_FIELDS
+        val flags = at(base + 1)
+        Standing(at(base), flags and 1 != 0, flags and 2 != 0, at(base + 2), at(base + 3))
+    }
 
     private fun at(slot: Int) = slots.getOrElse(slot) { 0 }
 
@@ -48,7 +67,12 @@ internal class TourState(private val slots: IntArray) {
         const val EXTRA = 19; const val CUP_RACE = 20; const val RESULT_OPTIONS = 21; const val RESULT_CURSOR = 22
         const val PRACTICE = 23; const val HELD_ITEM = 24; const val DRIFTING = 25
         const val RACE_STATE = 26; const val LAP = 27; const val TIME = 28; const val LAP_TIME = 29; const val SPEED = 30
-        const val SLOT_COUNT = 31
+        const val RESULTS_PHASE = 31; const val LIGHTS = 32; const val SCENERY = 33; const val PLACE = 34
+        const val STANDINGS = 35; const val STANDING_FIELDS = 4
+        const val SLOT_COUNT = STANDINGS + 8 * STANDING_FIELDS
+        // Grand Prix results phases (TOUR_RESULTS_* in TourNextRace.h)
+        const val RESULTS_NONE = 0; const val RESULTS_FINISHING = 1; const val RESULTS_COUNTING = 2
+        const val RESULTS_READY = 3; const val RESULTS_ADVANCING = 4; const val RESULTS_LOST = 5
         const val RACE_SETUP = 1; const val RACE_STAGING = 2; const val RACE_IN_PROGRESS = 3
         const val ITEM_GREEN_SHELL = 3
 
@@ -65,10 +89,11 @@ internal class TourState(private val slots: IntArray) {
         // Direct game actions (TOUR_GOAL_START etc.): no stock cursor walking.
         const val GOAL_START = 13; const val GOAL_DRIVER_START = 14; const val GOAL_COURSE_START = 15
         const val GOAL_NEXT_RACE = 16 // Grand Prix results: next race / cup end, once
+        const val GOAL_SCENERY = 17   // value: cup * 4 + course, a muted run to the grid for course art
 
         /** Time Trials end-menu options, in the game's order (TOUR_SLOT_RESULT_OPTIONS bits). */
         val RESULT_OPTION_NAMES = listOf("Retry", "Change course", "Change driver", "Quit", "Replay", "Save ghost")
-        const val RESULT_QUIT = 3
+        const val RESULT_RETRY = 0; const val RESULT_QUIT = 3
 
         // gMainMenuSelection
         const val MAIN_PLAYERS = 3; const val MAIN_MODE = 4; const val MAIN_SUB = 5
@@ -89,6 +114,9 @@ internal class TourState(private val slots: IntArray) {
         val MODE_BLURBS = mapOf(
             GRAND_PRIX to "Four races, one cup", TIME_TRIALS to "Race the clock and your ghost",
             VERSUS to "Head to head with friends", BATTLE to "Pop the other karts' balloons")
+
+        /** The game's character ids (characterId) to names. */
+        val CHARACTER_NAMES = listOf("Mario", "Luigi", "Yoshi", "Toad", "Donkey Kong", "Wario", "Peach", "Bowser")
 
         /** Grid slots 1-8, top row then bottom row, as the stock grid lays them out. */
         val DRIVERS = listOf("Mario", "Luigi", "Peach", "Toad", "Yoshi", "Donkey Kong", "Wario", "Bowser")

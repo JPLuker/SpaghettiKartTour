@@ -22,7 +22,15 @@ import java.io.FileOutputStream
  * small 128x78 previews.
  */
 internal class SceneStore private constructor(context: Context) {
-    private val dir = File(context.filesDir, "scenes").apply { mkdirs() }
+    /**
+     * Versioned: captures from before the HUD hide also covered the game's own
+     * course intro (letterbox, cup name) are never shown; their folder is
+     * removed once and the scenes are taken again, clean.
+     */
+    private val dir = File(context.filesDir, DIR).apply {
+        runCatching { File(context.filesDir, "scenes").deleteRecursively() }
+        mkdirs()
+    }
     /** Decoded scenes by file name, with the file's timestamp so a replaced file is decoded again. */
     private val cache = HashMap<String, Pair<Long, Bitmap>>()
 
@@ -131,6 +139,8 @@ internal class SceneStore private constructor(context: Context) {
     companion object {
         /** Real captures are full-screen; anything smaller is a broken file. */
         const val MIN_SIDE = 240
+        /** Scene folder, versioned (see [dir]). */
+        const val DIR = "scenes2"
         private val worker by lazy { Handler(HandlerThread("tour-scenes").apply { start() }.looper) }
         @Volatile private var shared: SceneStore? = null
         fun get(context: Context): SceneStore = shared ?: synchronized(this) {

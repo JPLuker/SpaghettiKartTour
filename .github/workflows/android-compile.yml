@@ -141,10 +141,20 @@ jobs:
         # Grand Prix course intro: the race's own menu setup and intro items, as built for Android.
         python3 android/tests/extract_c_function.py "$RUNNER_TEMP/course_intro_engine.inc" \
           src/menu_items.c func_80091FA4 func_800A2D1C func_800ABC38 func_800ABCF4 func_800ABEAC \
-          func_800ABF68 func_800A9208
+          func_800ABF68 func_800A9208 -- src/port/android/TourMenu.c tour_intro_bar
         gcc -std=gnu11 -Wall -Wno-unused-function -I"$RUNNER_TEMP" -D__ANDROID__ \
           android/tests/tour_course_intro_test.c -o "$RUNNER_TEMP/tour-course-intro-test"
         "$RUNNER_TEMP/tour-course-intro-test"
+        # Countdown lights and REV: the game's Lakitu starter and object timers, frame by frame.
+        grep -q 'TOUR_LIGHT(1);' src/engine/objects/Lakitu.cpp
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/countdown_timers.inc" \
+          src/update_objects.c set_object_flag clear_object_flag is_obj_index_flag_status_inactive \
+          set_object_timer_state object_next_state set_and_run_timer_object func_80072E54
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/countdown_lakitu.inc" \
+          src/engine/objects/Lakitu.cpp init_obj_lakitu_starter_and_checkered_flag update_object_lakitu_starter
+        g++ -std=gnu++17 -Wall -Wno-unused-function -Wno-unused-variable -I"$RUNNER_TEMP" \
+          android/tests/tour_countdown_test.cpp -o "$RUNNER_TEMP/tour-countdown-test"
+        "$RUNNER_TEMP/tour-countdown-test"
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4

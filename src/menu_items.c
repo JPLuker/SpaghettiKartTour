@@ -54,6 +54,10 @@
 #include "audio/heap.h"
 #include <assets/models/startup_logo.h>
 #include "port/android/TourHudScope.h"
+#ifdef __ANDROID__
+int tour_menu_item_hidden(int type); // TourMenu.c
+s32 tour_intro_bar(s32 height, int bottom);
+#endif
 
 const char* GetCupName(void);
 
@@ -6381,6 +6385,13 @@ void render_menus(MenuItem* arg0) {
     UNUSED s32 stackPadding4;
     f32 scaleX;
 
+#ifdef __ANDROID__
+    // The app is copying the course for its menus (or running a course-art
+    // pass): the race's own text stays off for those frames.
+    if (tour_menu_item_hidden(arg0->type)) {
+        return;
+    }
+#endif
     if ((s8) arg0->visible) {
         gDPPipeSync(gDisplayListHead++);
         switch (arg0->type) {
@@ -6762,12 +6773,19 @@ void render_menus(MenuItem* arg0) {
                 func_800A15EC(arg0);
                 break;
             case MENU_ITEM_TYPE_096:
+                // Android portrait: the cup name sits under the touch HUD row,
+                // fitted to the screen's width; landscape is unchanged.
+                TOUR_HUD_BEGIN(TOUR_HUD_TOP);
                 set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_1);
                 print_text1_left(arg0->column, arg0->row, gCupNames[D_800DC540], arg0->param1, arg0->paramf, 1.0f);
+                TOUR_HUD_END();
                 break;
             case MENU_ITEM_TYPE_097:
+                // ... and the course name above the Drift and Reverse controls.
+                TOUR_HUD_BEGIN(TOUR_HUD_BOTTOM);
                 set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_2);
                 print_text_mode_1(arg0->column, arg0->row, CM_GetProps()->Name, arg0->param1, arg0->paramf, 1.0f);
+                TOUR_HUD_END();
                 break;
             case MENU_ITEM_TYPE_098:
                 func_800A2D1C(arg0);
@@ -7638,18 +7656,28 @@ void func_800A1FB0(MenuItem* arg0) {
 GLOBAL_ASM("asm/non_matchings/menu_items/func_800A1FB0.s")
 #endif
 
+#ifdef __ANDROID__
+// Portrait reaches the bars past the touch HUD (TourMenu.c); else the stock height.
+#define TOUR_BAR_TOP(h) tour_intro_bar((h), 0)
+#define TOUR_BAR_BOTTOM(h) tour_intro_bar((h), 1)
+#else
+#define TOUR_BAR_TOP(h) (h)
+#define TOUR_BAR_BOTTOM(h) (h)
+#endif
+
 void func_800A2D1C(MenuItem* arg0) {
     switch (D_80164A28) {
         case 1:
-            gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x13F, 0x28);
-            gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0xC7, 0x13F, 0xEF);
+            gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x13F, TOUR_BAR_TOP(0x28));
+            gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0xEF - TOUR_BAR_BOTTOM(0x28), 0x13F, 0xEF);
             arg0->param1 = 0x28;
             break;
         case 2:
             arg0->param1 -= 2;
             if (arg0->param1 > 0) {
-                gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x13F, arg0->param1);
-                gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0xEF - arg0->param1, 0x13F, 0xEF);
+                gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x13F, TOUR_BAR_TOP(arg0->param1));
+                gDisplayListHead =
+                    func_80098FC8_wide(gDisplayListHead, 0, 0xEF - TOUR_BAR_BOTTOM(arg0->param1), 0x13F, 0xEF);
             } else {
                 arg0->type = 0;
             }
@@ -7660,8 +7688,9 @@ void func_800A2D1C(MenuItem* arg0) {
             } else {
                 arg0->param1 -= 2;
                 if (arg0->param1 > 0) {
-                    gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x13F, arg0->param1);
-                    gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0xEF - arg0->param1, 0x13F, 0xEF);
+                    gDisplayListHead = func_80098FC8_wide(gDisplayListHead, 0, 0, 0x13F, TOUR_BAR_TOP(arg0->param1));
+                    gDisplayListHead =
+                        func_80098FC8_wide(gDisplayListHead, 0, 0xEF - TOUR_BAR_BOTTOM(arg0->param1), 0x13F, 0xEF);
                 } else {
                     arg0->type = 0;
                 }

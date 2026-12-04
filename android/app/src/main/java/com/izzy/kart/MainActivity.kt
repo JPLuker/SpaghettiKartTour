@@ -44,6 +44,7 @@ class MainActivity : SDLActivity() {
     private external fun tourNames(kind: Int): Array<String>
     private external fun setDrivingGuide(enabled: Boolean)
     private external fun setHudSafeArea(top: Float, bottom: Float, left: Float, right: Float, rowY: Float)
+    private external fun setItemBox(left: Float, top: Float, right: Float, bottom: Float)
     override fun getLibraries() = arrayOf("SDL2", "Spaghettify")
     override fun setOrientationBis(w: Int, h: Int, resizable: Boolean, hint: String?) = settings.orient()
 
@@ -77,8 +78,10 @@ class MainActivity : SDLActivity() {
             return
         }
         state = TourState(tourState())
+        runSceneryPass()
         // Touch is the only way to race on Android (TourPad drops controller input).
-        val touchRace = state.screen == S.RACE && isTourRace()
+        // The first-run scenery runs are the app's own, under its cover: no controls.
+        val touchRace = state.screen == S.RACE && isTourRace() && !state.scenery
         if (touchRace != driving) {
             gesture.reset()
             manualHeld = false
@@ -160,6 +163,61 @@ class MainActivity : SDLActivity() {
         }, 180)
     }
 
+    // ---- First run: course pictures for the title (SceneryPass) ----------------
+
+    private val prefs by lazy { getSharedPreferences("com.izzy.kart.prefs", MODE_PRIVATE) }
+    private val sceneryPass by lazy {
+        SceneryPass(SceneryPass.DEFAULT_COURSES) { value ->
+            val course = CourseNames.cupCourses.getOrNull(value) ?: return@SceneryPass true
+            SceneStore.get(this).usable(course, resources.configuration.orientation ==
+                android.content.res.Configuration.ORIENTATION_PORTRAIT)
+        }
+    }
+    private var sceneryChecked = false
+    private var sceneryBackToTitle = false
+
+    /**
+     * Once, the first time the title is reached: if the title has no course
+     * pictures yet, visit a few courses for them under the app's cover, then
+     * come back to the title. Skip ends it; either way it is never run again.
+     */
+    private fun runSceneryPass() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (!sceneryChecked && state.screen == S.TITLE) {
+            sceneryChecked = true
+            if (!prefs.getBoolean(SCENERY_PASS_DONE, false) && !sceneryPass.start(now)) {
+                prefs.edit().putBoolean(SCENERY_PASS_DONE, true).apply()
+            }
+        }
+        if (sceneryBackToTitle) {
+            when (state.screen) {
+                S.MODE_MENU -> { menuAction(S.B); sceneryBackToTitle = false }
+                S.TITLE, S.RACE -> sceneryBackToTitle = false
+            }
+        }
+        if (!sceneryPass.active) {
+            ui.scenery(1f, null)
+            return
+        }
+        when (val action = sceneryPass.step(state, now)) {
+            is SceneryPass.Action.Start -> tourGoal(S.GOAL_SCENERY, action.value, false)
+            SceneryPass.Action.Quit -> tourGoal(S.GOAL_QUIT, 0, false)
+            SceneryPass.Action.Finished -> {
+                prefs.edit().putBoolean(SCENERY_PASS_DONE, true).apply()
+                sceneryBackToTitle = true
+            }
+            SceneryPass.Action.None -> {}
+        }
+        if (!sceneryPass.active) {
+            ui.scenery(1f, null)
+            return
+        }
+        val course = sceneryPass.current?.let { CourseNames.cupCourses.getOrNull(it) }?.let { CourseNames.display(it) }
+        val detail = "Course ${minOf(sceneryPass.done + 1, sceneryPass.total)} of ${sceneryPass.total}" +
+            (course?.let { "  ·  $it" } ?: "")
+        ui.scenery(sceneryPass.progress, detail)
+    }
+
     // ---- What the touch UI can ask of the game -------------------------------
 
     internal fun onSettingsChanged() {
@@ -226,7 +284,17 @@ class MainActivity : SDLActivity() {
             send()
         }
 
+        override fun useItem(direction: Int) {
+            // Only the directions the held item really has (ItemGesture.resolve).
+            if (driving) send(ItemGesture.resolve(direction, state.heldItem))
+        }
+
+        override fun itemBoxPlaced(left: Float, top: Float, right: Float, bottom: Float) =
+            setItemBox(left, top, right, bottom)
+
         override fun shareRaceLog() = this@MainActivity.shareRaceLog()
+
+        override fun skipScenery() = sceneryPass.skip()
 
         override fun raceNote(note: String) {
             if (settings.raceDiagnostics) this@MainActivity.raceNote(note)
@@ -296,5 +364,10 @@ class MainActivity : SDLActivity() {
         super.onWindowFocusChanged(focus)
         if (focus && ::settings.isInitialized) setDrivingGuide(settings.drivingGuide)
         refresh()
+    }
+
+    private companion object {
+        /** The first-run scenery pass has run (or was skipped): never again. */
+        const val SCENERY_PASS_DONE = "sceneryPass1"
     }
 }

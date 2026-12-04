@@ -2408,6 +2408,35 @@ UNUSED void func_8004E604(s32 arg0, s32 arg1, u8* tlut, u8* texture) {
 #define TOUR_ITEM_H 32
 #define TOUR_ITEM_SCALE_NUM 3
 #define TOUR_ITEM_SCALE_DEN 2
+extern float gTourItemBox[4]; // TourMenu.c: the app's item box, fractions of the window
+float OTRGetAspectRatio(void);
+
+// The item window drawn into the box the app placed at the right safe edge:
+// the whole window (frame and item together) fitted into the box, centred.
+// Outside the portrait-fitted groups, the 320x240 canvas keeps the window's
+// height and is centred, so a window fraction maps straight onto the canvas.
+static int tour_draw_item_window_placed(u8* tlut, u8* texture) {
+    const float aspect = OTRGetAspectRatio();
+    if (gTourItemBox[0] < 0.0f || !(aspect > 0.1f)) return 0;
+    const float left = 160.0f + (gTourItemBox[0] - 0.5f) * 240.0f * aspect;
+    const float right = 160.0f + (gTourItemBox[2] - 0.5f) * 240.0f * aspect;
+    const float top = gTourItemBox[1] * 240.0f;
+    const float bottom = gTourItemBox[3] * 240.0f;
+    if (right <= left || bottom <= top || left < 0.0f) return 0;
+    float scale = (right - left) / TOUR_ITEM_W;
+    if ((bottom - top) / TOUR_ITEM_H < scale) scale = (bottom - top) / TOUR_ITEM_H;
+    const float w = TOUR_ITEM_W * scale, h = TOUR_ITEM_H * scale;
+    const float x = (left + right - w) * 0.5f, y = (top + bottom - h) * 0.5f;
+    gSPDisplayList(gDisplayListHead++, D_0D007CB8);
+    func_8004B05C(tlut);
+    rsp_load_texture(texture, TOUR_ITEM_W, TOUR_ITEM_H);
+    // Corners in 10.2, texture step per screen pixel in s5.10 (1 / scale).
+    gSPTextureRectangle(gDisplayListHead++, (s32) (x * 4.0f + 0.5f), (s32) (y * 4.0f + 0.5f),
+                        (s32) ((x + w) * 4.0f + 0.5f), (s32) ((y + h) * 4.0f + 0.5f), G_TX_RENDERTILE, 0, 0,
+                        (s32) (1024.0f / scale + 0.5f), (s32) (1024.0f / scale + 0.5f));
+    return 1;
+}
+
 static void tour_draw_item_window_large(s32 x, s32 y, u8* tlut, u8* texture) {
     const s32 w = TOUR_ITEM_W * TOUR_ITEM_SCALE_NUM / TOUR_ITEM_SCALE_DEN;
     const s32 h = TOUR_ITEM_H * TOUR_ITEM_SCALE_NUM / TOUR_ITEM_SCALE_DEN;
@@ -2418,6 +2447,9 @@ static void tour_draw_item_window_large(s32 x, s32 y, u8* tlut, u8* texture) {
     // Texture step per screen pixel, s5.10: 1/scale.
     const s32 step = (1 << 10) * TOUR_ITEM_SCALE_DEN / TOUR_ITEM_SCALE_NUM;
 
+    if (tour_draw_item_window_placed(tlut, texture)) {
+        return;
+    }
     if (top + h <= 0 || left + w <= 0) {
         return;
     }

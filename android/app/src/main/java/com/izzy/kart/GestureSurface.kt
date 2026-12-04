@@ -7,7 +7,7 @@ import kotlin.math.abs
 
 /**
  * Invisible touch layer over the game. While racing it turns drags into
- * steering and taps or flicks into items; on the stock screens the touch menus
+ * steering (items have their own box, ItemBoxView); on the stock screens the touch menus
  * don't replace (results, options) a swipe moves and a tap confirms.
  *
  * It draws nothing: steering feedback is the kart itself and the road guide
@@ -44,7 +44,7 @@ internal class GestureSurface(
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> gesture.down(id, x / scale, y / scale, t)
                 MotionEvent.ACTION_MOVE -> for (n in 0 until e.pointerCount) {
-                    // Batched samples too, so a quick flick keeps its shape.
+                    // Batched samples too, so steering follows the finger exactly.
                     for (h in 0 until e.historySize) {
                         gesture.move(e.getPointerId(n), e.getHistoricalX(n, h) / scale, e.getHistoricalY(n, h) / scale,
                             e.getHistoricalEventTime(h))

@@ -210,31 +210,19 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
     }
 
     /**
-     * Title: the approved wordmark and one big Play as one group, composed with
-     * a scene from the player's latest race (SceneStore). Portrait: the scene is
-     * a hero band across the top, cropped above the player's own kart and
-     * fading into the brand colour, with the mark and Play on that seam.
-     * Landscape: the scene fills the screen, cropped the same way, with a navy
-     * scrim behind the left column. With nothing captured yet, the gold wash.
+     * Title: one fixed wordmark and one big Play over full-bleed course scenes
+     * from the player's own game (SceneStore), sliding past behind them in
+     * portrait and landscape alike. No frame, no course badge. The scenes are
+     * full-resolution captures of the game itself; on first run the scenery
+     * pass (SceneryPass) takes them before the first race. With none at all
+     * (the pass skipped), the brand background, never a stretched thumbnail.
      */
     private fun title(canvas: Canvas) {
-        // A slow slideshow behind a still wordmark and Play: every course the
-        // player has raced, full-bleed; before any, the game's own course
-        // pictures in a frame.
         val raced = CourseNames.cupCourses.filter { scenes.usable(it, portrait) }
-        val pictures = if (raced.isEmpty()) CourseNames.cupCourses.filter { romPicture(it) != null } else emptyList()
-        val slide = slideClock(if (raced.isNotEmpty()) raced.size else pictures.size)
-        shownTitleSlides = if (raced.isNotEmpty()) raced else pictures
+        val slide = slideClock(raced.size)
+        shownTitleSlides = raced
         val scene = raced.getOrNull(slide.index)?.let { scenes.scene(it, portrait) }
         val nextScene = if (slide.fade > 0f) raced.getOrNull(slide.next)?.let { scenes.scene(it, portrait) } else null
-        fun drawScenes(dst: android.graphics.Rect, cropBottom: Float) {
-            MenuArt.drawCrop(canvas, scene ?: return, dst, cropBottom, smooth)
-            if (nextScene != null) {
-                smooth.alpha = (255 * slide.fade).toInt().coerceIn(0, 255)
-                MenuArt.drawCrop(canvas, nextScene, dst, cropBottom, smooth)
-                smooth.alpha = 255
-            }
-        }
         val area = controlArea()
         val cx = area.centerX()
         val markRatio = Brand.wordmarkHeight(100f) / 100f
@@ -243,63 +231,44 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val markH = Brand.wordmarkHeight(markW)
         val playW = if (portrait) area.width() * 0.72f else area.width() * 0.8f
         val playH = dp(72f)
-        val top: Float
-        val gap: Float
-        if (scene == null && pictures.isNotEmpty()) {
+        val gap = if (portrait) dp(36f) else dp(40f)
+        if (scene == null) {
             Brand.backdrop(canvas, width, height)
-            gap = dp(36f)
-            if (portrait) {
-                val cardW = area.width() * 0.84f
-                val cardH = cardW * ROM_PREVIEW_ASPECT
-                val cardGap = dp(32f)
-                val groupH = cardH + cardGap + markH + gap + playH
-                val cardTop = groupTop(area, groupH)
-                titlePicture(canvas, RectF(cx - cardW / 2, cardTop, cx + cardW / 2, cardTop + cardH), pictures, slide)
-                top = cardTop + cardH + cardGap
-            } else {
-                val side = sideArea(area)
-                val cardW = minOf(side.width(), dp(440f), (side.height() - dp(24f)) / ROM_PREVIEW_ASPECT)
-                val cardH = cardW * ROM_PREVIEW_ASPECT
-                val cardX = side.centerX() - cardW / 2
-                val cardTop = side.centerY() - cardH / 2
-                titlePicture(canvas, RectF(cardX, cardTop, cardX + cardW, cardTop + cardH), pictures, slide)
-                top = groupTop(area, markH + gap + playH)
-            }
-        } else if (scene == null) {
-            Brand.backdrop(canvas, width, height)
-            gap = if (portrait) height * 0.12f else dp(40f)
-            top = groupTop(area, markH + gap + playH)
-        } else if (portrait) {
-            val heroH = (height * 0.62f).toInt()
-            Brand.menuFallback(canvas, width, height)
-            drawScenes(android.graphics.Rect(0, 0, width, heroH), TITLE_CROP_BOTTOM)
-            // Fade the scene's lower edge into the brand colour, and keep the top icons readable.
-            val fade = height * 0.16f
-            shade.style = Paint.Style.FILL
-            shade.color = Color.BLACK // a shader keeps the paint's alpha
-            shade.shader = android.graphics.LinearGradient(0f, heroH - fade, 0f, heroH.toFloat(),
-                0x00000000, Brand.NAVY_DEEP, android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawRect(0f, heroH - fade, width.toFloat(), heroH.toFloat(), shade)
-            shade.shader = android.graphics.LinearGradient(0f, 0f, 0f, insets.top + dp(96f),
-                0x66000000, 0x00000000, android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawRect(0f, 0f, width.toFloat(), insets.top + dp(96f), shade)
-            shade.shader = null
-            gap = dp(36f)
-            // The mark straddles the seam; Play sits under it, in thumb reach.
-            top = heroH - markH * 0.55f
         } else {
-            drawScenes(android.graphics.Rect(0, 0, width, height), TITLE_CROP_BOTTOM_LANDSCAPE)
-            val edge = area.right + dp(140f)
+            // The slide: the current scene moves off to the left as the next
+            // comes in from the right, eased, both full screen.
+            val t = slide.fade * slide.fade * (3f - 2f * slide.fade)
+            val shift = (t * width).toInt()
+            val crop = if (portrait) TITLE_CROP_BOTTOM else TITLE_CROP_BOTTOM_LANDSCAPE
+            MenuArt.drawCrop(canvas, scene, android.graphics.Rect(-shift, 0, width - shift, height), crop, smooth)
+            if (nextScene != null) {
+                MenuArt.drawCrop(canvas, nextScene, android.graphics.Rect(width - shift, 0, 2 * width - shift, height), crop,
+                    smooth)
+            }
             shade.style = Paint.Style.FILL
             shade.color = Color.BLACK // a shader keeps the paint's alpha
-            shade.shader = android.graphics.LinearGradient(0f, 0f, edge, 0f,
-                intArrayOf(0xe60b1a40.toInt(), 0x990b1a40.toInt(), 0x000b1a40),
-                floatArrayOf(0f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP)
-            canvas.drawRect(0f, 0f, edge, height.toFloat(), shade)
+            if (portrait) {
+                // Navy rising from the bottom behind the mark and Play; the top icons kept readable.
+                val from = height * 0.42f
+                shade.shader = android.graphics.LinearGradient(0f, from, 0f, height.toFloat(),
+                    intArrayOf(0x000b1a40, 0x990b1a40.toInt(), 0xe60b1a40.toInt()), floatArrayOf(0f, 0.45f, 1f),
+                    android.graphics.Shader.TileMode.CLAMP)
+                canvas.drawRect(0f, from, width.toFloat(), height.toFloat(), shade)
+                shade.shader = android.graphics.LinearGradient(0f, 0f, 0f, insets.top + dp(96f),
+                    0x66000000, 0x00000000, android.graphics.Shader.TileMode.CLAMP)
+                canvas.drawRect(0f, 0f, width.toFloat(), insets.top + dp(96f), shade)
+            } else {
+                val edge = area.right + dp(140f)
+                shade.shader = android.graphics.LinearGradient(0f, 0f, edge, 0f,
+                    intArrayOf(0xe60b1a40.toInt(), 0x990b1a40.toInt(), 0x000b1a40),
+                    floatArrayOf(0f, 0.6f, 1f), android.graphics.Shader.TileMode.CLAMP)
+                canvas.drawRect(0f, 0f, edge, height.toFloat(), shade)
+            }
             shade.shader = null
-            gap = dp(40f)
-            top = groupTop(area, markH + gap + playH)
         }
+        // Fixed: the group never moves with the slides. Portrait: in the lower
+        // part, in thumb reach. Landscape: the left column, centred.
+        val top = if (portrait) area.bottom - dp(24f) - playH - gap - markH else groupTop(area, markH + gap + playH)
         Brand.wordmark(resources, canvas, cx, top, markW)
         val playTop = top + markH + gap
         val stripeW = playW * 1.3f
@@ -336,20 +305,12 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
 
     private fun romPicture(course: String): Bitmap? = CourseNames.previewTexture(course)?.let { art.selection(it) }
 
-    /** The title's framed course picture, crossfading to the next one. */
-    private fun titlePicture(canvas: Canvas, frame: RectF, courses: List<String>, slide: Slide) {
-        val current = courses.getOrNull(slide.index) ?: return
-        val picture = romPicture(current) ?: return
-        val incoming = if (slide.fade > 0f) courses.getOrNull(slide.next)?.let { c -> romPicture(c)?.let { c to it } } else null
-        // The name switches halfway through the fade, with the picture.
-        val named = if (incoming != null && slide.fade >= 0.5f) incoming.first else current
-        romPreviewCard(canvas, picture, frame, named, overlay = incoming?.second, overlayAlpha = slide.fade)
-    }
-
     /** Game Select: Grand Prix, Time Trials and Practice Drive, then the class (or Begin / Records). */
     private fun gameSelect(canvas: Canvas) {
-        backdrop.fixed = null
-        scheduleBackdrop(backdrop.draw(canvas, width, height))
+        // The menus' own background, never course scenery: after a race (won,
+        // lost or quit) this is the first screen, and a scene here read as
+        // the race left on screen.
+        Brand.menuFallback(canvas, width, height)
         val area = controlArea()
         chrome(canvas, settings = pickedMode >= 0) {
             if (pickedMode >= 0) { pickedMode = -1; invalidate() } else host.press(S.B)
@@ -420,8 +381,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
 
     /** Driver select: the eight drivers from the player's game, then Go. */
     private fun driverSelect(canvas: Canvas) {
-        backdrop.fixed = null
-        scheduleBackdrop(backdrop.draw(canvas, width, height, 0x55000000))
+        Brand.menuFallback(canvas, width, height)
         chrome(canvas) { host.press(S.B) }
         val area = controlArea()
         val chosen = state.gridCursor

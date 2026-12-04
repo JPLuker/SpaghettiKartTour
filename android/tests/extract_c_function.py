@@ -16,7 +16,7 @@ import sys
 
 def extract(path, name):
     lines = open(path, encoding="utf-8").read().split("\n")
-    sig = re.compile(r"^(static\s+)?(inline\s+)?[A-Za-z_][\w\s\*]*\b" + re.escape(name) + r"\s*\(")
+    sig = re.compile(r"^(static\s+)?(inline\s+)?[A-Za-z_][\w\s\*:]*\b" + re.escape(name) + r"\s*\(")
     for i, line in enumerate(lines):
         if sig.match(line) and not line.rstrip().endswith(";"):
             for j in range(i, len(lines)):

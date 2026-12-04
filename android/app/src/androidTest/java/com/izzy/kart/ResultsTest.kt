@@ -50,41 +50,81 @@ class ResultsTest {
         return ui
     }
 
+    private fun gp(phase: Int, cupRace: Int = 1, vararg more: Pair<Int, Int>) = state(TourState.SCREEN to S.RESULTS,
+        TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to cupRace, TourState.RESULTS_PHASE to phase, *more)
+
+    private fun resultsView(view: View): ResultsView? = when (view) {
+        is ResultsView -> view
+        is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { resultsView(view.getChildAt(it)) }
+        else -> null
+    }
+
     @Test fun grandPrixResultsOfferNextRaceThenContinue() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val ui = ui()
-            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1), false)
+            // The finish camera: the race stays on screen (no results view yet),
+            // and NEXT RACE can already be tapped.
+            ui.update(gp(S.RESULTS_FINISHING), false)
+            assertEquals(View.GONE, resultsView(ui.root)!!.visibility)
             val next = buttons(ui.root).single { it.text == "NEXT RACE" }
-            // A tap sends the request at once and says so on the button itself.
+            // Taps while the game is still counting: one request, and the button
+            // says it will go when the points are in, never LOADING.
             repeat(4) { next.performClick() }
             assertEquals(listOf(S.GOAL_NEXT_RACE to 0), goals)
-            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1), false)
-            assertTrue(buttons(ui.root).any { it.text == "LOADING…" })
+            ui.update(gp(S.RESULTS_COUNTING), false)
+            assertEquals(View.VISIBLE, resultsView(ui.root)!!.visibility)
+            assertTrue(buttons(ui.root).none { it.text == "LOADING…" })
+            assertEquals("Starts when the points are in", (next.view as AngledButtonView).sub)
             // Back would end the cup here, so it says so (and asks first, see back()).
             assertTrue(buttons(ui.root).any { it.text == "Quit Cup" })
             assertTrue(buttons(ui.root).none { it.text == "Back" })
-            // While the results stay up the request is repeated (never more than
-            // every 500 ms), so one lost in the bridge can't strand the tap. The
-            // game advances once however often it's asked (tour_next_race_engine_test).
+            // While waiting the request is repeated (never more than every
+            // 500 ms), so one lost in the bridge can't strand the tap. The game
+            // advances once however often it's asked (tour_next_race_engine_test).
             Thread.sleep(TourUi.NEXT_RESEND_MS + 50)
-            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1), false)
-            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1), false)
+            ui.update(gp(S.RESULTS_COUNTING), false)
+            ui.update(gp(S.RESULTS_COUNTING), false)
             assertEquals(listOf(S.GOAL_NEXT_RACE to 0, S.GOAL_NEXT_RACE to 0), goals)
+            // Ready: lit, no second line.
+            ui.update(gp(S.RESULTS_READY), false)
+            assertEquals(null, (next.view as AngledButtonView).sub)
+            assertEquals(UiKit.Style.PRIMARY, (next.view as AngledButtonView).style)
+            // The game is moving on: LOADING, and nothing more is sent or taken.
+            ui.update(gp(S.RESULTS_ADVANCING), false)
+            assertTrue(buttons(ui.root).any { it.text == "LOADING…" })
+            goals.clear()
+            Thread.sleep(TourUi.NEXT_RESEND_MS + 50)
+            ui.update(gp(S.RESULTS_ADVANCING), false)
+            buttons(ui.root).single { it.text == "LOADING…" }.performClick()
+            assertEquals(emptyList<Pair<Int, Int>>(), goals)
 
             // The next race: nothing more is sent, and its results start fresh.
-            goals.clear()
             ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 2), false)
             Thread.sleep(TourUi.NEXT_RESEND_MS + 50)
             ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 2), false)
             assertEquals(emptyList<Pair<Int, Int>>(), goals)
-            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 2), false)
+            ui.update(gp(S.RESULTS_READY, 2), false)
             assertEquals(emptyList<Pair<Int, Int>>(), goals)
             repeat(2) { buttons(ui.root).single { it.text == "NEXT RACE" }.performClick() }
             assertEquals(listOf(S.GOAL_NEXT_RACE to 0), goals)
 
             ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 3), false)
-            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 3), false)
+            ui.update(gp(S.RESULTS_COUNTING, 3), false)
             assertTrue(buttons(ui.root).any { it.text == "CONTINUE" })
+        }
+    }
+
+    @Test fun lostGrandPrixRaceOffersRetryAndQuitCup() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val ui = ui()
+            val retryAndQuit = (1 shl S.RESULT_RETRY) or (1 shl S.RESULT_QUIT)
+            ui.update(gp(S.RESULTS_LOST, 1, TourState.RESULT_OPTIONS to retryAndQuit, TourState.PLACE to 6), false)
+            val labels = buttons(ui.root).map { it.text }
+            assertTrue(labels.toString(), labels.containsAll(listOf("RETRY", "QUIT CUP")))
+            assertTrue("no Next Race, no second quit: $labels", "NEXT RACE" !in labels && "Quit Cup" !in labels)
+            assertEquals(View.VISIBLE, resultsView(ui.root)!!.visibility)
+            buttons(ui.root).single { it.text == "RETRY" }.performClick()
+            assertEquals(listOf(S.GOAL_RESULT_OPTION to S.RESULT_RETRY), goals)
         }
     }
 

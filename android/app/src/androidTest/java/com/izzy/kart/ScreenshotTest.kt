@@ -112,10 +112,133 @@ class ScreenshotTest {
                 Thread.sleep(450)
                 ui.update(state(*racing, TourState.SPEED to 0), true)
                 save("07_race_hud_reverse_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
-                ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 0), false)
-                save("08_results_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                // Countdown: REV from the first light, no timing hint; the item box
+                // (the game draws its item window inside it: a stand-in here).
+                ui.update(state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_STAGING,
+                    TourState.MODE to S.GRAND_PRIX, TourState.LIGHTS to 1, TourState.LAP to 1), true)
+                saveWithItem("06b_countdown_rev_$label", ui, w, h)
+                ui.update(state(*racing, TourState.SPEED to 40, TourState.HELD_ITEM to S.ITEM_GREEN_SHELL), true)
+                saveWithItem("07b_race_hud_item_box_$label", ui, w, h)
+
+                // Grand Prix results, the app's own layout: counting (Next Race
+                // waits, says why), ready, and a lost race (Retry / Quit Cup).
+                fun results(phase: Int, place: Int, vararg more: Pair<Int, Int>) =
+                    state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1,
+                        TourState.RESULTS_PHASE to phase, TourState.PLACE to place, *standings(place), *more)
+                ui.update(results(S.RESULTS_FINISHING, 2), false)
+                ui.update(results(S.RESULTS_COUNTING, 2), false)
+                save("08_results_counting_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                ui.update(results(S.RESULTS_READY, 2), false)
+                save("08b_results_ready_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                ui.update(results(S.RESULTS_ADVANCING, 2), false)
+                save("08c_results_loading_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX), true)
+                ui.update(results(S.RESULTS_LOST, 6,
+                    TourState.RESULT_OPTIONS to ((1 shl S.RESULT_RETRY) or (1 shl S.RESULT_QUIT))), false)
+                save("08d_results_lost_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+
+                // First run: the scenery pass's cover.
+                ui.update(state(TourState.SCREEN to S.RACE, TourState.SCENERY to 1), false)
+                ui.scenery(0.4f, "Course 3 of 6  ·  Frappe Snowland")
+                save("15_scenery_pass_$label", ui.root, w, h)
+                ui.scenery(1f, null)
             }
         }
+    }
+
+    /**
+     * ROM setup while it prepares the game: the real setup screen, put in its
+     * Preparing state at 42% (no ROM is used or written), in portrait and then
+     * landscape. Skipped on a device that already has game data.
+     */
+    @Test fun captureSetupScreen() {
+        org.junit.Assume.assumeFalse("A ROM or game archive is already here",
+            GameAssets.romFile(context).exists() || GameAssets.gameArchive(context).exists())
+        androidx.test.core.app.ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            // Wait for the screen to settle on the ROM picker (bundled files staged).
+            val deadline = android.os.SystemClock.uptimeMillis() + 90_000
+            var ready = false
+            while (!ready && android.os.SystemClock.uptimeMillis() < deadline) {
+                scenario.onActivity { activity ->
+                    fun shown(v: View): Boolean = when (v) {
+                        is AngledButtonView -> v.label == "CHOOSE ROM FILE" && v.isShown
+                        is android.view.ViewGroup -> (0 until v.childCount).any { shown(v.getChildAt(it)) }
+                        else -> false
+                    }
+                    ready = shown(activity.window.decorView)
+                }
+                if (!ready) android.os.SystemClock.sleep(250)
+            }
+            try {
+                SetupJob.update(SetupJob.State(SetupJob.Phase.EXTRACTING, 42))
+                for ((label, orientation) in listOf("portrait" to android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+                        "landscape" to android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)) {
+                    scenario.onActivity { it.requestedOrientation = orientation }
+                    android.os.SystemClock.sleep(2000)
+                    scenario.onActivity { activity ->
+                        val decor = activity.window.decorView
+                        val bitmap = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
+                        decor.draw(Canvas(bitmap))
+                        FileOutputStream(File(dir, "16_setup_preparing_$label.png")).use {
+                            bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                        bitmap.recycle()
+                    }
+                }
+            } finally {
+                SetupJob.update(SetupJob.State(SetupJob.Phase.IDLE))
+                scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
+            }
+        }
+    }
+
+    /** A race standings snapshot with the player (Mario) finishing [place], as the engine reports it. */
+    private fun standings(place: Int): Array<Pair<Int, Int>> {
+        val order = (1..7).toMutableList().apply { add((place - 1).coerceIn(0, 7), 0) } // characters by finish
+        val cup = intArrayOf(15, 12, 9, 6, 6, 4, 1, 0)
+        val points = intArrayOf(9, 6, 3, 1)
+        return order.flatMapIndexed { rank, character ->
+            val base = TourState.STANDINGS + rank * TourState.STANDING_FIELDS
+            val scored = rank < 4 && place <= 4
+            listOf(base to character, (base + 1) to ((if (character == 0) 1 else 0) or (if (scored) 2 else 0)),
+                (base + 2) to (if (scored) points[rank] else 0), (base + 3) to cup[rank])
+        }.toTypedArray()
+    }
+
+    /** The overlay with a stand-in for the game's item window where the game draws it (no ROM here). */
+    private fun saveWithItem(name: String, ui: TourUi, w: Int, h: Int) {
+        ui.root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        ui.root.layout(0, 0, w, h)
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.rgb(0x3a, 0x44, 0x52))
+        val box = ui.itemBoxBounds()
+        if (ui.itemBoxShown && box.width() > 0) {
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            // The stock window is 40x32, fitted and centred in the box.
+            val scale = minOf(box.width() / 40f, box.height() / 32f)
+            val iw = 40 * scale
+            val ih = 32 * scale
+            val r = android.graphics.RectF(box.exactCenterX() - iw / 2, box.exactCenterY() - ih / 2,
+                box.exactCenterX() + iw / 2, box.exactCenterY() + ih / 2)
+            paint.color = 0xcc1d2a6b.toInt()
+            canvas.drawRect(r, paint)
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = scale * 2
+            paint.color = Color.WHITE
+            canvas.drawRect(r, paint)
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = Color.rgb(0x2e, 0xb8, 0x4a)
+            canvas.drawCircle(r.centerX(), r.centerY(), ih * 0.28f, paint)
+            paint.color = Color.WHITE
+            paint.textSize = scale * 4.5f
+            paint.textAlign = android.graphics.Paint.Align.CENTER
+            canvas.drawText("game's item window", r.centerX(), r.bottom - scale * 2.5f, paint)
+        }
+        ui.root.draw(canvas)
+        FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
     }
 
     /**
@@ -129,7 +252,7 @@ class ScreenshotTest {
      */
     @Test fun captureMenusWithScenes() {
         val store = SceneStore.get(context)
-        val scenesDir = File(context.filesDir, "scenes").apply { mkdirs() }
+        val scenesDir = File(context.filesDir, SceneStore.DIR).apply { mkdirs() }
         val written = mutableListOf<File>()
         fun fake(course: String, portrait: Boolean, sky: Int, ground: Int) {
             val (w, h) = if (portrait) 1080 to 2400 else 2400 to 1080

@@ -15,7 +15,7 @@ import kotlin.math.abs
  *
  * Every touch that starts here belongs to Drift: it never reaches the gesture
  * surface, so it can't also throw an item or steer. Touches that start
- * anywhere else never come here, so item flicks keep working everywhere else.
+ * anywhere else never come here, so steering keeps working everywhere else.
  */
 internal class DriftZone(context: Context, private val onSwipe: () -> Unit) : View(context) {
     private val density = resources.displayMetrics.density

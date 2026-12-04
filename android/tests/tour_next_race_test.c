@@ -41,7 +41,7 @@ int main(void) {
     int taps[] = { 0, 15, 45, 90, 125 };
     for (unsigned i = 0; i < sizeof taps / sizeof taps[0]; i++) {
         for (int extra = 0; extra <= 5; extra += 5) {
-            Sim s = { 0, 0, 0, 0, 1, 1 };
+            Sim s = { 0, 0, 0, 1, 1, 1 }; // the scoreboard is up
             results_sequence(&s, taps[i], extra);
             char msg[96];
             snprintf(msg, sizeof msg, "tap at step %d (+%d taps) advances exactly once", taps[i], extra);
@@ -63,6 +63,37 @@ int main(void) {
     { Sim s = { 0, 0, 0, 0, 0, 1 }; tap(&s); CHECK(s.pending == 0, "no request outside GP results"); }
     // Already past state 11 (stock A got there first): dropped, no double advance.
     { Sim s = { 1, 0, 13, 1, 1, 1 }; frame(&s); CHECK(s.pending == 0 && s.advances == 0, "dropped past the last step"); }
+
+    // What the results screen shows (tour_results_phase): LOADING only once the
+    // game is really moving on, never while it is still counting.
+    {
+        // grandPrix, lostMenu, raceCard, board, boardState, ready, advanced
+        CHECK(tour_results_phase(0, 0, 0, 1, 11, 1, 0) == TOUR_RESULTS_NONE, "not Grand Prix: nothing");
+        CHECK(tour_results_phase(1, 0, 0, 0, 0, 0, 0) == TOUR_RESULTS_FINISHING, "finish camera");
+        CHECK(tour_results_phase(1, 0, 1, 0, 0, 0, 0) == TOUR_RESULTS_COUNTING, "race card up: counting");
+        for (int st = 0; st < 11; st++) {
+            CHECK(tour_results_phase(1, 0, 1, 1, st, 1, 0) == TOUR_RESULTS_COUNTING, "scoreboard before state 11: counting");
+        }
+        CHECK(tour_results_phase(1, 0, 1, 1, 11, 0, 0) == TOUR_RESULTS_COUNTING, "state 11 before its gate: still counting");
+        CHECK(tour_results_phase(1, 0, 1, 1, 11, 1, 0) == TOUR_RESULTS_READY, "state 11 with the gate open: ready");
+        CHECK(tour_results_phase(1, 0, 1, 1, 11, 1, 1) == TOUR_RESULTS_ADVANCING, "acted on: advancing");
+        CHECK(tour_results_phase(1, 0, 1, 1, 12, 0, 0) == TOUR_RESULTS_ADVANCING, "past state 11: advancing");
+        CHECK(tour_results_phase(1, 1, 0, 0, 0, 0, 0) == TOUR_RESULTS_LOST, "lose menu: lost");
+        // An early tap through a whole stock walk: ADVANCING appears only after READY.
+        Sim s = { 0, 0, 0, 1, 1, 1 }; // the scoreboard is up
+        int sawReady = 0, advancingBeforeReady = 0, advanced = 0;
+        tap(&s);
+        for (int st = 0; st <= 13 && !advanced; st++) {
+            s.state = st;
+            int phase = tour_results_phase(1, 0, 1, 1, s.state, s.ready, s.advances > 0);
+            if (phase == TOUR_RESULTS_READY) sawReady = 1;
+            if (phase == TOUR_RESULTS_ADVANCING && !sawReady) advancingBeforeReady = 1;
+            frame(&s);
+            if (s.advances) advanced = 1;
+        }
+        CHECK(sawReady && !advancingBeforeReady, "an early tap shows LOADING only once the game moves on");
+        CHECK(s.advances == 1, "and it moves on exactly once");
+    }
 
     if (failures) { printf("%d failure(s)\n", failures); return 1; }
     printf("tour_next_race_test: all passed\n");

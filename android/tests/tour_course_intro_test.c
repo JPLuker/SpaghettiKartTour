@@ -83,11 +83,23 @@ static s32 get_string_width(const char* s) { return (s32) strlen(s) * 8; }
 static Gfx sList[64];
 static Gfx* gDisplayListHead = sList;
 static int sBars; // letterbox bars drawn this frame
+static int sTopBar, sBottomBar; // the last bars drawn, in canvas rows
 static Gfx* func_80098FC8_wide(Gfx* g, s32 a, s32 b, s32 c, s32 d) {
-    (void) a; (void) b; (void) c; (void) d;
+    (void) a; (void) c;
+    if (b == 0) sTopBar = d;
+    else sBottomBar = 0xEF - b;
     sBars++;
     return g;
 }
+
+// Portrait bar reach (TourMenu.c's tour_intro_bar, copied in too).
+static int gTourHudMode = 1;
+static float gTourHudSafeTop = 0.0f, gTourHudSafeBottom = 0.0f;
+static float sAspect = 16.0f / 9.0f;
+static float OTRGetAspectRatio(void) { return sAspect; }
+s32 tour_intro_bar(s32 height, int bottom);
+#define TOUR_BAR_TOP(h) tour_intro_bar((h), 0)
+#define TOUR_BAR_BOTTOM(h) tour_intro_bar((h), 1)
 
 void func_800A9208(MenuItem* arg0, s32 columnTarget);
 void func_800ABCF4(MenuItem* arg0);
@@ -184,6 +196,36 @@ int main(void) {
     run(0, &cup, &course, &bars, &total);
     CHECK(cup == 0 && course == 0 && bars == 0, "Time Trials has no course intro (cup %d, course %d, bars %d)", cup,
           course, bars);
+
+    // Landscape: exactly the stock bars.
+    sAspect = 2.2f;
+    setup(GRAND_PRIX);
+    D_80164A28 = 1;
+    frame(&cup, &course);
+    CHECK(sTopBar == 0x28 && sBottomBar == 0x28, "landscape bars should be stock (%d, %d)", sTopBar, sBottomBar);
+
+    // Portrait (a 20:9 phone): the bars reach past the touch HUD row at the
+    // top and the controls at the bottom, and still open fully.
+    sAspect = 9.0f / 20.0f;
+    gTourHudSafeTop = 0.095f;
+    gTourHudSafeBottom = 0.2f;
+    setup(GRAND_PRIX);
+    run(120, &cup, &course, &bars, &total);
+    setup(GRAND_PRIX);
+    D_80164A28 = 1;
+    frame(&cup, &course);
+    const float band = sAspect * 0.75f;
+    CHECK(sTopBar >= (int) (240 * gTourHudSafeTop + 40 * band),
+          "portrait top bar %d should cover the HUD row and the cup name's band", sTopBar);
+    CHECK(sBottomBar >= (int) (240 * gTourHudSafeBottom + 40 * band),
+          "portrait bottom bar %d should cover the controls and the course name's band", sBottomBar);
+    CHECK(sTopBar + sBottomBar < 240, "portrait bars must leave the course in view (%d + %d)", sTopBar, sBottomBar);
+    CHECK(tour_intro_bar(0, 0) == 0 && tour_intro_bar(0, 1) == 0, "an open bar has no height");
+    for (int h = 2; h <= 40; h += 2)
+        CHECK(tour_intro_bar(h, 0) > tour_intro_bar(h - 2, 0), "bars should open smoothly (%d)", h);
+    D_80164A28 = 2;
+    run(0, &cup, &course, &bars, &total);
+    CHECK(total < 60, "portrait bars should still open by themselves (%d)", total);
 
     if (failures) {
         printf("tour_course_intro_test: %d failure(s)\n", failures);

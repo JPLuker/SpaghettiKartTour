@@ -72,6 +72,7 @@ static MenuItem* find_menu_items(s32 type) { return (type == MENU_ITEM_TYPE_0AB 
 #include "../../src/port/android/TourNextRace.h"
 static void android_tour_diag(const char* fmt, ...) { (void) fmt; } // the opt-in race log (TourDiag.c)
 static int sNextRacePending;
+static int sNextRaceAdvanced; // TourMenu.c: Next Race acted on for these results (reported as ADVANCING)
 #include "next_race_engine.inc" // func_800AC458, next_race_possible, next_race_step
 
 // TourMenu.c apply_goal, case TOUR_GOAL_NEXT_RACE (CI checks the source line still reads so).

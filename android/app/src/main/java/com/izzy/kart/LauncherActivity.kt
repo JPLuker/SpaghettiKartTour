@@ -3,7 +3,6 @@ package com.izzy.kart
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
@@ -16,7 +15,6 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -30,7 +28,7 @@ import kotlin.concurrent.thread
  * The work itself is [SetupJob], run by [SetupService] in the foreground: it
  * carries on with this screen closed, the app in the background or the phone
  * locked, and reopening this screen shows where it is instead of starting it
- * again. Three steps, each named on screen: Checking ROM, Extracting, Ready.
+ * again. Three steps, each named on screen: Checking ROM, Preparing, Ready.
  *
  * Nothing about the game is shipped in the APK: the ROM stays on the device and
  * the extraction runs here, on demand.
@@ -41,7 +39,7 @@ class LauncherActivity : ComponentActivity() {
     private lateinit var heading: TextView
     private lateinit var status: TextView
     private lateinit var percent: TextView
-    private lateinit var progress: ProgressBar
+    private lateinit var progress: SetupProgressBar
     private lateinit var steps: StepsView
     private lateinit var chooseButton: AngledButtonView
     private lateinit var retryButton: AngledButtonView
@@ -126,7 +124,7 @@ class LauncherActivity : ComponentActivity() {
             SetupJob.Phase.IDLE -> if (!GameAssets.isExtracted(this)) show(Step.CHOOSE, "Choose ROM", romInstructions)
             SetupJob.Phase.CHECKING -> show(Step.CHECKING, "Checking ROM", "Making sure it's a supported Mario Kart 64 dump…")
             SetupJob.Phase.EXTRACTING -> {
-                show(Step.EXTRACTING, "Extracting",
+                show(Step.EXTRACTING, "Preparing your game",
                     "This happens once, on this phone, and can take a few minutes. You can leave the app or lock " +
                         "the phone; it carries on.")
                 if (state.percent >= 0) {
@@ -205,11 +203,11 @@ class LauncherActivity : ComponentActivity() {
             UiKit.get(context).panel(canvas, RectF(0f, 0f, width.toFloat(), height.toFloat()))
     }
 
-    /** Checking ROM · Extracting · Ready, the current one lit, the done ones ticked. */
+    /** Checking ROM · Preparing · Ready, the current one lit, the done ones ticked. */
     private inner class StepsView : View(this@LauncherActivity) {
         var current = -1
             set(value) { if (field != value) { field = value; invalidate() } }
-        private val names = listOf("Checking ROM", "Extracting", "Ready")
+        private val names = listOf("Checking ROM", "Preparing", "Ready")
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
             setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(30))
         override fun onDraw(canvas: Canvas) {
@@ -229,6 +227,7 @@ class LauncherActivity : ComponentActivity() {
     }
 
     private lateinit var header: BrandHeader
+    private lateinit var holderCard: View
     private lateinit var panel: ScrollView
 
     private fun buildUi() {
@@ -253,18 +252,15 @@ class LauncherActivity : ComponentActivity() {
         card.addView(heading)
         status = label("", 16f, Color.WHITE)
         card.addView(status)
-        percent = label("", 22f, Brand.GOLD).apply {
+        // Real progress, readable at a glance: a thick gold bar on a clear
+        // track, and the percentage large beside the heading's colour.
+        percent = label("", 30f, Brand.GOLD).apply {
             typeface = kit.display
-            setPadding(0, dp(12), 0, dp(4))
+            setPadding(0, dp(14), 0, dp(2))
         }
         card.addView(percent)
-        progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            progressTintList = ColorStateList.valueOf(Brand.RED)
-            indeterminateTintList = ColorStateList.valueOf(Brand.RED)
-            progressBackgroundTintList = ColorStateList.valueOf(0x66ffffff)
-        }
-        card.addView(progress, LinearLayout.LayoutParams(-1, dp(12)).apply { topMargin = dp(8) })
+        progress = SetupProgressBar(this)
+        card.addView(progress, LinearLayout.LayoutParams(-1, dp(18)).apply { topMargin = dp(6) })
         // One obvious way to pick the file; Retry only after a failed extraction.
         chooseButton = AngledButtonView(this, "CHOOSE ROM FILE", UiKit.Style.PRIMARY).apply {
             setOnClickListener { pickRom.launch(arrayOf("*/*")) }
@@ -279,6 +275,7 @@ class LauncherActivity : ComponentActivity() {
 
         val holder = MenuBackground().apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
         holder.addView(card, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER_VERTICAL))
+        holderCard = card
         panel = ScrollView(this).apply {
             isFillViewport = true
             setBackgroundColor(Brand.NAVY)
@@ -288,6 +285,7 @@ class LauncherActivity : ComponentActivity() {
         root.addView(header)
         root.addView(panel)
         arrange()
+
         setContentView(root)
         root.setOnApplyWindowInsetsListener { view, insets ->
             @Suppress("DEPRECATION")
@@ -300,8 +298,14 @@ class LauncherActivity : ComponentActivity() {
     private fun arrange() {
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         root.orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        // Portrait: a shorter header with the card right under it (it used to
+        // float in the middle of the space left, far below the logo).
         header.layoutParams = if (landscape) LinearLayout.LayoutParams(0, -1, 1f)
-        else LinearLayout.LayoutParams(-1, 0, 0.42f)
+        else LinearLayout.LayoutParams(-1, 0, 0.3f)
+        if (::holderCard.isInitialized) {
+            holderCard.layoutParams = FrameLayout.LayoutParams(-1, -2,
+                if (landscape) Gravity.CENTER_VERTICAL else Gravity.TOP)
+        }
         panel.layoutParams = if (landscape) LinearLayout.LayoutParams(0, -1, 1.1f)
         else LinearLayout.LayoutParams(-1, 0, 1f)
         header.invalidate()

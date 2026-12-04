@@ -270,6 +270,18 @@ JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setHudSafeArea(JNIEnv*, j
     gTourHudSafeRight = right;
 }
 
+extern float gTourItemBox[4]; // TourMenu.c
+
+// The item box's place on screen (TourUi.kt), as fractions of the window;
+// a negative left puts it back where the game draws it.
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setItemBox(JNIEnv*, jobject, jfloat left, jfloat top,
+                                                                  jfloat right, jfloat bottom) {
+    gTourItemBox[1] = top;
+    gTourItemBox[2] = right;
+    gTourItemBox[3] = bottom;
+    gTourItemBox[0] = left; // last: the game reads it to decide
+}
+
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setRaceDiagnostics(JNIEnv*, jobject, jboolean enabled) {
     gTourDiagEnabled = enabled ? 1 : 0;
 }

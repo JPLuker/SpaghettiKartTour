@@ -93,7 +93,7 @@ class MenuFallbackTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = SceneStore.get(context)
         val course = "Zz Fallback Test Course"
-        val file = File(File(context.filesDir, "scenes"), "${store.key(course)}_p.webp")
+        val file = File(File(context.filesDir, SceneStore.DIR), "${store.key(course)}_p.webp")
         file.parentFile?.mkdirs()
         file.writeBytes(byteArrayOf(1, 2, 3, 4, 5))
         try {
@@ -113,7 +113,7 @@ class MenuFallbackTest {
     @Test fun cupPreviewBelongsToTheSelectedCup() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val store = SceneStore.get(context)
-        val dir = File(context.filesDir, "scenes").apply { mkdirs() }
+        val dir = File(context.filesDir, SceneStore.DIR).apply { mkdirs() }
         val made = mutableListOf<File>()
         fun capture(course: String) {
             for (o in listOf("p", "l")) {

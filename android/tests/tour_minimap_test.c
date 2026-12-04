@@ -30,6 +30,25 @@ int main(void) {
     // A very short window: the controls still win, and it stays on screen.
     int y = tour_minimap_y(170, 64, 0.3f, 0.6f, 1, 0);
     CHECK(y + 32 <= 240 * 0.4f || y == 32, "short window: clear of controls or pinned on screen");
+    // Landscape item box (TourUi.kt) at the right safe edge: the minimap moves
+    // left until its right edge clears the box. A Pixel is 2400x1080 (2.22).
+    {
+        const float aspect = 2400.0f / 1080.0f;
+        const float pixelW = 914.3f;
+        // Box 136 dp wide, 10 dp from the right edge (no side inset).
+        const float itemLeft = (pixelW - 10.0f - 136.0f) / pixelW;
+        const int widths[] = { 48, 64, 80 };
+        for (int i = 0; i < 3; i++) {
+            int w = widths[i];
+            int x = tour_minimap_x(265, w, itemLeft, aspect, 1);
+            float rightCanvas = x + w * 0.5f + (240.0f * aspect - 320.0f) / 2.0f; // right-edge anchored
+            float rightFraction = 0.5f + (rightCanvas - 160.0f) / (240.0f * aspect);
+            CHECK(rightFraction <= itemLeft, "landscape minimap's right edge clears the item box");
+            CHECK(rightFraction > itemLeft - 0.06f, "landscape minimap stays next to the item box");
+        }
+        CHECK(tour_minimap_x(265, 64, -1.0f, aspect, 1) == 265, "no item box: unchanged");
+        CHECK(tour_minimap_x(265, 64, itemLeft, 0.45f, 0) == 265, "portrait: unchanged");
+    }
     if (failures) { printf("%d failure(s)\n", failures); return 1; }
     printf("tour_minimap_test: all checks passed\n");
     return 0;

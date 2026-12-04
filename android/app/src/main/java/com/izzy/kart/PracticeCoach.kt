@@ -105,6 +105,17 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
         driftY = y
     }
 
+    private var itemX = -1f
+    private var itemY = -1f
+    private var itemReach = 0f
+
+    /** Where the item box sits, so the throw steps can point at it. */
+    fun itemCenter(x: Float, y: Float, reach: Float) {
+        itemX = x
+        itemY = y
+        itemReach = reach
+    }
+
     /** The race layer reports item gestures here as they go to the game. */
     fun itemGesture(direction: Int) {
         if (direction == TourGesture.NONE) return
@@ -150,7 +161,10 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
                     givenAt = now
                 }
                 if (lastHeld == S.ITEM_GREEN_SHELL && held != S.ITEM_GREEN_SHELL) {
-                    val thrownRight = lastItemDirection == want && now - lastItemAt < 2000
+                    // A green shell goes ahead unless thrown behind (the game's rule),
+                    // so a tap counts as forward too.
+                    val thrownAhead = lastItemDirection == 1 || lastItemDirection == 0
+                    val thrownRight = (if (want == 1) thrownAhead else lastItemDirection == -1) && now - lastItemAt < 2000
                     if (thrownRight) step = if (step == Step.FORWARD) Step.BACK else Step.DONE
                     givenAt = now
                 }
@@ -168,8 +182,8 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
             Step.READY -> "Practice Drive" to "Your kart goes on its own at GO. Nothing here counts toward records."
             Step.STEER -> "Steer" to "Drag left and right, anywhere on the screen."
             Step.DRIFT -> "Drift" to driftLabel
-            Step.FORWARD -> "Throw forward" to "Here's a green shell. Flick up to throw it ahead."
-            Step.BACK -> "Throw behind" to "Flick down to throw it behind you. A second finger works while you steer."
+            Step.FORWARD -> "Throw forward" to "Here's a green shell. Tap the item box, or swipe up on it, to throw it ahead."
+            Step.BACK -> "Throw behind" to "Swipe down on the item box to throw it behind you. Use a second finger while you steer."
             Step.DONE -> "All done" to "That's the basics. Drive on, or finish now."
         }
         title.text = t
@@ -207,8 +221,14 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
                     val cy = if (driftY > 0) driftY else h - 120 * density
                     canvas.drawCircle(cx, cy, r, paint)
                 }
-                Step.FORWARD -> arrow(canvas, w * 0.72f, h * 0.62f, w * 0.72f, h * 0.62f - s * 0.22f)
-                Step.BACK -> arrow(canvas, w * 0.72f, h * 0.5f, w * 0.72f, h * 0.5f + s * 0.22f)
+                // On the item box: the swipe starts inside it.
+                Step.FORWARD, Step.BACK -> {
+                    val cx = if (itemX > 0) itemX else w - 80 * density
+                    val cy = if (itemY > 0) itemY else h * 0.55f
+                    val reach = if (itemReach > 0) itemReach else 50 * density
+                    if (step == Step.FORWARD) arrow(canvas, cx, cy + reach * 0.35f, cx, cy - reach * 0.55f)
+                    else arrow(canvas, cx, cy - reach * 0.35f, cx, cy + reach * 0.55f)
+                }
                 else -> {}
             }
             if (step != Step.READY && step != Step.DONE) postInvalidateDelayed(50)

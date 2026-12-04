@@ -26,58 +26,36 @@ public class TourGestureTest {
                 // Holding at the end, then lifting: never an item.
                 int item = gesture.up(7, 0.5f + sign * end, 0.5f, t + 400);
                 assertEquals(0, gesture.steer);
-                if (end >= TourGesture.TAP_SLOP) assertEquals(TourGesture.NONE, item);
+                assertEquals(TourGesture.NONE, item);
             }
         }
     }
 
-    @Test public void sharpSteeringFlicksSidewaysNeverUseAnItem() {
-        // A fast, hard swipe left or right (even with some vertical wobble) is steering.
-        for (int sign = -1; sign <= 1; sign += 2) {
-            gesture.down(3, 0.9f, 0.5f, 0);
-            long t = drag(3, 0.9f, 0.5f, 0.9f + sign * 0.5f, 0.56f, 0, 6);
-            assertEquals(TourGesture.NONE, gesture.up(3, 0.9f + sign * 0.5f, 0.56f, t + 8));
-        }
-    }
-
-    @Test public void backwardFlickWithSidewaysDriftThrowsBehind() {
-        // A natural thumb flick down drifts sideways a bit and is quick.
+    @Test public void noLiftEverUsesAnItem() {
+        // Taps, flicks up and down, after steering or with a second finger:
+        // items are on the item box only (ItemGestureTest, ItemBoxTest).
         gesture.down(4, 0.8f, 0.4f, 0);
         long t = drag(4, 0.8f, 0.4f, 0.84f, 0.55f, 0, 6);
-        assertEquals(-1, gesture.up(4, 0.84f, 0.55f, t + 8));
-        // And forward.
+        assertEquals(TourGesture.NONE, gesture.up(4, 0.84f, 0.55f, t + 8));
         gesture.down(4, 0.8f, 0.6f, 1000);
         t = drag(4, 0.8f, 0.6f, 0.77f, 0.45f, 1000, 6);
-        assertEquals(1, gesture.up(4, 0.77f, 0.45f, t + 8));
+        assertEquals(TourGesture.NONE, gesture.up(4, 0.77f, 0.45f, t + 8));
+        gesture.down(12, 1.6f, 0.5f, 2000);
+        assertEquals(TourGesture.NONE, gesture.up(12, 1.61f, 0.5f, 2120));
     }
 
-    @Test public void steeringFingerCanFlickBackAfterTurning() {
-        gesture.down(5, 0.5f, 0.5f, 0);
-        long t = drag(5, 0.5f, 0.5f, 0.8f, 0.5f, 0, 20);  // steer right
-        assertEquals(80, gesture.steer);
-        t = drag(5, 0.8f, 0.5f, 0.82f, 0.62f, t + 200, 5); // then flick down
-        assertEquals(-1, gesture.up(5, 0.82f, 0.62f, t + 8));
-    }
-
-    @Test public void secondFingerFlicksBackWhileFirstSteers() {
+    @Test public void secondFingerNeverStealsOrStopsSteering() {
         gesture.down(9, 0.3f, 0.5f, 0);
         drag(9, 0.3f, 0.5f, 0.6f, 0.5f, 0, 10);
-        for (int direction = -1; direction <= 1; direction++) {
-            gesture.down(2, 1.2f, 0.5f, 500);
-            long t = 500;
-            if (direction != 0) t = drag(2, 1.2f, 0.5f, 1.21f, 0.5f - direction * 0.15f, 500, 5);
-            float endY = direction == 0 ? 0.5f : 0.5f - direction * 0.15f;
-            assertEquals(direction, gesture.up(2, direction == 0 ? 1.2f : 1.21f, endY, t + 40));
-            assertTrue(gesture.steer > 0);
-        }
-    }
-
-    @Test public void slowVerticalDragAndLongPressDoNothing() {
-        gesture.down(6, 0.5f, 0.3f, 0);
-        long t = drag(6, 0.5f, 0.3f, 0.5f, 0.6f, 0, 60);  // a second of slow sliding
-        assertEquals(TourGesture.NONE, gesture.up(6, 0.5f, 0.6f, t + 300));
-        gesture.down(6, 0.5f, 0.3f, 5000);
-        assertEquals(TourGesture.NONE, gesture.up(6, 0.5f, 0.3f, 5800));
+        int steer = gesture.steer;
+        assertTrue(steer > 0);
+        gesture.down(2, 1.2f, 0.5f, 500);
+        drag(2, 1.2f, 0.5f, 0.2f, 0.9f, 500, 5);   // the second finger moves a lot
+        assertEquals(steer, gesture.steer);
+        assertEquals(TourGesture.NONE, gesture.up(2, 0.2f, 0.9f, 600));
+        assertEquals(steer, gesture.steer);
+        gesture.move(9, 0.5f, 0.5f, 700);          // the first finger still steers
+        assertEquals(TourGesture.stick(0.2f / 0.25f), gesture.steer);
     }
 
     @Test public void sensitivityChangesOnlyHowFarYouDrag() {
@@ -119,8 +97,4 @@ public class TourGestureTest {
         assertEquals(TourGesture.NONE, gesture.up(2, 1, 1, 70));
     }
 
-    @Test public void quickTapUsesTheItemNeutrally() {
-        gesture.down(12, 1.6f, 0.5f, 0);
-        assertEquals(0, gesture.up(12, 1.61f, 0.5f, 120));
-    }
 }

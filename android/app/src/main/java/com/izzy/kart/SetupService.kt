@@ -233,7 +233,7 @@ class SetupService : Service() {
                     .setProgress(0, 0, true).setOngoing(true)
                 SetupJob.Phase.EXTRACTING -> builder
                     .setSmallIcon(android.R.drawable.stat_sys_download)
-                    .setContentTitle(if (state.percent >= 0) "Extracting · ${state.percent}%" else "Extracting")
+                    .setContentTitle(if (state.percent >= 0) "Preparing your game · ${state.percent}%" else "Preparing your game")
                     .setContentText("Getting the game ready from your ROM")
                     .setProgress(100, state.percent.coerceAtLeast(0), state.percent < 0).setOngoing(true)
                 SetupJob.Phase.READY -> builder

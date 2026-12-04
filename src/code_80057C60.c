@@ -46,6 +46,7 @@
 #include "port/android/TourMinimap.h"
 #include "port/Engine.h"
 extern float gTourHudSafeTop, gTourHudSafeBottom; // TourMenu.c
+extern float gTourItemBox[4];                      // TourMenu.c
 #endif
 
 //! @warning this macro is undef'd at the end of this file
@@ -738,8 +739,18 @@ void func_80058F78(void) {
         if ((!gDemoMode) && (gIsHUDVisible != 0) && (D_801657D8 == 0)) {
             // Android portrait: the item window, timer and laps move together to
             // the safe top edge; the speedometer to the safe bottom edge.
+#ifdef __ANDROID__
+            // The app's item box at the right safe edge (TourUi.kt) is placed
+            // in screen terms, outside the portrait-fitted top group.
+            if (gTourItemBox[0] >= 0.0f) {
+                draw_item_window(PLAYER_ONE);
+            }
+#endif
             TOUR_HUD_BEGIN(TOUR_HUD_TOP);
-            draw_item_window(PLAYER_ONE);
+#ifdef __ANDROID__
+            if (gTourItemBox[0] < 0.0f)
+#endif
+                draw_item_window(PLAYER_ONE);
             if (gHUDModes != 2) {
 #ifndef __ANDROID__
                 render_hud_timer(PLAYER_ONE);
@@ -840,8 +851,13 @@ void func_800591B4(void) {
                                                     gTourHudSafeBottom,
                                                     OTRGetDimensionFromRightEdge(SCREEN_WIDTH) > SCREEN_WIDTH + 1,
                                                     gRaceState >= RACE_CALCULATE_RANKS);
+            const s32 tourMinimapStockX = CM_GetProps()->Minimap.Pos[0].X;
+            const s32 tourMinimapX =
+                tour_minimap_x(tourMinimapStockX, CM_GetProps()->Minimap.Width, gTourItemBox[0], OTRGetAspectRatio(),
+                               OTRGetDimensionFromRightEdge(SCREEN_WIDTH) > SCREEN_WIDTH + 1);
             if ((D_801657D8 == 0) && (tourMinimapY != TOUR_MINIMAP_HIDDEN)) {
                 CM_GetProps()->Minimap.Pos[0].Y = tourMinimapY;
+                CM_GetProps()->Minimap.Pos[0].X = tourMinimapX;
 #else
             if (D_801657D8 == 0) {
 #endif
@@ -870,6 +886,7 @@ void func_800591B4(void) {
                 TOUR_HUD_END();
 #ifdef __ANDROID__
                 CM_GetProps()->Minimap.Pos[0].Y = tourMinimapStockY;
+                CM_GetProps()->Minimap.Pos[0].X = tourMinimapStockX;
 #endif
             }
 #ifndef __ANDROID__
