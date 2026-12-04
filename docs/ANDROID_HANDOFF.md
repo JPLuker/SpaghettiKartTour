@@ -3,6 +3,41 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Consolidated APK round with the setup, HUD and Time Trials amendments (2026-12-04, evening)
+
+One APK carries everything below. Nothing has been seen on a Pixel yet;
+"checked" means a host test against the game's own code, or an emulator UI
+test in CI, without game data.
+
+| Item | Change | Checked by | Still needs the Pixel |
+| --- | --- | --- | --- |
+| Next Race | Shows LOADING… at once; resends every 500 ms while results stay up; bypasses the menu gate | `tour_next_race_engine_test` (stock results item, 4,800 runs), `ResultsTest` | that the tap advances on the device; diagnostics log records tap → accept → advance |
+| Race diagnostics | Opt-in (Settings → Data → Bug reports). Log: build, track, class, cup race, driver, throttle % and average speed per lap, finish order with points, results, every Next Race step. Share Race Log on results; Share last race log in Settings. Text only, kept in app storage until shared | `SettingsCatalogTest` (off by default) | a real log from one Grand Prix |
+| Course names | `CourseNames.display` for list, caption, Start subtitle, race banner. Stored scenery keys unchanged | `CourseNamesTest` (all 16 + battle) | — |
+| Course pictures | MarioWiki is unreachable from here and its art is Nintendo's, so it isn't bundled. Before a course is raced, the game's own 128×78 picture from the player's game data, at a whole-number scale in a white frame. "Race its courses…" removed | `MenuFallbackTest` (no game data in CI: placeholder path) | the framed pictures with real game data |
+| Title | Crossfading slideshow: raced courses full-bleed, otherwise framed game pictures; wordmark and Play fixed | screenshot tests (synthetic scenes) | real pictures |
+| Game Select | Labelled ACHIEVEMENTS / SETTINGS row under Practice Drive; Back stays top-left | `ClassicMenuTest` | — |
+| cc flash | Class page stays up until the game moves on | `ClassicMenuTest` | — |
+| Startup | Branded intro with "Loading…" until the first menu; no black screen with a lone Back | `ResultsTest.startupHolds…` | — |
+| Quit Cup | GP results: Back reads Quit Cup and confirms; Next Race stays primary | `ResultsTest` | — |
+| Held item | 1P item window drawn at 1.5× through the same texture-rectangle path, same top edge and centre (grows down/out) | compiles; no ROM to render | readability and clearance, both orientations |
+| Time Trials pause | Pause no longer disqualifies: recording and ghosts freeze while paused and resume in step; red can't-save warning no longer appears for a pause (still appears for Lakitu or over-long runs, as stock) | `tour_tt_pause_test`: the game's `replays_loop`, `save_player_replay`, `process_player_ghost_replay` with random pauses, 3,000 runs; ghost matches the live run frame by frame. Stock build still disqualifies | a saved ghost replayed on the device |
+| Rocket start | REV hold button during the countdown only = A; game's own boost/spin-out rules; gone at GO | `tour_pad_test`, `RevButtonTest` | the timing feel |
+| Speed | Code check: after GO the pad holds A every frame (same as a held button). No Android code touches kart physics or CPU drivers; no retuning done | review of `TourPad.h` and `__ANDROID__` sites | lap pace vs stock: use the diagnostics log (throttle %, average speed per lap) |
+| ROM setup | Foreground service: Checking ROM → Extracting (real %) → Ready; continues in background/locked; notification progress, tap opens setup; works with notifications off; reopening follows the running job; Retry on failure | `FirstRunTest` (picker offered; one job; failure shows Retry; survives recreate) | a real extraction with the phone locked |
+| Achievements | Persist across a restart; not announced twice | `AchievementPersistenceTest` | — |
+
+Not done / open:
+- **Pre-race course cinematic.** No Android change touches the stock race
+  intro (`spawn_players.c`, `camera.c`, the staging camera), and the
+  port's `TourCamera` only plays for custom tracks with a scene file. I
+  couldn't identify what is missing without seeing it; a description or
+  screenshot of what used to play is needed.
+- 2nd/3rd placement reports stay open until a device log shows finish order,
+  place and points agreeing.
+- Time Trials records surviving a restart live in the game's own save
+  (`default.sav`), which this round doesn't touch; not testable without game data.
+
 ## Consolidated review round (2026-12-04, later): status
 
 **Not ready for the consolidated review build.** The layout, title and cup-art work below is done and tested
