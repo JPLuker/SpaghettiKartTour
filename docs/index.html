@@ -112,18 +112,25 @@ footer .art-credit{color:#e8eeff}
  .cover-photo{inset:30% 0 0}
  .cover-photo img{object-position:67% 45%}
 }
+/* Approved wordmark: stacked on the cover, single line on the sticky bar. */
+.hero-wordmark{width:clamp(20rem,47vw,38rem);max-width:100%;height:auto;display:block;overflow:hidden}
+.mark{min-width:0;gap:.28rem}
+.nav-wordmark-main,.nav-wordmark-tour{height:clamp(.78rem,2.4vw,1.5rem);width:auto;display:block;flex:none;overflow:hidden}
+header nav{flex:none}
+@media(max-width:48rem){.hero-wordmark{width:min(100%,30rem);margin-inline:auto}}
+@media(max-width:27rem){.mark{gap:.13rem}.nav-wordmark-main,.nav-wordmark-tour{height:clamp(.72rem,3.55vw,.94rem)}}
 </style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
 <body id="top">
 <a href="#content" class="skip">Skip to content</a>
-<header><div class="wrap"><a class="mark" href="#top"><span class="flag" aria-hidden="true"></span>Spaghetti Kart Tour</a><nav aria-label="Main navigation"><a href="#about">About</a><a href="#roadmap">Launch</a><a href="#faq">FAQ</a></nav></div></header>
+<header><div class="wrap"><a class="mark" href="#top" aria-label="Spaghetti Kart Tour home"><svg class="nav-wordmark-main" viewBox="45 162 2085 218" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg><svg class="nav-wordmark-tour" viewBox="569 384 1001 249" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></a><nav aria-label="Main navigation"><a href="#about">About</a><a href="#roadmap">Launch</a><a href="#faq">FAQ</a></nav></div></header>
 <main id="content">
 <section class="hero" aria-labelledby="hero-title">
  <div class="cover-plate">
   <div class="cover-photo" aria-hidden="true"><img src="assets/courses/mk64-racing-scene.webp" alt="" width="1000" height="627" fetchpriority="high" decoding="async"></div>
   <div class="cover-wash" aria-hidden="true"></div>
-  <div class="wrap cover-title"><h1 id="hero-title" class="title">Spaghetti Kart<span class="tour"> Tour</span></h1><p>Classic kart racing. Built for touch.</p></div>
+  <div class="wrap cover-title"><h1 id="hero-title" class="title" aria-label="Spaghetti Kart Tour"><svg class="hero-wordmark" viewBox="46 155 2084 485" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></h1><p>Classic kart racing. Built for touch.</p></div>
  </div>
  <div class="action-bar"><div class="wrap"><div class="action-note">Android <span class="action-status">In development</span></div><div class="btns"><a class="btn primary" href="#roadmap">See launch status</a><a class="btn" href="#about">About the game</a></div></div></div>
 </section>
