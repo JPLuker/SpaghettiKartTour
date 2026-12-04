@@ -3,6 +3,42 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Follow-up: Pixel playtest fixes (Next Race, drift with two fingers, placement)
+
+**Drift stuck while a steering finger stayed down: found and fixed.**
+- Cause: Reverse, Drift and the swipe area lived in a full-screen `FrameLayout`. Android's split-touch rule
+  gives a new finger that lands anywhere inside a group already holding a touch to that group's existing
+  target. With Drift pressed first, the steering finger went to the Drift button instead of the steering
+  surface, so there was no steering. Lifting the Drift finger then arrived as `ACTION_POINTER_UP`, which the
+  button treated as still held. The drift ended only when the last finger lifted.
+- Fix: the three controls are direct children of `TourUi.root`, each with only its own bounds.
+  `HudControlView` belongs to the finger that pressed it and lets go on that finger's `POINTER_UP`, `UP`
+  or `CANCEL`. Steering alone never touches `manualDrift`; mini-turbo handling in `TourPad` is unchanged.
+- Regression: `RaceHudTest.driftEndsWithItsOwnFingerWhileSteeringContinues` covers both press orders, both
+  lift orders and both orientations through the real dispatch. It checks that drift ends on its own finger
+  and steering continues.
+
+**Next Race didn't advance: found and fixed.**
+- The GP results item (`MENU_ITEM_TYPE_0AB`, `func_800AC458`) only moves on at state 11, when `D_8018D9D8`
+  says A is held after a fresh press. That flag is computed in the render pass (`func_80092148`), and state 10
+  throws away earlier presses (`func_800921B4`). NEXT RACE is visible from the finish camera on, so taps
+  during the camera or the points count were discarded. A one-frame A could also fall between renders.
+- Fix: `TOUR_GOAL_NEXT_RACE` (16). A tap is remembered once (`sNextRacePending`). When the results reach
+  state 11, `next_race_step()` does exactly what the stock A does there (state 12, row, sound). The game then
+  runs `set_next_course()`, keeping cup, driver, class and points. More taps queue nothing; the button shows
+  "Loading…". It also covers CONTINUE after race 4, which takes the same path to the cup ending.
+  Time Trials is unchanged (still a plain A, or its own end-menu options).
+- Regression: `ResultsTest.grandPrixResultsOfferNextRaceThenContinue` checks one goal for four taps, and one
+  again on the next race's results. The engine side needs the device.
+
+**Placement (2nd, then 3rd, after an apparent first): still unexplained, more logging.**
+- No Android change touches ranking or scoring. Place display, points and the trophy save all read the
+  rank arrays frozen at the finish. `TourResult` now also logs `currentRank`, and the top four with lap,
+  progress and finished flag, at the moment player one finishes. The next Pixel run should be a cup with
+  `adb logcat -s TourResult` running. If the log says place 1 while the screen shows 3rd, it's a display bug.
+  If the log agrees with the screen, it's the engine's finish order (path progress, not the visual line).
+  If the points don't match the place (+9/+6/+3), it's scoring.
+
 ## Round of 2026-12-04 (branch `claude/hopeful-ramanujan-vo0m8l`, on top of `tour-controls`)
 
 Works through the Dec 3 Claude handoff (Pixel menu regression, course art, alpha checklist). **Not yet on a Pixel.**
