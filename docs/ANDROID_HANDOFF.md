@@ -31,6 +31,12 @@ how the code is organised, what has been tested and what still needs Joseph's Pi
 - Regression: `ResultsTest.grandPrixResultsOfferNextRaceThenContinue` checks one goal for four taps, and one
   again on the next race's results. The engine side needs the device.
 
+**Built and tested:** code `3350bb7`. [Android Build run 47256646649](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47256646649) green:
+24/24 emulator tests, host and JVM tests. The run before it (47255513011) failed to compile: a missing forward
+declaration, fixed in `3350bb7`. Signed ARM64 debug APK: artifact `spaghetti-kart-debug-apk`
+([15804922227](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47256646649/artifacts/15804922227)),
+SHA-256 `92886fead167e161a810fe008408a93f441df923cfb3552f36c3d078e29e9c4d`, same debug cert. **Not on a Pixel yet.**
+
 **Placement (2nd, then 3rd, after an apparent first): still unexplained, more logging.**
 - No Android change touches ranking or scoring. Place display, points and the trophy save all read the
   rank arrays frozen at the finish. `TourResult` now also logs `currentRank`, and the top four with lap,
