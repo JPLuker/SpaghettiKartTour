@@ -55,19 +55,32 @@ class ResultsTest {
             val ui = ui()
             ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1), false)
             val next = buttons(ui.root).single { it.text == "NEXT RACE" }
-            // One tap is one advance, however early and however many taps follow
-            // (the game moves on once its results are ready: TourMenu.c next_race_step).
+            // A tap sends the request at once and says so on the button itself.
             repeat(4) { next.performClick() }
             assertEquals(listOf(S.GOAL_NEXT_RACE to 0), goals)
+            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1), false)
+            assertTrue(buttons(ui.root).any { it.text == "LOADING…" })
             assertTrue(buttons(ui.root).any { it.text == "Back" })
+            // While the results stay up the request is repeated (never more than
+            // every 500 ms), so one lost in the bridge can't strand the tap. The
+            // game advances once however often it's asked (tour_next_race_engine_test).
+            Thread.sleep(TourUi.NEXT_RESEND_MS + 50)
+            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1), false)
+            ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1), false)
+            assertEquals(listOf(S.GOAL_NEXT_RACE to 0, S.GOAL_NEXT_RACE to 0), goals)
 
-            // The next race, then its results: NEXT RACE works again, once.
+            // The next race: nothing more is sent, and its results start fresh.
             goals.clear()
             ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 2), false)
+            Thread.sleep(TourUi.NEXT_RESEND_MS + 50)
+            ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 2), false)
+            assertEquals(emptyList<Pair<Int, Int>>(), goals)
             ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 2), false)
+            assertEquals(emptyList<Pair<Int, Int>>(), goals)
             repeat(2) { buttons(ui.root).single { it.text == "NEXT RACE" }.performClick() }
             assertEquals(listOf(S.GOAL_NEXT_RACE to 0), goals)
 
+            ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 3), false)
             ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 3), false)
             assertTrue(buttons(ui.root).any { it.text == "CONTINUE" })
         }

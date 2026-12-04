@@ -16,6 +16,8 @@ internal class TourSettings(private val activity: Activity) {
     val drivingGuide get() = prefs.getBoolean("drivingGuide", true)
     /** Developer: log what the game receives each poll to logcat (tag TourInput). */
     val inputTrace get() = prefs.getBoolean("inputTrace", false)
+    /** Opt-in race log the player can share (RaceLog.kt). Off until they turn it on. */
+    val raceDiagnostics get() = prefs.getBoolean("raceDiagnostics", false)
     /** Drag-to-steering response, 50..200 (percent); 100 is the original feel. */
     val steeringSensitivity get() = prefs.getInt("steeringSensitivity", 100).coerceIn(50, 200)
     private val orientations = intArrayOf(ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE,

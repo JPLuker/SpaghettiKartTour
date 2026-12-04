@@ -19,6 +19,7 @@
 #include <sounds.h>
 #include "TourBridge.h"
 #include "TourNextRace.h"
+#include "TourDiag.h"
 #include "replays.h"
 #include "racing/race_logic.h"
 #include "code_80057C60.h"
@@ -383,7 +384,13 @@ static void apply_goal(int kind, int value, int confirm) {
         }
 
         case TOUR_GOAL_NEXT_RACE:
-            if (next_race_possible()) sNextRacePending = 1;
+            if (next_race_possible()) {
+                if (!sNextRacePending) android_tour_diag("Next Race: tap taken, waiting for the results");
+                sNextRacePending = 1;
+            } else {
+                android_tour_diag("Next Race: tap dropped (gamestate %d, mode %d, practice %d, race state %d, quitting %d)",
+                                  gGamestate, gModeSelection, gTourPractice, gRaceState, gIsInQuitToMenuTransition);
+            }
             return;
 
         case TOUR_GOAL_QUIT:
@@ -498,6 +505,7 @@ static int next_race_possible(void) {
 
 static void next_race_step(void) {
     MenuItem* item = sNextRacePending ? find_menu_items(MENU_ITEM_TYPE_0AB) : NULL;
+    static int lastLogged = -100;
     switch (tour_next_race_decide(sNextRacePending, next_race_possible(), item != NULL, item ? item->state : 0,
                                   D_800DDB24 != 0)) {
         case TOUR_NEXT_ADVANCE:
@@ -505,11 +513,23 @@ static void next_race_step(void) {
             item->param2 = item->row;
             play_sound2(SOUND_ACTION_NEXT_COURSE);
             sNextRacePending = 0;
+            lastLogged = -100;
+            android_tour_diag("Next Race: advanced (results state 11 -> 12); the next course loads next");
             break;
         case TOUR_NEXT_DROP:
             sNextRacePending = 0;
+            lastLogged = -100;
             break;
         default:
+            if (sNextRacePending) {
+                // Waiting: log the results' state each time it changes.
+                int now = item ? item->state : -1;
+                if (now != lastLogged) {
+                    lastLogged = now;
+                    if (item) android_tour_diag("Next Race: waiting, results state %d, ready %d", now, D_800DDB24 != 0);
+                    else android_tour_diag("Next Race: waiting, no results item yet");
+                }
+            }
             break;
     }
 }
@@ -522,6 +542,14 @@ static void walk_menus(void) {
     int value = 0, confirm = 0;
     int kind = android_tour_goal(&value, &confirm);
     if (kind == TOUR_GOAL_NONE) return;
+    // Next Race only records the request (next_race_step does the rest, gated
+    // by the results' own state), so it is taken at once: never held behind a
+    // menu press or a screen fade, where the results could leave it waiting.
+    if (kind == TOUR_GOAL_NEXT_RACE) {
+        apply_goal(kind, value, confirm);
+        android_tour_goal_done();
+        return;
+    }
     // Let a previous confirm land, and never act mid-fade.
     if (android_tour_pressing() || is_screen_being_faded()) return;
     apply_goal(kind, value, confirm);
@@ -597,6 +625,7 @@ void android_tour_frame(void) {
     }
     walk_menus();
     next_race_step();
+    android_tour_diag_frame(gTourPractice, gControllerPads[0].button);
 }
 
 #endif // __ANDROID__

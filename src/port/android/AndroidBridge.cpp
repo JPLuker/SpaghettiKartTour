@@ -1,6 +1,7 @@
 // Android touch input and on-device Torch asset extraction.
 #ifdef __ANDROID__
 
+#include "TourDiag.h"
 #include <jni.h>
 #include <android/log.h>
 
@@ -267,6 +268,24 @@ JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setHudSafeArea(JNIEnv*, j
     gTourHudSafeBottom = bottom;
     gTourHudSafeLeft = left;
     gTourHudSafeRight = right;
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setRaceDiagnostics(JNIEnv*, jobject, jboolean enabled) {
+    gTourDiagEnabled = enabled ? 1 : 0;
+}
+
+JNIEXPORT jstring JNICALL Java_com_izzy_kart_MainActivity_raceLog(JNIEnv* env, jobject) {
+    static char copy[24576];
+    android_tour_diag_copy(copy, sizeof copy);
+    return env->NewStringUTF(copy);
+}
+
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_raceNote(JNIEnv* env, jobject, jstring note) {
+    if (!gTourDiagEnabled || note == nullptr) return;
+    const char* text = env->GetStringUTFChars(note, nullptr);
+    if (text == nullptr) return;
+    android_tour_diag("app: %s", text);
+    env->ReleaseStringUTFChars(note, text);
 }
 
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setDrivingGuide(JNIEnv*, jobject, jboolean enabled) {

@@ -128,6 +128,17 @@ internal object GameSettings {
                 shownIf = { it.get("gNoWallColision") != 0f }),
         )),
         Section("Data", listOf(
+            Header("Bug reports"),
+            toggle("raceDiagnostics", "Race diagnostics", false, store = Store.PREF_BOOL,
+                help = "Keeps a short text log of each race on this phone: track, class, finish order, points, " +
+                    "throttle and Next Race. Nothing leaves the phone until you share it, and it never " +
+                    "includes your game data or saves."),
+            Link("Share last race log", "Sends the latest race log as text, from the share sheet.") {
+                val main = it as? MainActivity
+                if (main != null) main.shareRaceLog() else RaceLog.share(it, RaceLog.last(it))
+                false
+            },
+            Header("Files"),
             Link("Mods", "Import, order and turn mods on or off.") {
                 it.startActivity(android.content.Intent(it, ModsActivity::class.java))
                 false

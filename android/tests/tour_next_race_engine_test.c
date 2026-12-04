@@ -70,6 +70,7 @@ static int sItemLive;
 static MenuItem* find_menu_items(s32 type) { return (type == MENU_ITEM_TYPE_0AB && sItemLive) ? &sItem : NULL; }
 
 #include "../../src/port/android/TourNextRace.h"
+static void android_tour_diag(const char* fmt, ...) { (void) fmt; } // the opt-in race log (TourDiag.c)
 static int sNextRacePending;
 #include "next_race_engine.inc" // func_800AC458, next_race_possible, next_race_step
 
@@ -91,22 +92,25 @@ static int run_results(unsigned* seed, int taps, int strayA, int stepFirst, int 
     gRaceState = RACE_CALCULATE_RANKS;
     int tapAt[16];
     for (int i = 0; i < taps; i++) tapAt[i] = rand_r(seed) % 900;
-    int advancedAt = -1;
-    for (int f = 0; f < 1200 && advancedAt < 0; f++) {
+    int advancedAt = -1, firstTap = -1;
+    // The app repeats the request every ~30 frames (500 ms) after the first tap
+    // until the results go away, including after the game has moved on.
+    for (int f = 0; f < 1200 && (advancedAt < 0 || f < advancedAt + 90); f++) {
         if (f == 1) gRaceState = RACE_FINISHED;
         if (f == 120) sItemLive = 1; // the results item appears after the finish camera
-        for (int i = 0; i < taps; i++) if (tapAt[i] == f) tap();
+        for (int i = 0; i < taps; i++) if (tapAt[i] == f) { tap(); if (firstTap < 0) firstTap = f; }
+        if (firstTap >= 0 && (f - firstTap) % 30 == 0) tap();
         D_8018D9D8 = (strayA && (rand_r(seed) % 100) < strayA) ? 1 : 0;
         if (stepFirst) next_race_step();
         if (sItemLive) func_800AC458(&sItem);
         if (!stepFirst) next_race_step();
-        if (D_8015F894 == 4) { advancesTo4++; D_8015F894 = 0; advancedAt = f; }
+        if (D_8015F894 == 4) { advancesTo4++; D_8015F894 = 0; if (advancedAt < 0) advancedAt = f; }
     }
     // The next course loads: the results item is gone, the race restarts.
     sItemLive = 0;
     gRaceState = RACE_IN_PROGRESS;
     for (int f = 0; f < 30; f++) next_race_step();
-    CHECK(advancesTo4 - start4 == (advancedAt >= 0), "one advance at most");
+    CHECK(advancesTo4 - start4 == (advancedAt >= 0), "one advance at most (got %d)", advancesTo4 - start4);
     CHECK(nextSounds - startSounds == (advancedAt >= 0), "one next-course sound per advance");
     CHECK(sNextRacePending == 0, "no NEXT RACE tap carries into the next race");
     if (expectTap) CHECK(advancedAt >= 0, "a NEXT RACE tap always advances (taps=%d stray=%d)", taps, strayA);

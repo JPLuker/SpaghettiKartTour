@@ -34,6 +34,10 @@ internal class TourUi(context: Context, private val host: Host) {
         fun swipeDrift()
         fun reverse(held: Boolean) {}
         fun openAchievements() {}
+        /** Opt-in race log (RaceLog.kt): share it, and add the app's own steps to it. */
+        fun shareRaceLog() {}
+        fun raceNote(note: String) {}
+        val raceDiagnostics: Boolean get() = false
         /** Space the race HUD should leave clear at each edge, in pixels of a [width]x[height] screen. */
         fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float)
         val driftButton: Boolean
@@ -69,6 +73,8 @@ internal class TourUi(context: Context, private val host: Host) {
     private val genericLayer = FrameLayout(context)
     private val genericBack = chip(context, "Back")
     private val resultsNext = AngledButtonView(context, "NEXT RACE")
+    /** Results only, and only with Race diagnostics on: top-right, clear of Back and Next Race. */
+    private val resultsShare = chip(context, "Share Race Log")
     private val resultsOptions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
     private var shownOptions = -1
     /** NEXT RACE was tapped on this results screen. */
@@ -118,17 +124,22 @@ internal class TourUi(context: Context, private val host: Host) {
         // Results: one obvious way on, and Time Trials' end menu as direct taps.
         resultsNext.setOnClickListener {
             if (state.mode == S.GRAND_PRIX) {
-                // A direct action, remembered once: the game moves on as soon as
-                // its results are ready (TourMenu.c, next_race_step). More taps do nothing.
-                if (!nextRequested) host.goal(S.GOAL_NEXT_RACE, 0)
+                // A direct action: the game moves on as soon as its results are
+                // ready (TourMenu.c, next_race_step), exactly once however often
+                // it is asked. The label says so at once, and refresh() repeats
+                // the request while the results stay up, so a request can't be
+                // lost in the bridge's single goal slot.
+                host.raceNote(if (nextRequested) "Next Race tapped again" else "Next Race tapped, cup race ${state.cupRace + 1}")
                 nextRequested = true
-                resultsNext.style = UiKit.Style.LIGHT
-                resultsNext.sub = "Loading…"
+                nextSentAt = 0L
+                sendNextRace()
             } else {
                 host.press(S.A)
             }
         }
         genericLayer.addView(resultsNext, FrameLayout.LayoutParams(dp(240), dp(64), Gravity.BOTTOM or Gravity.END))
+        resultsShare.setOnClickListener { host.shareRaceLog() }
+        genericLayer.addView(resultsShare, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
         genericLayer.addView(resultsOptions, FrameLayout.LayoutParams(dp(280), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = dp(64)
         })
@@ -227,6 +238,16 @@ internal class TourUi(context: Context, private val host: Host) {
         driftZone.registered = driftZone.reveal && next.drifting
     }
 
+    private var nextSentAt = 0L
+    /** Next Race's request, sent at most every [NEXT_RESEND_MS] while the results are up. */
+    private fun sendNextRace() {
+        val now = SystemClock.uptimeMillis()
+        if (nextSentAt != 0L && now - nextSentAt < NEXT_RESEND_MS) return
+        nextSentAt = now
+        resultsNext.style = UiKit.Style.LIGHT
+        host.goal(S.GOAL_NEXT_RACE, 0)
+    }
+
     fun itemGesture(direction: Int) = coach.itemGesture(direction)
 
     /** Achievement unlocks to announce, once each, outside races. */
@@ -255,12 +276,17 @@ internal class TourUi(context: Context, private val host: Host) {
         driftZone.visibility = visible(driving && host.driftSwipe)
         genericLayer.visibility = visible(screen == S.OTHER || screen == S.RESULTS)
         resultsNext.visibility = visible(screen == S.RESULTS && options == 0)
+        resultsShare.visibility = visible(screen == S.RESULTS && host.raceDiagnostics)
         if (screen != S.RESULTS && nextRequested) {
             nextRequested = false
             resultsNext.style = UiKit.Style.PRIMARY
-            resultsNext.sub = null
         }
-        resultsNext.label = if (next.mode == S.GRAND_PRIX && next.cupRace < 3) "NEXT RACE" else "CONTINUE"
+        if (nextRequested) sendNextRace()
+        resultsNext.label = when {
+            nextRequested -> "LOADING…"
+            next.mode == S.GRAND_PRIX && next.cupRace < 3 -> "NEXT RACE"
+            else -> "CONTINUE"
+        }
         resultsOptions.visibility = visible(options != 0)
         if (options != shownOptions || next.resultCursor != shownCursor) showOptions(options, next.resultCursor)
 
@@ -365,6 +391,7 @@ internal class TourUi(context: Context, private val host: Host) {
 
     private companion object {
         const val PAUSE_SIZE = 52
+        const val NEXT_RESEND_MS = 500L
         const val BANNER_STAGING_MS = 900L
         // Bottom-right cluster, in dp.
         const val REVERSE_W = 132

@@ -29,6 +29,9 @@ class MainActivity : SDLActivity() {
     private external fun menuAction(button: Int)
     private external fun latchDrift()
     private external fun setInputTrace(enabled: Boolean)
+    private external fun setRaceDiagnostics(enabled: Boolean)
+    private external fun raceLog(): String
+    private external fun raceNote(note: String)
     private external fun hideHudFor(frames: Int)
     private external fun achievementFacts(): IntArray
     private external fun backgroundPause()
@@ -83,6 +86,7 @@ class MainActivity : SDLActivity() {
         driving = touchRace
         captureScene()
         checkAchievements()
+        keepRaceLog()
         ui.update(state, driving)
         ui.coach(state, gesture.steer)
         send()
@@ -157,6 +161,24 @@ class MainActivity : SDLActivity() {
         setDrivingGuide(settings.drivingGuide)
         gesture.sensitivity = settings.steeringSensitivity / 100f
         setInputTrace(settings.inputTrace)
+        setRaceDiagnostics(settings.raceDiagnostics)
+    }
+
+    // ---- Race diagnostics (opt-in, RaceLog.kt) --------------------------------
+
+    private var loggedScreen = -1
+
+    /** Keeps the log on disk whenever the screen changes, so it survives the app closing. */
+    private fun keepRaceLog() {
+        if (state.screen == loggedScreen) return
+        loggedScreen = state.screen
+        if (settings.raceDiagnostics) RaceLog.save(this, runCatching { raceLog() }.getOrDefault(""))
+    }
+
+    internal fun shareRaceLog() {
+        val live = if (::settings.isInitialized && settings.raceDiagnostics) runCatching { raceLog() }.getOrDefault("") else ""
+        if (live.isNotBlank()) RaceLog.save(this, live)
+        RaceLog.share(this, RaceLog.last(this))
     }
 
     private val host = object : TourUi.Host {
@@ -194,6 +216,13 @@ class MainActivity : SDLActivity() {
             send()
         }
 
+        override fun shareRaceLog() = this@MainActivity.shareRaceLog()
+
+        override fun raceNote(note: String) {
+            if (settings.raceDiagnostics) this@MainActivity.raceNote(note)
+        }
+
+        override val raceDiagnostics get() = settings.raceDiagnostics
         override val driftButton get() = settings.driftButton
         override val driftSwipe get() = settings.driftSwipe
     }

@@ -42,6 +42,10 @@ android {
     compileSdk = 36
     ndkVersion = "30.0.15729638"
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         applicationId = "com.izzy.kart"
         minSdk = 24
@@ -49,6 +53,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         versionCode = 7
         versionName = "2.0.0"
+        // Names the exact build in a shared race log (RaceLog.kt). CI sets GITHUB_SHA.
+        buildConfigField("String", "GIT_SHA", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(10)}\"")
 
         ndk {
             abiFilters += "arm64-v8a"
