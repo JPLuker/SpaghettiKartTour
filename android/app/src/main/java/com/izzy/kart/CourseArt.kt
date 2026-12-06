@@ -32,6 +32,8 @@ internal object CourseArt {
 
     /** Set when setup begins: course art will follow extraction on the same bar. */
     @Volatile var follows = false
+    /** The game screen may take setup over mid-extraction (cleared if it can't draw off screen). */
+    @Volatile var handoff = true
 
     fun portrait(context: Context) =
         context.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT

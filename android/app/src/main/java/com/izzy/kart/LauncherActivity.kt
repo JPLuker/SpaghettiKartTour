@@ -124,7 +124,7 @@ class LauncherActivity : ComponentActivity() {
                 screen.setProgress(CourseArt.overall(state.percent))
                 // With course art to follow, the game screen carries on from here as
                 // soon as the ROM is plainly extracting (not one that fails at once).
-                if (CourseArt.follows && state.percent >= HANDOFF_PERCENT && !leaving) {
+                if (CourseArt.follows && CourseArt.handoff && state.percent >= HANDOFF_PERCENT && !leaving) {
                     leaving = true
                     startGame()
                 }

@@ -69,6 +69,13 @@ class MainActivity : SDLActivity() {
             return
         }
         beginCourseArt()
+        if (SetupJob.running && !SDLActivity.isDetached()) {
+            // Taken over mid-extraction, but the game can't draw off screen on
+            // this phone: setup's own screen finishes extraction instead.
+            CourseArt.handoff = false
+            backToSetup()
+            return
+        }
         // The game always fills the display. On a portrait screen the race
         // camera widens its view, and libultraship lays the 2D overlay (HUD,
         // titles, stock screens) out by the screen's width instead (see

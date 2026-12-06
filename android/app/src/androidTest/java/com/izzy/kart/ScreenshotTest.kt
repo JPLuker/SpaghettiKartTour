@@ -150,7 +150,8 @@ class ScreenshotTest {
                 // Setup's last step, over the game: the same setup screen, one bar.
                 ui.update(state(TourState.SCREEN to S.RACE, TourState.SCENERY to 1), false)
                 ui.setupCover(TourUi.ArtCover(SetupScreenView.STEP_ART, "Preparing course art",
-                    "Getting course pictures from your game for the title screen.\n\nCourse 3 of 6  ·  Frappe Snowland",
+                    "Getting course pictures from your game for the title screen. You can leave the app or lock the phone; " +
+                        "it carries on.\n\nCourse 3 of 6  ·  Frappe Snowland",
                     CourseArt.overallArt(CourseArt.ART_START, 0.4f)))
                 save("15_setup_course_art_$label", ui.root, w, h)
                 // Its intentional fallback when a course couldn't be pictured.
@@ -187,6 +188,11 @@ class ScreenshotTest {
                 }
                 if (!ready) android.os.SystemClock.sleep(250)
             }
+            // With course art to follow, the game screen takes setup over once
+            // extraction is under way (it must exist before the app may be in
+            // the background); this shot is of the setup screen itself.
+            val follows = CourseArt.follows
+            CourseArt.follows = false
             try {
                 SetupJob.update(SetupJob.State(SetupJob.Phase.EXTRACTING, 42))
                 // The screen follows the job from onResume (as when coming back
@@ -218,12 +224,12 @@ class ScreenshotTest {
                     }
                     shown = texts(activity.window.decorView).joinToString(" | ")
                 }
-                // With course art to follow, extraction fills the first 85% of the one bar.
                 val whole = CourseArt.overall(42)
                 assertTrue("setup screen shows Preparing: $shown", "Preparing your game" in shown && "$whole%" in shown)
                 assertTrue("no Skip anywhere in setup: $shown", "SKIP" !in shown.uppercase())
             } finally {
                 SetupJob.update(SetupJob.State(SetupJob.Phase.IDLE))
+                CourseArt.follows = follows
                 scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
             }
         }
