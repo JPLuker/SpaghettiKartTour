@@ -138,6 +138,12 @@ internal object GameSettings {
                 if (main != null) main.shareRaceLog() else RaceLog.share(it, RaceLog.last(it))
                 false
             },
+            Header("Tester updates"),
+            Link("Check for updates", "Looks for a newer tester build and, if one is offered and checks out, " +
+                "installs it over this app after Android asks you. Nothing is checked unless you tap this.") {
+                TesterUpdateDialog(it).show()
+                false
+            },
             Header("Files"),
             Link("Mods", "Import, order and turn mods on or off.") {
                 it.startActivity(android.content.Intent(it, ModsActivity::class.java))

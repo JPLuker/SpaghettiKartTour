@@ -55,6 +55,8 @@ jobs:
     - uses: actions/checkout@v4
       with:
         submodules: true
+        # The PR's own head, not GitHub's merge with main: the APK is the exact commit it names.
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
     - name: Install dependencies
       run: sudo apt-get update && sudo apt-get install -y gcc g++ git cmake ninja-build lsb-release
@@ -97,6 +99,8 @@ jobs:
     - uses: actions/checkout@v4
       with:
         submodules: true
+        # The PR's own head, not GitHub's merge with main: the APK is the exact commit it names.
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
     - name: Test Tour input, road guide and portrait HUD
       run: |
@@ -125,9 +129,18 @@ jobs:
           src/code_80005FD0.c set_places update_player_rankings func_80009258 update_player_completion \
           -- src/racing/race_logic.c func_8028EEF0 func_8028E298 func_8028EF28 update_race_position_data \
           -- src/menu_items.c func_800AC458
+        # The HUD's own copy of the rank, refreshed on every 16th frame, and the
+        # opt-in race log's place check (TourPlaceCheck.h) fed from both.
+        grep -qF 'D_80165590 = temp_t7 & 0xF;' src/code_80057C60.c
+        grep -qF 'tour_hud_place(playerHUD[PLAYER_ONE].lapCount, D_8018CF98[PLAYER_ONE],' src/port/android/TourMenu.c
+        grep -qF 'tour_place_check_step(&sPlace, hud, finished,' src/port/android/TourDiag.c
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/hud_place_engine.inc" \
+          src/code_80057C60.c func_8005C980
         gcc -std=gnu11 -O1 -Wall -Wno-unused-function -Wno-unused-variable -I"$RUNNER_TEMP" \
           android/tests/tour_gp_place_test.c -lm -o "$RUNNER_TEMP/tour-gp-place-test"
         "$RUNNER_TEMP/tour-gp-place-test"
+        gcc -std=gnu11 -Wall -Werror android/tests/tour_place_check_test.c -o "$RUNNER_TEMP/tour-place-check-test"
+        "$RUNNER_TEMP/tour-place-check-test"
         # Time Trials pause: the game's recording and ghost code, run with pauses.
         grep -qF '#define REPLAY_MASK (ALL_BUTTONS ^ (A_BUTTON | B_BUTTON | Z_TRIG | R_TRIG | L_TRIG))' src/replays.c
         grep -Pzq '#ifdef __ANDROID__\n(\s*//[^\n]*\n)+\s*if \(0\) \{\n#else\n\s*gPauseTriggered = 1;' src/racing/race_logic.c
@@ -205,6 +218,9 @@ jobs:
       if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == ''
       run: |
         cd android/
+        # Tester builds count up so a newer one updates an older one in place (TesterUpdates.kt).
+        export TOUR_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
+        export GITHUB_SHA="${{ github.event.pull_request.head.sha || github.sha }}"
         ./gradlew -Parm64Only testDebugUnitTest assembleDebug
         mv app/build/outputs/apk/debug/app-debug.apk ../spaghettikart-debug.apk
 
@@ -234,6 +250,7 @@ jobs:
         unzip -l "$apk" | grep -q 'lib/arm64-v8a/libSpaghettify.so' || (echo "No arm64-v8a game library in $apk" && exit 1)
         apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
         "$apksigner" verify --print-certs "$apk"
+        "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$apk" 2>/dev/null | head -1 || true
 
     - name: Record APK commit and checksum
       run: |

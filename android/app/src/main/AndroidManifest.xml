@@ -35,6 +35,14 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!--
+        Tester updates (Settings > Check for updates, TesterUpdates.kt): fetch a
+        signed feed and APK over HTTPS, then hand a verified APK to Android's
+        installer, which always asks the tester to confirm. Builds without a
+        feed configured never use either.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!--
         No storage permissions: the ROM is read once through the document
@@ -94,6 +102,10 @@
             android:label="@string/saves_title"
             android:screenOrientation="fullUser"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+
+        <receiver
+            android:name=".TesterInstallReceiver"
+            android:exported="false" />
 
         <service
             android:name=".SetupService"

@@ -96,6 +96,19 @@ static void func_800CA330(u32 x) { (void) x; }
 
 #include "gp_place_engine.inc"
 
+// The HUD's copy of the rank (code_80057C60.c func_8005C980, copied verbatim
+// as hud_place_engine.inc): it follows the rank only on every 16th frame
+// (func_8005C728: D_80165590 = timer & 0xF). Android's top-centre place and
+// the stock place readout show it until the last lap is done.
+static Player* gPlayerOne = gPlayers;
+static s32 D_80165590;
+static s16 D_8018CF98[8], D_8018CF50[8], gGPCurrentRaceCharacterIdByRank[8], D_80165794;
+static Player* D_8018CF28[8];
+static s32 D_8018D314, D_8018D3F4 = 1, D_8018D3E4, D_8018D3E8, D_8018D3EC, D_8018D3F8;
+static const s32 D_800E55D0[6][3] = { { 0 } };
+#include "hud_place_engine.inc"
+#include "../../src/port/android/TourPlaceCheck.h"
+
 static int failures;
 #define CHECK(c, ...) do { if (!(c)) { printf("FAIL: " __VA_ARGS__); printf("\n"); failures++; } } while (0)
 
@@ -179,6 +192,7 @@ static void race_logic(void) {
 
 int main(void) {
     int races = 0, photoFinishes = 0, outsidePhoto = 0, placeChangedAfterLine = 0, photoSettledOtherWay = 0;
+    int hudMovedAtLine = 0, hudBetterBeforeLine = 0;
     int placeCount[8] = { 0 };
     for (seed = 1; races < 20000; races++) {
         int grid[NUM_PLAYERS];
@@ -195,10 +209,27 @@ int main(void) {
         MenuItem item; memset(&item, 0, sizeof item);
         int resultsLive = 0, pointsBefore = 0, rankWhenPaid = -1;
         memset(gGPPointsByCharacterId, 0, sizeof gGPPointsByCharacterId);
+        TourPlaceCheck check;
+        tour_place_check_reset(&check);
+        int reported = 0;
+        unsigned hudTimer = (unsigned) rand_r(&seed);
+        for (int i = 0; i < NUM_PLAYERS; i++) D_8018CF98[i] = gGPCurrentRaceRankByPlayerId[i];
         for (int frame = 0; frame < 4000; frame++) {
             gCourseTimer += TRACK_TIMER_ITER;                           // process_game_tick
             for (int id = 0; id < NUM_PLAYERS; id++) update_kart(id, base[id], spread); // players
             race_logic();                                              // func_8028FCBC
+            D_80165590 = (s32) (++hudTimer & 0xF);                     // func_8005C728
+            func_8005C980();
+            {
+                // The opt-in race log's place check, fed as TourDiag.c feeds it.
+                const int finished = (gPlayers[0].type & PLAYER_CINEMATIC_MODE) != 0;
+                const int hud = tour_hud_place(gLapCountByPlayerId[0] >= 3 ? 3 : 2, D_8018CF98[0],
+                                               gGPCurrentRaceRankByPlayerId[0]) + 1;
+                if (tour_place_check_step(&check, hud, finished, gGPCurrentRaceRankByPlayerId[0] + 1,
+                                          gGPPointsByCharacterId[0], resultsLive && item.state >= 11)) {
+                    reported++;
+                }
+            }
             if (finishFrame < 0 && (gPlayers[0].type & PLAYER_CINEMATIC_MODE)) {
                 finishFrame = frame;
                 hudPlace = lineShown = gGPCurrentRaceRankByPlayerId[0];
@@ -217,6 +248,11 @@ int main(void) {
             }
         }
         if (finishFrame < 0 || item.state < 11) { CHECK(0, "race %d did not reach the results", races); continue; }
+        // One more frame: the place check reports once the results are in.
+        if (!reported && tour_place_check_step(&check, gGPCurrentRaceRankByPlayerId[0] + 1, 1,
+                                               gGPCurrentRaceRankByPlayerId[0] + 1, gGPPointsByCharacterId[0], 1)) {
+            reported++;
+        }
         int place = gGPCurrentRaceRankByPlayerId[0];
         placeCount[place]++;
         double nearest = 1e9;
@@ -231,6 +267,24 @@ int main(void) {
         int gained = gGPPointsByCharacterId[0] - pointsBefore;
         int want = place < 4 ? gGPPointRewards[place] : 0;
         CHECK(gained == want, "race %d: place %d got %d points, expected %d", races, place + 1, gained, want);
+        // The place check: one report, and it agrees with what the code did.
+        CHECK(reported == 1, "race %d: place check reported %d times", races, reported);
+        CHECK(check.resultPlace == place + 1 && check.finishPlace == lineShown + 1,
+              "race %d: place check has finish %d / results %d, game %d / %d", races, check.finishPlace,
+              check.resultPlace, lineShown + 1, place + 1);
+        CHECK(tour_place_check_gained(&check) == gained, "race %d: place check gained %d, paid %d", races,
+              tour_place_check_gained(&check), gained);
+        CHECK(tour_place_check_agrees(&check) == (lineShown == place), "race %d: place check says %s", races,
+              tour_place_check_agrees(&check) ? "agree" : "mismatch");
+        if (tour_place_check_hud_moved(&check)) {
+            hudMovedAtLine++;
+            if (check.hudBefore < check.resultPlace) hudBetterBeforeLine++;
+            if (hudMovedAtLine <= 3) {
+                char line[256];
+                tour_place_check_format(&check, line, sizeof line);
+                printf("race %d: %s\n", races, line);
+            }
+        }
         // True order from the simulated karts' exact crossing times.
         int truth = 0, close = 0;
         for (int i = 1; i < NUM_PLAYERS; i++) {
@@ -250,6 +304,9 @@ int main(void) {
            "place on screen corrected one frame after the line (photo finishes only): %d\n"
            "place differed from crossing order outside a photo finish: %d\n",
            photoFinishes, photoSettledOtherWay, placeChangedAfterLine, outsidePhoto);
+    printf("HUD place on the last frame before the line differed from the result: %d races (%d of them showed a better "
+           "place), from the HUD's 16-frame rank refresh; points always matched the result\n",
+           hudMovedAtLine, hudBetterBeforeLine);
     CHECK(outsidePhoto == 0, "game place differed from the true crossing order in %d races", outsidePhoto);
     if (failures) { printf("%d failure(s)\n", failures); return 1; }
     printf("tour_gp_place_test: place paid == points tier == final place == crossing order; the place at the line\n"

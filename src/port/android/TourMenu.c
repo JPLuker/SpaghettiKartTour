@@ -19,6 +19,7 @@
 #include <sounds.h>
 #include "TourBridge.h"
 #include "TourNextRace.h"
+#include "TourPlaceCheck.h"
 #include "TourDiag.h"
 #include "replays.h"
 #include "racing/race_logic.h"
@@ -354,6 +355,11 @@ static int results_phase(void) {
                               board ? board->state : 0, D_800DDB24 != 0, sNextRaceAdvanced);
 }
 
+// For the opt-in race log's place check (TourDiag.c).
+int android_tour_results_phase(void) {
+    return results_phase();
+}
+
 // ---- The item box (TourUi's item control) --------------------------------
 //
 // What player one can still use. A held item is currentItemCopy, but using
@@ -421,7 +427,8 @@ static void fill_standings(int* s, int screen) {
     // while the stock one would be up.
     if (screen == TOUR_SCREEN_RACE && gGamestate == RACING && gModeSelection == GRAND_PRIX && !gTourPractice &&
         !gTourScenery && D_8018D2A4 != 0 && playerHUD[PLAYER_ONE].unk_81 != 0) {
-        int rank = playerHUD[PLAYER_ONE].lapCount != 3 ? D_8018CF98[PLAYER_ONE] : gGPCurrentRaceRankByPlayerId[PLAYER_ONE];
+        int rank = tour_hud_place(playerHUD[PLAYER_ONE].lapCount, D_8018CF98[PLAYER_ONE],
+                                  gGPCurrentRaceRankByPlayerId[PLAYER_ONE]);
         if (rank >= 0 && rank < 8) s[TOUR_SLOT_PLACE] = rank + 1;
         return;
     }

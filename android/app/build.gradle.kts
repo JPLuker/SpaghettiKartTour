@@ -37,6 +37,10 @@ val stagedTorchAssets: Provider<File> = stageTorchAssets.map { it.destinationDir
 // task. Ensure the recipes exist on a clean install, including debug builds.
 tasks.named("preBuild") { dependsOn(stageTorchAssets) }
 
+/** A build setting from -P<property> or the environment; empty when neither is given. */
+fun tourSetting(property: String, env: String): String =
+    (providers.gradleProperty(property).orNull ?: System.getenv(env) ?: "").trim()
+
 android {
     namespace = "com.izzy.kart"
     compileSdk = 36
@@ -51,10 +55,20 @@ android {
         minSdk = 24
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 7
+        // Tester builds count up (CI: 1000 + the run number) so a newer one can
+        // update an older one in place; a local build stays at 7.
+        versionCode = tourSetting("tourVersionCode", "TOUR_VERSION_CODE").toIntOrNull()?.takeIf { it > 0 } ?: 7
         versionName = "2.0.0"
         // Names the exact build in a shared race log (RaceLog.kt). CI sets GITHUB_SHA.
         buildConfigField("String", "GIT_SHA", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(10)}\"")
+        // Tester updates (TesterUpdates.kt): the HTTPS feed and the public key
+        // its manifests are signed with. Both empty unless the build is given
+        // them, and then Settings > Check for updates says updates aren't set up.
+        buildConfigField("String", "TESTER_FEED_URL",
+            "\"${tourSetting("testerFeedUrl", "TOUR_TESTER_FEED_URL").filter { it.isLetterOrDigit() || it in ":/._-~%?=&+" }}\"")
+        buildConfigField("String", "TESTER_FEED_KEY",
+            "\"${tourSetting("testerFeedKey", "TOUR_TESTER_FEED_KEY").filter { it in "0123456789abcdefABCDEF" }}\"")
+        buildConfigField("String", "TESTER_CHANNEL", "\"tester\"")
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -157,6 +171,8 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("junit:junit:4.13.2")
+    // The real org.json for JVM tests (android.jar's is a stub there).
+    testImplementation("org.json:json:20240303")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")

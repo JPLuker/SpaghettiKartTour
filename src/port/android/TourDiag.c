@@ -27,6 +27,9 @@
 #include "code_80005FD0.h"
 #include "racing/race_logic.h"
 #include "TourDiag.h"
+#include "TourNextRace.h"
+#include "TourPlaceCheck.h"
+#include "code_80057C60.h"
 
 extern const char* android_tour_course_name(void); // TourMenu.c
 extern const char* android_tour_cup_name(void);
@@ -97,6 +100,19 @@ static int sPointsBefore;
 static unsigned sLapFrames, sLapThrottle;
 static float sLapSpeed, sLapStart;
 
+extern int android_tour_results_phase(void); // TourMenu.c
+extern int gTourPractice, gTourScenery;      // TourMenu.c
+
+// One finish's places and points side by side (TourPlaceCheck.h).
+static TourPlaceCheck sPlace;
+static int sPlaceActive = 0;
+
+static void place_report(void) {
+    char line[256];
+    tour_place_check_format(&sPlace, line, sizeof line);
+    android_tour_diag("%s", line);
+}
+
 static int player_points(void) {
     int c = gPlayerOne->characterId;
     return (c >= 0 && c < 8) ? gGPPointsByCharacterId[c] : -1;
@@ -107,6 +123,12 @@ void android_tour_diag_frame(int practice, uint16_t buttons) {
     if (!gTourDiagEnabled) return;
     int racing = gGamestate == RACING && gDemoMode == DEMO_MODE_INACTIVE;
     if (!racing) {
+        // Left before the results were in (quit, retry): what there was.
+        if (sPlaceActive && sPlace.phase == 1 &&
+            tour_place_check_step(&sPlace, sPlace.hudAtLine, 1, sPlace.finishPlace, player_points(), 1)) {
+            place_report();
+        }
+        sPlaceActive = 0;
         if (sWasRacing && gGotoMode == ENDING) android_tour_diag("cup over: to the cup ending");
         sWasRacing = 0;
         sLastRaceState = -1;
@@ -119,6 +141,8 @@ void android_tour_diag_frame(int practice, uint16_t buttons) {
                           mode_name(), class_name(), gIsMirrorMode ? " mirror" : "", android_tour_cup_name(),
                           gCourseIndexInCup + 1, gPlayerOne->characterId, practice ? " (practice)" : "");
         sFinished = sResultsLogged = 0;
+        tour_place_check_reset(&sPlace);
+        sPlaceActive = gModeSelection == GRAND_PRIX && !practice && !gTourScenery;
         sLastLap = -1;
         sLapFrames = sLapThrottle = 0;
         sLapSpeed = 0.0f;
@@ -157,6 +181,18 @@ void android_tour_diag_frame(int practice, uint16_t buttons) {
             android_tour_diag("  %d. %s driver %d, %s %.2fs", r + 1, id == 0 ? "YOU" : "cpu", gPlayers[id].characterId,
                               (gPlayers[id].type & PLAYER_CINEMATIC_MODE) ? "finished" : "estimated",
                               gTimePlayerLastTouchedFinishLine[id]);
+        }
+    }
+    if (sPlaceActive && gModeSelection == GRAND_PRIX) {
+        const int phase = android_tour_results_phase();
+        const int hud = tour_hud_place(playerHUD[PLAYER_ONE].lapCount, D_8018CF98[PLAYER_ONE],
+                                       gGPCurrentRaceRankByPlayerId[PLAYER_ONE]) + 1;
+        // The line itself: the finish freezes player one (PLAYER_CINEMATIC_MODE) on that frame.
+        const int finished = (gPlayerOne->type & PLAYER_CINEMATIC_MODE) != 0;
+        const int resultsIn = phase == TOUR_RESULTS_READY || phase == TOUR_RESULTS_ADVANCING || phase == TOUR_RESULTS_LOST;
+        if (tour_place_check_step(&sPlace, hud, finished, gGPCurrentRaceRankByPlayerId[PLAYER_ONE] + 1, player_points(),
+                                  resultsIn)) {
+            place_report();
         }
     }
     if (sFinished && !sResultsLogged && gModeSelection == GRAND_PRIX) {

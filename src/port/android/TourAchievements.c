@@ -15,6 +15,7 @@
 #include "save.h"
 #include "port/Game.h"
 #include "TourBridge.h"
+#include "TourDiag.h"
 #include "code_80005FD0.h"
 #include <android/log.h>
 
@@ -64,7 +65,9 @@ void android_tour_achievement_facts(int* out) {
 // (PLAYER_CINEMATIC_MODE). This logs that committed rank the moment player
 // one finishes, and the points actually added on the results screen, so a
 // device run can show whether the display, the finish order or the scoring
-// differ. It reads only; it changes nothing in the race.
+// differ. It reads only; it changes nothing in the race. Opt-in, like the
+// race log (Settings › Data › Bug reports), which also carries the one-line
+// place check for each finish (TourPlaceCheck.h).
 
 static int sTraceRace = -1;      // gCourseIndexInCup of the race being traced
 static int sTraceFinished = 0;   // player one's finish has been logged
@@ -77,7 +80,7 @@ static int player_points(void) {
 }
 
 void android_tour_result_trace(void) {
-    if (gGamestate != RACING || gModeSelection != GRAND_PRIX || gTourPractice) {
+    if (!gTourDiagEnabled || gGamestate != RACING || gModeSelection != GRAND_PRIX || gTourPractice) {
         sTraceRace = -1;
         return;
     }

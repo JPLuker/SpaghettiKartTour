@@ -1,0 +1,74 @@
+package com.izzy.kart
+
+import android.os.SystemClock
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * Tester updates on a real Android: what PackageManager reports for this app
+ * and for APK files (the facts TesterUpdates.checkApk judges), and the
+ * Settings dialog failing closed in a build with no feed. Android's install
+ * confirmation itself needs a real update and a person: Pixel checklist.
+ */
+@RunWith(AndroidJUnit4::class)
+class TesterInstallTest {
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val debugSigner = "6780caa63625977c27f0ede9713a721d009d2822c5e24b0aaf3d889cea2504ec"
+
+    @Test fun thisAppAndItsOwnApkAreReadTheSameWay() {
+        val installed = TesterInstall.installed(context)
+        assertNotNull(installed)
+        assertEquals(context.packageName, installed!!.packageName)
+        assertEquals("review builds are signed with the repository's debug key", debugSigner, installed.signer)
+        assertEquals(BuildConfig.VERSION_CODE.toLong(), installed.versionCode)
+
+        val own = File(context.applicationInfo.sourceDir)
+        val facts = TesterInstall.inspect(context, own)
+        assertNotNull(facts)
+        assertEquals(context.packageName, facts!!.packageName)
+        assertEquals(installed.versionCode, facts.versionCode)
+        assertEquals(setOf(debugSigner), facts.signers)
+
+        // The installed build offered again, with a matching checksum: not newer, so refused.
+        val sha = own.inputStream().use { TesterUpdates.sha256(it) }
+        val m = TesterUpdates.Manifest("tester", context.packageName, installed.versionCode, "", "", "https://x.invalid/a.apk",
+            own.length(), sha, debugSigner, emptyList(), "")
+        assertNotNull(TesterUpdates.checkApk(m, installed, sha, facts))
+        assertTrue(TesterUpdates.decide(TesterUpdates.Config("https://x.invalid/f", "00", "tester"), installed, m)
+            is TesterUpdates.Check.UpToDate)
+    }
+
+    @Test fun anotherAppsApkIsRefused() {
+        val installed = TesterInstall.installed(context)!!
+        // The test APK: another package, same debug key.
+        val testApk = File(InstrumentationRegistry.getInstrumentation().context.applicationInfo.sourceDir)
+        val facts = TesterInstall.inspect(context, testApk)
+        assertNotNull(facts)
+        val sha = testApk.inputStream().use { TesterUpdates.sha256(it) }
+        val m = TesterUpdates.Manifest("tester", context.packageName, installed.versionCode + 1, "", "",
+            "https://x.invalid/a.apk", testApk.length(), sha, debugSigner, emptyList(), "")
+        assertNotNull(TesterUpdates.checkApk(m, installed, sha, facts))
+        // A file that isn't an APK at all.
+        val junk = File(context.cacheDir, "not-an-apk.apk").apply { writeBytes(ByteArray(4096) { 7 }) }
+        assertNull(TesterInstall.inspect(context, junk))
+        junk.delete()
+    }
+
+    @Test fun settingsCheckFailsClosedWithoutAFeed() {
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            var dialog: TesterUpdateDialog? = null
+            scenario.onActivity { dialog = TesterUpdateDialog(it).also { d -> d.show() } }
+            val deadline = SystemClock.uptimeMillis() + 10_000
+            while ("aren't set up" !in dialog!!.message && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(100)
+            assertTrue("dialog says updates aren't set up: ${dialog!!.message}", "aren't set up" in dialog!!.message)
+        }
+    }
+}
