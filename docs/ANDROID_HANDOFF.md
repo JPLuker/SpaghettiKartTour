@@ -3,6 +3,63 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Step 2 consolidated review (2026-12-06, evening): status of every item
+
+Reconciled from `b6b983e` against the code and tests. There are no open GitHub issues; the open
+items are the ones in this handoff. These notes win over older sections below.
+
+- **Implemented** means in the code at this head.
+- **Automated** means a test in CI checks it: host tests run the game's own code, emulator tests
+  run the Android layer. **No automated test uses real game data**, since CI has no ROM.
+- **Pixel** means it can only be confirmed on the device with a ROM.
+
+| Item | Implemented | Automated | Pixel |
+|---|---|---|---|
+| Course art in the background and with the phone locked; one notification; same job on return | yes: off-screen game (SDLActivity detached), `TourCapture.cpp`, `SetupJob.ART` | `OffscreenArtTest` (frames flow with the screen off, read before the swap, stored upright), `SceneryPassTest`, setup screenshots | first run with Home and lock; the slideshow is sharp before any race and after Back/relaunch (a fallback is a fail) |
+| Upgrade prepares only missing art, then the title waits for Play | yes: `CourseArt.missing`, `SceneryPass` | `SceneryPassTest` | over-install on the Pixel |
+| GP results: Next Race only when ready, one advance per tap | yes: `next_race_*`, `ResultsView` | `tour_next_race_engine_test` (5200 runs of the real `func_800AC458`), `ResultsTest.nextRaceOnlyWhenOneTapMovesOn` | a full four-race cup |
+| Lost race: native Retry / Quit Cup, no stale race visuals behind menus | yes: `GOAL_RESULT_OPTION`, menu cover | `ResultsTest.lostGrandPrixRaceOffersRetryAndQuitCup`, `MenuFallbackTest` | lose a race and use both |
+| Finish-place report (apparent 1st paid as 2nd) | diagnostics only, no behaviour change: see below | `tour_gp_place_test`, `tour_place_check_test` | one cup with Race diagnostics on, then share the log |
+| HUD, portrait and landscape: place at top, minimap left | yes | `HudRowTest.rowFitsAndMinimapIsLeft`, `tour_minimap_test`, `LandscapeFitTest` | spacing with the real HUD |
+| Separate Item, Drift and Reverse; item box kept through the last shell; directional taps and swipes independent of steering | yes: `ItemBoxView`, `ItemGesture`, `tour_usable_item` | `ItemBoxTest` (two fingers, both orientations), `ItemGestureTest`, `TourGestureTest`, screenshots `07c_*` | triple shells and a banana bunch until empty |
+| Drift ends when its finger lifts, even while steering | yes: `HudControlView` | `RaceHudTest.driftEndsWithItsOwnFingerWhileSteeringContinues`, `tour_pad_test` | reported fine on the Pixel (2026-12-04) |
+| Pre-race course intro | yes: stock intro restored | `tour_course_intro_test`, `IntroBannerTest` | how it looks over the 3D view |
+| REV from the first light, no timing hint; normal rocket start and spin-out | yes: `gTourCountdownLights` | `tour_countdown_test` (real Lakitu timers), `RevButtonTest`, `tour_pad_test` | rocket-start feel |
+| Auto-accelerate only after GO; pause before GO | yes | `tour_pad_test`; the pause check runs in `RACE_SETUP`/`STAGING` | yes |
+| Driver and cup menus: no weight labels, one cup name, clear preview, four tracks in title case, Start Cup with no subtitle | yes | `ClassicMenuTest.driverAndCupButtonsCarryNoWeightOrSubtitle` (new), `CourseNamesTest`, `LandscapeFitTest`, screenshots `03_*`, `04_*`, `14_*`–`16_*` | the preview with real game data |
+| Preserved: over-install, saves, opt-in diagnostics, Time Trials ghost after a pause, 50/100/150cc | unchanged | `tour_tt_pause_test` (3000 runs of the real replay code), `AchievementPersistenceTest`, `SettingsCatalogTest` | over-install keeps saves; a ghost saved after a pause |
+| Tester updates (Settings › Check for updates) | yes, fail closed: see `docs/TESTER_UPDATES.md` | `TesterUpdatesTest` (JVM, local fixtures), `TesterInstallTest` (emulator) | blocked on the feed key and hosting decisions |
+
+**Finish-place report.** It hasn't been reproduced with game data, so no fix is claimed. What
+the code shows:
+
+- **One code-level way the screen and the result can differ.** The place the HUD shows during
+  the race is the HUD's own copy of the rank. Stock MK64 refreshes that copy only on every 16th
+  frame (`func_8005C980` with `D_80165590 = timer & 0xF`). Once the last lap is done, it shows
+  the real rank (`tour_hud_place`). So in a close finish the HUD can show a better place for up
+  to about a quarter of a second, then change at the line.
+- **How often, in simulation.** `tour_gp_place_test` now runs that refresh too. Over 20,000
+  simulated Grands Prix, the HUD place on the last frame before the line differed from the
+  result in 785 races, 453 of them showing a better place.
+- **Points never disagreed with the result.** It is the leading explanation, unconfirmed.
+- **New opt-in diagnostic.** With Race diagnostics on, the race log gets one line per Grand Prix
+  finish:
+  `place check: HUD a before the line, b at the line, c after; finish d; results e; points x -> y (+n = place p): agree|MISMATCH`.
+  It ends with "(HUD place changed at the line)" when the HUD moved. The `TourResult` logcat
+  trace is now opt-in under the same setting.
+- **Tests.** `tour_place_check_test` covers the line's rules: stale HUD, points paid for another
+  place, place moving after the line, a lost race, and no report before the results.
+  `tour_gp_place_test` feeds it from the real ranking code and checks that it agrees with what
+  the code did in every race.
+- **What isn't changed.** The HUD keeps the stock refresh. Showing the live rank on the last lap
+  is a one-line change to `tour_hud_place`, but it would show MK64's own rank flicker in close
+  packs. Make it only if the device log shows the HUD-moved pattern.
+
+**CI builds the PR head itself.** It used to build GitHub's merge of the PR with main.
+`origin/main` has nothing that `tour-controls` lacks, so earlier APKs had the same content.
+Tester builds are numbered `1000 + run number`, so they install over the older versionCode-7
+builds as an ordinary upgrade.
+
 ## Step 2 round: course art in the background (2026-12-06)
 
 Started from `a809d97`. These notes win over older sections below.

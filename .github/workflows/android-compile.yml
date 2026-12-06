@@ -222,6 +222,12 @@ jobs:
         export TOUR_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
         export GITHUB_SHA="${{ github.event.pull_request.head.sha || github.sha }}"
         ./gradlew -Parm64Only testDebugUnitTest assembleDebug
+        python3 - <<'PY'
+        import glob, xml.etree.ElementTree as ET
+        for f in sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml")):
+            s = ET.parse(f).getroot()
+            print(f"JVM {s.get('name')}: {s.get('tests')} tests, {s.get('failures')} failed, {s.get('skipped')} skipped")
+        PY
         mv app/build/outputs/apk/debug/app-debug.apk ../spaghettikart-debug.apk
 
     - name: Build Release APK
@@ -250,7 +256,7 @@ jobs:
         unzip -l "$apk" | grep -q 'lib/arm64-v8a/libSpaghettify.so' || (echo "No arm64-v8a game library in $apk" && exit 1)
         apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
         "$apksigner" verify --print-certs "$apk"
-        "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$apk" 2>/dev/null | head -1 || true
+        "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2" dump badging "$apk" | head -1
 
     - name: Record APK commit and checksum
       run: |

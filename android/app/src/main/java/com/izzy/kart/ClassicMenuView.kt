@@ -52,6 +52,9 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
     /** The tappable areas from the last draw, in draw order (for tests). */
     internal fun hitTargets(): List<RectF> = targets.map { RectF(it.first) }
 
+    /** Every button drawn last frame: label and second line (for tests). */
+    internal val drawnButtons = mutableListOf<Pair<String, String?>>()
+
     fun show(next: TourState, cupNames: Array<String>, trackNames: Array<String>, safe: android.graphics.Rect) {
         if (next.screen != lastScreen) {
             pickedMode = -1
@@ -136,6 +139,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
     private fun button(rect: RectF, label: String, style: UiKit.Style, sub: String? = null,
                        align: Paint.Align = Paint.Align.LEFT, canvas: Canvas, action: (() -> Unit)?) {
         val pressed = action != null && isPressedNext()
+        drawnButtons += label to sub
         val area = kit.angledButton(canvas, rect, label, style, pressed, sub, align)
         if (action != null) target(area, action)
     }
@@ -173,6 +177,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
 
     override fun onDraw(canvas: Canvas) {
         targets.clear()
+        drawnButtons.clear()
         // Every menu screen owns the whole display: an opaque base first, so
         // whatever the engine is still rendering underneath (its stock menus)
         // can never show through, even if a backdrop draws partly or not at all.

@@ -132,6 +132,31 @@ class ClassicMenuTest {
         }
     }
 
+    /** Step 2 menus: GO names only the driver (no weight class); Start Cup has no second line. */
+    @Test fun driverAndCupButtonsCarryNoWeightOrSubtitle() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            for ((width, height) in listOf(1080 to 2400, 2400 to 1080)) {
+                val view = ClassicMenuView(context, host)
+                for (driver in 1..8) {
+                    view.show(state(TourState.SCREEN to S.DRIVER, TourState.STEP to S.DRIVER_GRID,
+                        TourState.GRID_CURSOR to driver), emptyArray(), emptyArray(), Rect())
+                    layout(view, width, height)
+                    val go = view.drawnButtons.single { it.first == "GO" }
+                    assertEquals("GO names the driver only", S.DRIVERS[driver - 1], go.second)
+                    val words = view.drawnButtons.joinToString(" ") { "${it.first} ${it.second}" }.lowercase()
+                    assertTrue("no weight class: $words", listOf("weight", "light", "medium", "middle", "heavy").none { it in words })
+                }
+                view.show(state(TourState.SCREEN to S.COURSE_MENU, TourState.STEP to S.COURSE_CUP, TourState.MODE to S.GRAND_PRIX,
+                    TourState.CUP_COUNT to 4), arrayOf("Mushroom Cup", "Flower Cup", "Star Cup", "Special Cup"),
+                    arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert"), Rect())
+                layout(view, width, height)
+                val start = view.drawnButtons.single { it.first == "START CUP" }
+                assertEquals("Start Cup has no subtitle", null, start.second)
+            }
+        }
+    }
+
     @Test fun driverGoStartsTheCourseScreenDirectly() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
