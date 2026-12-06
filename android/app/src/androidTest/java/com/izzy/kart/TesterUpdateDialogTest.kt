@@ -92,10 +92,13 @@ class TesterUpdateDialogTest {
             scenario.onActivity { dialog = TesterUpdateDialog(it, f.deps).also { d -> d.show() } }
             waitFor("the offer") { dialog!!.positiveLabel == "DOWNLOAD AND INSTALL" }
             main { dialog!!.pressPositive() }
-            waitFor("the install") { f.installs.isNotEmpty() }
+            waitFor("the install") { f.installs.isNotEmpty() && dialog!!.attempt.session == 77 }
             assertEquals(listOf(sha), f.installs.toList())
+            assertTrue("the session stays while the dialog is open", f.forgotten.isEmpty())
             main { dialog!!.dismiss() }
-            assertEquals("its session is dropped on close", listOf(77), f.forgotten.toList())
+            waitFor("the session to be dropped") { f.forgotten.isNotEmpty() }
+            SystemClock.sleep(300)
+            assertEquals("its session is dropped on close, once", listOf(77), f.forgotten.toList())
         }
     }
 

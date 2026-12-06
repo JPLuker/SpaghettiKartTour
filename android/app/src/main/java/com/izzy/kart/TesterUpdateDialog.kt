@@ -56,6 +56,7 @@ internal class TesterUpdateDialog(private val activity: Activity, private val de
         val cancelled = AtomicBoolean(false)
         @Volatile var session = -1
         @Volatile var worker: Thread? = null
+        val forgotten = AtomicBoolean(false)
     }
 
     private class Cancelled : IOException("Closed.")
@@ -107,11 +108,16 @@ internal class TesterUpdateDialog(private val activity: Activity, private val de
     private fun close() {
         if (!attempt.cancelled.compareAndSet(false, true)) return
         activity.application.unregisterActivityLifecycleCallbacks(lifecycle)
-        val session = attempt.session
-        if (session >= 0) deps.forget(session)
+        forgetSession()
         attempt.worker?.interrupt()
         // A running worker deletes the folder when it stops; with none running, do it now.
         if (attempt.worker?.isAlive != true) finishAttempt()
+    }
+
+    /** Once, whichever comes last: the dialog closing or the session being created. */
+    private fun forgetSession() {
+        val session = attempt.session
+        if (session >= 0 && attempt.cancelled.get() && attempt.forgotten.compareAndSet(false, true)) deps.forget(session)
     }
 
     private fun finishAttempt() {
@@ -277,6 +283,8 @@ internal class TesterUpdateDialog(private val activity: Activity, private val de
                 if (!done) say("Confirm the update on Android's screen.") else say(text ?: "Done.")
                 if (done) apk.delete()
             }
+            // Closed while the session was being made: drop it now.
+            forgetSession()
         }.onFailure {
             apk.delete()
             ui { say("Android couldn't start the install: ${it.message}") }

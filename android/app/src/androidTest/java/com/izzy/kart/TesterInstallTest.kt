@@ -39,10 +39,10 @@ class TesterInstallTest {
 
         // The installed build offered again, with a matching checksum: not newer, so refused.
         val sha = own.inputStream().use { TesterUpdates.sha256(it) }
-        val m = TesterUpdates.Manifest("tester", context.packageName, installed.versionCode, "", "", "https://x.invalid/a.apk",
+        val m = TesterUpdates.Manifest("tester", context.packageName, installed.versionCode, "", "", GitHubAccess.ASSET_PREFIX + "1",
             own.length(), sha, debugSigner, emptyList(), "")
         assertNotNull(TesterUpdates.checkApk(m, installed, sha, facts))
-        assertTrue(TesterUpdates.decide(TesterUpdates.Config("https://x.invalid/f", "00", "tester"), installed, m)
+        assertTrue(TesterUpdates.decide(TesterUpdates.Config(GitHubAccess.FEED_URL, "00", "tester"), installed, m)
             is TesterUpdates.Check.UpToDate)
     }
 
@@ -54,7 +54,7 @@ class TesterInstallTest {
         assertNotNull(facts)
         val sha = testApk.inputStream().use { TesterUpdates.sha256(it) }
         val m = TesterUpdates.Manifest("tester", context.packageName, installed.versionCode + 1, "", "",
-            "https://x.invalid/a.apk", testApk.length(), sha, debugSigner, emptyList(), "")
+            GitHubAccess.ASSET_PREFIX + "1", testApk.length(), sha, debugSigner, emptyList(), "")
         assertNotNull(TesterUpdates.checkApk(m, installed, sha, facts))
         // A file that isn't an APK at all.
         val junk = File(context.cacheDir, "not-an-apk.apk").apply { writeBytes(ByteArray(4096) { 7 }) }
