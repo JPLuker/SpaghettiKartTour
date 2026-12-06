@@ -3,6 +3,101 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Step 2 round: course art in the background (2026-12-06)
+
+Started from `a809d97`. These notes win over older sections below.
+
+**The review blocker, fixed in code (not yet on a device).** Course art used to come from
+`PixelCopy` of the visible game surface, so it stopped whenever the app left the screen. Now:
+
+- **Off-screen game.** While setup's course-art step runs, the game draws to an app-owned
+  surface instead of the SurfaceView (`OffscreenSurface.kt`; SDLActivity "detached" mode in
+  `SDLActivity.java` / `SDLSurface.java`). The activity's pause, resume, focus and surface events
+  don't reach the game in this mode, so it keeps running in the background and with the phone
+  locked. `OffscreenSurface` consumes each frame (SurfaceTexture on its own thread and GL context),
+  whatever pixel format SDL picked, so the game never waits for a buffer.
+- **Pictures read inside the game.** `TourCapture.cpp` reads the finished frame on the game
+  thread just before the swap (`SDL_GL_SwapWindow` is wrapped at link time:
+  `-Wl,--wrap=SDL_GL_SwapWindow` in `CMakeLists.txt`, Android only). `SceneStore.save` flips it
+  upright and stores it in its own orientation. The same path serves the normal in-race grid
+  capture, so `PixelCopy` is gone. The app's own views can never be in a picture.
+- **One job, one notification.** `SetupJob` has a new `ART` phase. After extraction,
+  `SetupService` stays in the foreground with its wake lock and posts the real art percentage
+  (`SetupJob.artProgress`) until the game reports done (`SetupJob.artDone`). An upgrade with the
+  game already extracted starts the same service in art-only mode (`SetupService.startArt`).
+  Limits: 6 minutes; the step ends if the game screen is gone for 10 s.
+- **Handoff.** Android won't let a background app open a screen. So, with art to follow,
+  `LauncherActivity` hands setup to `MainActivity` as soon as extraction is plainly under way
+  (2%). `MainActivity` shows extraction on the same setup screen and starts the game off screen
+  the moment the files are ready, even if the app is away by then. If the player leaves within
+  the first seconds of extraction, the art waits for them (the service ends the ART phase with a
+  message after 10 s with no game screen).
+- **Back on screen.** When the art is done and the app is in front, the game is paused, the app
+  waits until no frame has been drawn for 300 ms, and `SDLActivity.attach()` moves it onto the
+  SurfaceView with SDL's own lost-surface steps. It then sits on the title and waits for Play. Away
+  from the app after the art, the game stays paused off screen until the player returns.
+- **Muted.** `gTourArtMute` keeps the game silent for the whole step, including the title and
+  menus between runs.
+- **Fallback.** If the off-screen surface can't be made, the art runs on screen as before and
+  waits while the app is away; a mid-extraction handoff goes back to setup's own screen.
+
+**Tests without game data (emulator, CI):** `OffscreenArtTest`:
+- 180 frames drawn into the off-screen surface with the screen off (`KEYCODE_SLEEP`), with a
+  read before each swap matching what was drawn;
+- a read frame stored upright as the portrait file.
+
+The ScreenshotTest setup shot now pins `CourseArt.follows` off, so it stays on the launcher's
+screen.
+
+**Not tested with game data:** the game starting off screen, the course runs, the pictures, the
+move back onto the screen, and the slideshow. None of this can run in CI. It is the first part
+of the Pixel checklist.
+
+**Built and tested:** code `4e2a7fb411368e8a19055981939d29a0d832e08a`.
+[Android Build run 47690017920](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47690017920) is green:
+- 38/38 emulator tests on the Pixel 7 profile, API 34;
+- host tests: `tour_pad_test`, Next Race, GP place, TT pause, course intro, countdown, minimap;
+- JVM unit tests.
+
+Signed ARM64 debug APK: artifact `spaghetti-kart-debug-apk`
+([16005630412](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47690017920/artifacts/16005630412)),
+SHA-256 `388c02c0950bace401ad22588edb9b439ccb5623c62e4f9a5e05434e55d1b0f8`. It uses the same
+debug cert (`6780caa6…2504ec`), so it installs over the last build.
+
+Desktop: MacOS Validation and Linux Debug/Release passed. Linux Docker x86 failed to clone
+`dr_libs` (a DNS error on the runner, the same as on earlier rounds), not a code failure. The
+screenshots in `docs/android-screenshots/` are from this run.
+
+**Pixel checklist for this build** (turn on Settings › Data › Bug reports first, so the race log
+records the course-art notes):
+1. **First run** (clear the app's data, or a fresh install). Pick the ROM, then press Home within
+   a minute, then lock the phone. The notification keeps counting through "Preparing your game"
+   and "Preparing course art" to 100%. Unlock and open the app: it's on the title, waiting for
+   Play, with no Ready or setup screen stuck over it.
+2. **Slideshow before any race:** the title's scenes are sharp, full-bleed course pictures with no
+   HUD. The brand background or a framed small picture counts as a fail. Back out, then relaunch:
+   still the same pictures.
+3. **Upgrade:** install over the last build with the ROM kept. Only the missing art is made, and it
+   lands on the title. If nothing is missing, it goes straight to the title.
+4. **A full GP:** Next Race appears only when the points are in and advances once per tap. Then
+   lose a race: Retry and Quit Cup are the game's own, with no stale race picture behind the menus.
+5. **HUD in both orientations:** place at the top and the minimap on the left. Item, Drift and
+   Reverse each work on their own. Triple shells keep the item box until the last one. A
+   directional item tap or swipe works while steering. Drift ends when its finger lifts, even
+   while steering.
+6. **Race start:** course intro, then REV from the first light with no hint. The rocket start and
+   spin-out work. No speed before GO, and Pause works before GO.
+7. **Driver and cup menus:** no weight label; the cup name shown once; a clear preview; four
+   course names in title case; START CUP with no subtitle.
+8. **Unchanged:** over-install keeps saves, the TT ghost is still saved after a pause, and
+   50/100/150cc are all there.
+
+**Rest of Step 2: no new code this round.** Next Race, results Retry/Quit, the HUD layouts and
+items, intro/REV and the driver/cup menus are as described for `993ca88`, `b1e0fc1`, `775f71a`
+and `a809d97` below. All still need the device. The finish-place report stays **unverified**:
+it can't be reproduced without game data, and `tour_gp_place_test` still finds no way for the
+code to show one place and pay another.
+
 ## Pixel playtest handoff on `993ca88` (2026-12-04, late night)
 
 Tested build: `993ca88b5dfa98215393e8c0ea3ab0e71ed2307b`. These notes win over older sections below.
