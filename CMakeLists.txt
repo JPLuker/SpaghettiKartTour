@@ -130,6 +130,10 @@ if(ANDROID)
   # SDLActivity dlopen()s the game as a shared library and calls SDL_main in it,
   # so there is no executable to produce.
   add_library(${PROJECT_NAME} SHARED ${ALL_FILES})
+  # Course art (src/port/android/TourCapture.cpp) reads each finished frame
+  # just before libultraship swaps it, on screen or off.
+  target_link_options(${PROJECT_NAME} PRIVATE "-Wl,--wrap=SDL_GL_SwapWindow")
+  target_link_libraries(${PROJECT_NAME} PRIVATE GLESv3 EGL)
 else()
   add_executable(${PROJECT_NAME} ${ALL_FILES})
 endif()

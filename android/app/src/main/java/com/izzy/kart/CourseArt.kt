@@ -2,20 +2,17 @@ package com.izzy.kart
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
-import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
 /**
  * Setup's "Preparing course art" step, the bookkeeping around SceneryPass:
  * whether the title still needs course pictures, how setup's one progress
- * bar is shared between extraction and course art, attempts and failures
- * (kept, and written to the race log when it is on), and the setup
- * notification while the art is prepared.
+ * bar is shared between extraction and course art, and attempts and
+ * failures (kept, and written to the race log when it is on). The
+ * notification is setup's own (SetupService, phase ART).
  *
  * An install upgraded from an older build that already has a valid ROM and
  * extracted game but no course art does only this step (LauncherActivity
@@ -98,30 +95,6 @@ internal object CourseArt {
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Game setup", NotificationManager.IMPORTANCE_LOW)
                 .apply { description = "Progress while the game is extracted from your ROM." })
         }
-    }
-
-    /**
-     * Setup's notification (the same one extraction used) while the course art
-     * is prepared. The pictures come from the game itself, which only runs
-     * with the app open: in the background it says so honestly instead of
-     * pretending to carry on.
-     */
-    fun notify(context: Context, percent: Int, paused: Boolean) {
-        channel(context)
-        val open = PendingIntent.getActivity(context, 1,
-            Intent(context, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(context, CHANNEL)
-            .setContentIntent(open)
-            .setOnlyAlertOnce(true)
-            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("Preparing course art · $percent%")
-            .setContentText(if (paused) "Paused: open the game to finish" else "Getting course pictures for the title")
-            .setProgress(100, percent, false)
-            .setOngoing(!paused)
-            .build()
-        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, n) }
     }
 
     fun clearNotification(context: Context) {

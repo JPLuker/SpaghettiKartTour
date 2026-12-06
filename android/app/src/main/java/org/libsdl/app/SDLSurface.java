@@ -84,7 +84,9 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
         Log.v("SDL", "surfaceCreated()");
-        SDLActivity.onNativeSurfaceCreated();
+        if (!SDLActivity.isDetached()) {
+            SDLActivity.onNativeSurfaceCreated();
+        }
     }
 
     // Called when we lose the surface
@@ -97,7 +99,9 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
         SDLActivity.handleNativeState();
 
         mIsSurfaceReady = false;
-        SDLActivity.onNativeSurfaceDestroyed();
+        if (!SDLActivity.isDetached()) {
+            SDLActivity.onNativeSurfaceDestroyed();
+        }
     }
 
     // Called when the surface is resized
@@ -112,6 +116,11 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
 
         mWidth = width;
         mHeight = height;
+        if (SDLActivity.isDetached()) {
+            // The game draws off screen; this surface is only remembered for attach().
+            mIsSurfaceReady = true;
+            return;
+        }
         int nDeviceWidth = width;
         int nDeviceHeight = height;
         try
@@ -185,6 +194,25 @@ public class SDLSurface extends SurfaceView implements SurfaceHolder.Callback,
 
         SDLActivity.mNextNativeState = SDLActivity.NativeState.RESUMED;
         SDLActivity.handleNativeState();
+    }
+
+    /** SpaghettiKartTour: tells SDL this surface's size again (SDLActivity.attach). */
+    void sendSizeToNative() {
+        int width = (int) mWidth;
+        int height = (int) mHeight;
+        int nDeviceWidth = width;
+        int nDeviceHeight = height;
+        try {
+            if (Build.VERSION.SDK_INT >= 17) {
+                DisplayMetrics realMetrics = new DisplayMetrics();
+                mDisplay.getRealMetrics(realMetrics);
+                nDeviceWidth = realMetrics.widthPixels;
+                nDeviceHeight = realMetrics.heightPixels;
+            }
+        } catch (Exception ignored) {
+        }
+        SDLActivity.nativeSetScreenResolution(width, height, nDeviceWidth, nDeviceHeight, mDisplay.getRefreshRate());
+        SDLActivity.onNativeResize();
     }
 
     // Key events

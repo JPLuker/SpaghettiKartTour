@@ -58,6 +58,11 @@ extern int gTourDrivingGuide; // TourGuide.c
 // Course art (SceneryPass.kt): a muted Time Trials run to the starting grid
 // that saves nothing and is quit as soon as the app has its picture.
 int gTourScenery = 0;
+// Set by the app for the whole of setup's course-art step (MainActivity): the
+// title and menus between the runs make no sound either, which matters when
+// it carries on in the background or with the phone locked.
+int gTourArtMute = 0;
+static int sArtMuted = 0;
 
 // Starting lights shown so far this race (Lakitu.cpp): 1 and 2 red, 3 green.
 int gTourCountdownLights = 0;
@@ -850,6 +855,15 @@ void android_tour_frame(void) {
     // the race): the menus' sound comes back as the player set it.
     if (gTourScenery && gGamestate != RACING && gMenuSelection != COURSE_SELECT_MENU) {
         gTourScenery = 0;
+        android_tour_apply_volumes();
+    }
+    if (gTourArtMute) {
+        audio_set_player_volume(SEQ_PLAYER_LEVEL, 0.0f);
+        audio_set_player_volume(SEQ_PLAYER_ENV, 0.0f);
+        audio_set_player_volume(SEQ_PLAYER_SFX, 0.0f);
+        sArtMuted = 1;
+    } else if (sArtMuted) {
+        sArtMuted = 0;
         android_tour_apply_volumes();
     }
     if (gGamestate != RACING) gTourCountdownLights = 0;

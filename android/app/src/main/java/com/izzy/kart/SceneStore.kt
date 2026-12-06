@@ -5,8 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.HandlerThread
-import android.view.PixelCopy
-import android.view.SurfaceView
 import java.io.File
 import java.io.FileOutputStream
 
@@ -82,32 +80,32 @@ internal class SceneStore private constructor(context: Context) {
     fun captured(): Set<String> = dir.list().orEmpty().mapNotNull { it.substringBefore('_').takeIf { k -> k.isNotEmpty() } }.toSet()
 
     /**
-     * Copies [surface] now and stores it for [course]. The caller has already
-     * asked the game to hide its HUD for these frames.
+     * Stores a frame the game read for [course] (TourCapture.cpp): [rgba] is
+     * [width] x [height] RGBA rows, bottom row first as GL reads them. The
+     * orientation is the frame's own. Decoding, the blank check and the file
+     * write happen on the worker thread; [done] is called there with the result.
      */
-    fun capture(surface: SurfaceView, course: String, portrait: Boolean, stillWanted: () -> Boolean = { true },
-                done: (Boolean) -> Unit) {
-        val w = surface.width
-        val h = surface.height
-        if (w <= 0 || h <= 0 || course.isBlank()) return done(false)
-        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        PixelCopy.request(surface, bitmap, { result ->
-            // A copy that lands after the race has moved on (countdown over,
-            // quit, next screen) may hold the HUD or another screen: drop it.
-            val ok = result == PixelCopy.SUCCESS && stillWanted() && !blank(bitmap)
-            if (ok) {
-                worker.post {
-                    val f = file(course, portrait)
-                    val tmp = File(f.path + ".part")
-                    runCatching {
-                        FileOutputStream(tmp).use { bitmap.compress(webp(), 88, it) }
-                        tmp.renameTo(f)
-                    }
-                    synchronized(cache) { cache.remove(f.name) }
-                }
-            }
+    fun save(rgba: ByteArray, width: Int, height: Int, course: String, done: (Boolean) -> Unit = {}) {
+        if (width <= 0 || height <= 0 || course.isBlank() || rgba.size < width * height * 4) return done(false)
+        worker.post {
+            val ok = runCatching {
+                val raw = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                raw.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(rgba, 0, width * height * 4))
+                // GL's rows run bottom-up; the game's frame has no transparency.
+                val flip = android.graphics.Matrix().apply { preScale(1f, -1f) }
+                val bitmap = Bitmap.createBitmap(raw, 0, 0, width, height, flip, false)
+                raw.recycle()
+                bitmap.setHasAlpha(false)
+                if (blank(bitmap)) return@runCatching false
+                val f = file(course, height > width)
+                val tmp = File(f.path + ".part")
+                FileOutputStream(tmp).use { bitmap.compress(webp(), 90, it) }
+                check(tmp.renameTo(f))
+                synchronized(cache) { cache.remove(f.name) }
+                true
+            }.getOrDefault(false)
             done(ok)
-        }, worker)
+        }
     }
 
     /** A black or single-colour frame (fade, loading) isn't worth keeping. */

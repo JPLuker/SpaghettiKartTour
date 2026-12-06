@@ -22,7 +22,10 @@ import kotlin.concurrent.thread
  * locked, and reopening this screen shows where it is instead of starting it
  * again. The steps are named on screen (SetupScreenView): Checking ROM,
  * Preparing, Course art, Ready. Course art is made by the game itself, so
- * MainActivity carries on with the same screen over the game (CourseArt).
+ * once extraction is really under way MainActivity takes over the same
+ * screen (it has to exist before the app may be in the background, because
+ * Android doesn't let a background app open a screen): it shows the rest of
+ * extraction, then starts the game off screen for the art (CourseArt).
  *
  * Nothing about the game is shipped in the APK: the ROM stays on the device and
  * the extraction runs here, on demand.
@@ -79,7 +82,7 @@ class LauncherActivity : ComponentActivity() {
         show(Step.BUSY, "Getting ready", getString(R.string.launcher_preparing))
         thread(name = "mk64-prepare") {
             // A running job owns the files; don't touch them under it.
-            val stagingError = if (SetupJob.running) null else GameAssets.stageBundledAssets(this)
+            val stagingError = if (SetupJob.busy) null else GameAssets.stageBundledAssets(this)
             // Course art follows extraction on the same bar when the title will
             // still need it. Already extracted (an upgrade): the game does only
             // the art, on a bar of its own from 0.
@@ -119,6 +122,16 @@ class LauncherActivity : ComponentActivity() {
                     "This happens once, on this phone, and can take a few minutes. You can leave the app or lock " +
                         "the phone; it carries on.")
                 screen.setProgress(CourseArt.overall(state.percent))
+                // With course art to follow, the game screen carries on from here as
+                // soon as the ROM is plainly extracting (not one that fails at once).
+                if (CourseArt.follows && state.percent >= HANDOFF_PERCENT && !leaving) {
+                    leaving = true
+                    startGame()
+                }
+            }
+            SetupJob.Phase.ART -> if (!leaving) {
+                leaving = true
+                startGame()
             }
             SetupJob.Phase.READY -> {
                 if (CourseArt.follows) {
@@ -218,6 +231,8 @@ class LauncherActivity : ComponentActivity() {
 
     private companion object {
         const val ASKED_NOTIFICATIONS = "askedSetupNotifications"
+        /** Extraction's own progress before the game screen takes setup over. */
+        const val HANDOFF_PERCENT = 2
         const val ART_MESSAGE = "Getting course pictures from your game for the title screen. Keep the app open; " +
             "this takes about a minute."
     }

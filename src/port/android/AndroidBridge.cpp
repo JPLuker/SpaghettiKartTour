@@ -174,6 +174,13 @@ JNIEXPORT jintArray JNICALL Java_com_izzy_kart_MainActivity_achievementFacts(JNI
     return result;
 }
 
+extern int gTourArtMute; // TourMenu.c
+
+// Setup's course-art step: no sound from the game while it runs.
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_setArtMute(JNIEnv*, jobject, jboolean muted) {
+    gTourArtMute = muted ? 1 : 0;
+}
+
 // Scene capture: hide the HUD and road guide for [frames] game frames.
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_hideHudFor(JNIEnv*, jobject, jint frames) {
     gTourHideHudFrames = frames;
