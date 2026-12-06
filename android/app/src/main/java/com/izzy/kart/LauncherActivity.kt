@@ -119,8 +119,7 @@ class LauncherActivity : ComponentActivity() {
             SetupJob.Phase.CHECKING -> show(Step.CHECKING, "Checking ROM", "Making sure it's a supported Mario Kart 64 dump…")
             SetupJob.Phase.EXTRACTING -> {
                 show(Step.EXTRACTING, "Preparing your game",
-                    "This happens once, on this phone, and can take a few minutes. You can leave the app or lock " +
-                        "the phone; it carries on.")
+                    if (CourseArt.follows && CourseArt.handoff) EXTRACTING_WITH_ART else EXTRACTING_ONLY)
                 screen.setProgress(CourseArt.overall(state.percent))
                 // With course art to follow, the game screen carries on from here as
                 // soon as the ROM is plainly extracting (not one that fails at once).
@@ -229,11 +228,21 @@ class LauncherActivity : ComponentActivity() {
     private val romInstructions: String
         get() = "Choose a compatible ROM dump from your own legally acquired copy of Mario Kart 64."
 
-    private companion object {
+    internal companion object {
         const val ASKED_NOTIFICATIONS = "askedSetupNotifications"
         /** Extraction's own progress before the game screen takes setup over. */
         const val HANDOFF_PERCENT = 2
-        const val ART_MESSAGE = "Getting course pictures from your game for the title screen. Keep the app open; " +
-            "this takes about a minute."
+        const val EXTRACTING_ONLY = "This happens once, on this phone, and can take a few minutes. You can leave " +
+            "the app or lock the phone; it carries on."
+        /**
+         * Until the game screen takes over (a few seconds in), leaving the app
+         * stops course art from starting by itself: extraction still finishes,
+         * and the art is made when the player comes back (SetupService).
+         */
+        const val EXTRACTING_WITH_ART = "This happens once, on this phone, and can take a few minutes. Stay a " +
+            "moment until the next screen: after that you can leave the app or lock the phone and it all carries " +
+            "on. If you leave sooner, the game files still finish, and the course pictures are made when you " +
+            "come back."
+        const val ART_MESSAGE = "Getting course pictures from your game for the title screen."
     }
 }

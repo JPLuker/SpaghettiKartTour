@@ -28,8 +28,8 @@ class TesterUpdatesTest {
     private val feedKey: KeyPair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
     private val apk = ByteArray(40_000) { (it * 31 + 7).toByte() }
     private val apkSha = TesterUpdates.toHex(MessageDigest.getInstance("SHA-256").digest(apk))
-    private val feedUrl = "https://tester.example.invalid/feed.json"
-    private val apkUrl = "https://tester.example.invalid/build-1001.apk"
+    private val feedUrl = GitHubAccess.FEED_URL
+    private val apkUrl = GitHubAccess.ASSET_PREFIX + "184467"
 
     private fun config(url: String = feedUrl, key: KeyPair = feedKey) =
         TesterUpdates.Config(url, TesterUpdates.toHex(key.public.encoded), "tester")
@@ -73,7 +73,9 @@ class TesterUpdatesTest {
     @Test fun notConfiguredChecksNothing() {
         val net = FakeHttps(emptyMap())
         for (c in listOf(config(url = ""), TesterUpdates.Config(feedUrl, "", "tester"),
-                config(url = "http://tester.example.invalid/feed.json"),
+                config(url = "http://api.github.com/repos/JPLuker/SpaghettiKartTour-TesterFeed/contents/feed.json"),
+                config(url = "https://example.github.io/feed.json"),
+                config(url = "https://raw.githubusercontent.com/JPLuker/SpaghettiKartTour-TesterFeed/main/feed.json"),
                 TesterUpdates.Config(feedUrl, "3059301306072a8648ce3d0201", "tester"),
                 TesterUpdates.Config(feedUrl, "not hex", "tester"))) {
             val result = TesterUpdates.check(c, installed, net)
@@ -82,10 +84,37 @@ class TesterUpdatesTest {
         assertTrue("nothing fetched when not set up", net.asked.isEmpty())
     }
 
-    @Test fun thisBuildIsNotConfigured() {
-        // CI builds this review APK without a feed: Settings says so and checks nothing.
-        val result = TesterUpdates.check(TesterUpdates.buildConfig(), installed, FakeHttps(emptyMap()))
-        assertTrue("$result", result is TesterUpdates.Check.NotConfigured)
+    @Test fun thisBuildIsNotConfiguredUnlessItIsATesterBuild() {
+        // Ordinary PR builds carry no feed: Settings says so and checks nothing. A tester
+        // build (-PtesterFeed=true) carries the private feed and still sends nothing without a token.
+        val net = FakeHttps(emptyMap())
+        val config = TesterUpdates.buildConfig()
+        val tokenless = GitHubAccess.Transport({ null }) { _, _ -> error("nothing may be sent") }
+        val result = TesterUpdates.check(config, installed, tokenless)
+        if (BuildConfig.TESTER_FEED_URL.isEmpty()) {
+            assertTrue("$result", result is TesterUpdates.Check.NotConfigured)
+        } else {
+            assertEquals(GitHubAccess.FEED_URL, config.feedUrl)
+            assertEquals(TesterUpdates.Check.NeedsToken, result)
+        }
+        assertTrue(net.asked.isEmpty())
+    }
+
+    @Test fun theTesterFeedsPublicKeyReads() {
+        val props = java.util.Properties()
+        val file = generateSequence(File("").absoluteFile) { it.parentFile }
+            .map { File(it, "android/tester-feed.properties") }.first { it.isFile }
+        file.inputStream().use { props.load(it) }
+        assertEquals(GitHubAccess.FEED_URL, props.getProperty("feedUrl"))
+        val (key, why) = TesterUpdates.feedKey(TesterUpdates.Config(props.getProperty("feedUrl"), props.getProperty("feedKey"), "tester"))
+        assertNotNull(why ?: "", key)
+    }
+
+    @Test fun aSignedBootstrapMarkerMeansNothingPublished() {
+        for (text in listOf(manifest(versionCode = 0), manifest(url = ""))) {
+            val result = TesterUpdates.check(config(), installed, FakeHttps(mapOf(feedUrl to envelope(text))))
+            assertEquals(TesterUpdates.Check.NothingPublished, result)
+        }
     }
 
     // ---- Normal flow -----------------------------------------------------------------
@@ -154,6 +183,9 @@ class TesterUpdatesTest {
             manifest(packageName = "com.example.other"),
             manifest(channel = "alpha"),
             manifest(url = "http://tester.example.invalid/a.apk"),
+            manifest(url = "https://example.com/public/build.apk"),
+            manifest(url = "https://github.com/JPLuker/SpaghettiKartTour-TesterFeed/releases/download/t/a.apk"),
+            manifest(url = "https://api.github.com/repos/someone/else/releases/assets/1"),
             manifest(sha = "1234"),
             manifest(size = 0),
             manifest().replace("\"schema\":1", "\"schema\":2"),

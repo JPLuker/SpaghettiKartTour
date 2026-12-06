@@ -15,17 +15,24 @@ import java.security.spec.X509EncodedKeySpec
 
 /**
  * Tester updates: Settings > Check for updates (opt-in; nothing is checked
- * unless asked). Only for builds handed to testers, never the public alpha:
- * the feed is its own channel ("tester") and is only set at build time.
+ * unless asked). Only for tester builds, never the public alpha or ordinary
+ * PR builds: the feed is set only when a build asks for it (-PtesterFeed),
+ * and it is its own channel ("tester").
+ *
+ * Where. One private GitHub repository, read through GitHub's API with the
+ * tester's own token (GitHubAccess, TesterToken): the feed is that repo's
+ * feed.json, each APK one of its release assets. Nothing is public.
  *
  * Trust. The APKs are signed with the repository's public debug key, which
  * anyone can use, so an APK's signature proves nothing about who made it. The
  * trust anchor is a separate feed-signing key (ECDSA P-256) whose private half
  * never enters the repository; only its public half is built into the app
  * (BuildConfig.TESTER_FEED_KEY). A build without a feed URL or key refuses to
- * check at all (fail closed). An update is offered only if:
+ * check at all (fail closed); without a saved token nothing is sent. An
+ * update is offered only if:
  *  - the feed's manifest carries a valid signature by that key;
- *  - it is for this package and channel, its APK URL is HTTPS, and its
+ *  - it is for this package and channel, its APK is a release asset of the
+ *    feed's own repository (GitHubAccess.isAsset), and its
  *    version is newer than the one installed (an older one is refused);
  * and installed only if the downloaded APK
  *  - has the SHA-256 the signed manifest names (any change to the file fails);
@@ -77,6 +84,14 @@ internal object TesterUpdates {
         data class Offline(val why: String) : Check()
         /** The feed was reached but can't be trusted or used. */
         data class Refused(val why: String) : Check()
+        /** No tester access token saved: nothing was sent. */
+        object NeedsToken : Check()
+        /** GitHub refused the token itself (401). */
+        data class AuthFailed(val why: String) : Check()
+        /** The token can't read the feed's repository or file (403 / 404). */
+        data class NoAccess(val why: String) : Check()
+        /** A signed feed that offers no installable build yet (the bootstrap marker). */
+        object NothingPublished : Check()
         data class UpToDate(val installed: Long) : Check()
         data class Available(val manifest: Manifest) : Check()
     }
@@ -93,7 +108,7 @@ internal object TesterUpdates {
     /** The pinned feed key, or why there is none. */
     fun feedKey(config: Config): Pair<PublicKey?, String?> {
         if (config.feedUrl.isBlank()) return null to "This build has no tester update feed."
-        if (!isHttps(config.feedUrl)) return null to "This build's update feed isn't HTTPS."
+        if (config.feedUrl != GitHubAccess.FEED_URL) return null to "This build's update feed isn't the tester feed."
         if (config.publicKeyHex.isBlank()) return null to "This build has no key to check updates with."
         val key = runCatching {
             KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(hex(config.publicKeyHex)))
@@ -114,11 +129,20 @@ internal object TesterUpdates {
             val out = java.io.ByteArrayOutputStream()
             transport.fetch(config.feedUrl, MAX_FEED_BYTES, out) {}
             out.toByteArray()
+        } catch (e: GitHubAccess.NoToken) {
+            return Check.NeedsToken
+        } catch (e: GitHubAccess.AuthFailure) {
+            return Check.AuthFailed(e.message ?: "GitHub didn't accept the token.")
+        } catch (e: GitHubAccess.AccessDenied) {
+            return Check.NoAccess(e.message ?: "The token can't read the tester feed.")
+        } catch (e: GitHubAccess.UrlRejected) {
+            return Check.Refused(e.message ?: "Refused an address.")
         } catch (e: IOException) {
             return Check.Offline(e.message ?: "The update feed couldn't be reached.")
         }
         return try {
             val manifest = parseManifest(verifyEnvelope(bytes, key))
+            if (manifest.versionCode <= 0 || manifest.apkUrl.isEmpty()) return Check.NothingPublished
             decide(config, installed, manifest)
         } catch (e: Refusal) {
             Check.Refused(e.message ?: "The update feed can't be used.")
@@ -169,7 +193,7 @@ internal object TesterUpdates {
     fun decide(config: Config, installed: Installed, m: Manifest): Check {
         if (m.channel != config.channel) return Check.Refused("The feed is for the \"${m.channel}\" channel, not \"${config.channel}\".")
         if (m.packageName != installed.packageName) return Check.Refused("The feed is for another app (${m.packageName}).")
-        if (!isHttps(m.apkUrl)) return Check.Refused("The update's download isn't HTTPS.")
+        if (!GitHubAccess.isAsset(m.apkUrl)) return Check.Refused("The update's download isn't a release asset of the tester feed.")
         if (!SHA256_HEX.matches(m.apkSha256)) return Check.Refused("The update has no valid checksum.")
         if (!SHA256_HEX.matches(m.signerSha256)) return Check.Refused("The update doesn't name its signer.")
         if (m.apkSize <= 0 || m.apkSize > MAX_APK_BYTES) return Check.Refused("The update's size isn't valid.")
@@ -192,7 +216,7 @@ internal object TesterUpdates {
      * Never more bytes than the manifest says; a partial file is removed.
      */
     fun download(m: Manifest, target: File, transport: Transport, progress: (Long) -> Unit): String {
-        if (!isHttps(m.apkUrl)) throw Refusal("The update's download isn't HTTPS.")
+        if (!GitHubAccess.isAsset(m.apkUrl)) throw Refusal("The update's download isn't a release asset of the tester feed.")
         target.parentFile?.mkdirs()
         val digest = MessageDigest.getInstance("SHA-256")
         try {

@@ -61,13 +61,19 @@ android {
         versionName = "2.0.0"
         // Names the exact build in a shared race log (RaceLog.kt). CI sets GITHUB_SHA.
         buildConfigField("String", "GIT_SHA", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(10)}\"")
-        // Tester updates (TesterUpdates.kt): the HTTPS feed and the public key
-        // its manifests are signed with. Both empty unless the build is given
-        // them, and then Settings > Check for updates says updates aren't set up.
+        // Tester updates (TesterUpdates.kt): the private feed's address and the
+        // public key its manifests are signed with, from tester-feed.properties,
+        // only in a tester build (-PtesterFeed=true). Every other build leaves
+        // them empty, and Settings > Check for updates says updates aren't set up.
+        val testerFeed = Properties().apply {
+            if (tourSetting("testerFeed", "TOUR_TESTER_FEED") == "true") {
+                rootProject.file("tester-feed.properties").inputStream().use { load(it) }
+            }
+        }
         buildConfigField("String", "TESTER_FEED_URL",
-            "\"${tourSetting("testerFeedUrl", "TOUR_TESTER_FEED_URL").filter { it.isLetterOrDigit() || it in ":/._-~%?=&+" }}\"")
+            "\"${testerFeed.getProperty("feedUrl", "").filter { it.isLetterOrDigit() || it in ":/._-" }}\"")
         buildConfigField("String", "TESTER_FEED_KEY",
-            "\"${tourSetting("testerFeedKey", "TOUR_TESTER_FEED_KEY").filter { it in "0123456789abcdefABCDEF" }}\"")
+            "\"${testerFeed.getProperty("feedKey", "").filter { it in "0123456789abcdefABCDEF" }}\"")
         buildConfigField("String", "TESTER_CHANNEL", "\"tester\"")
 
         ndk {

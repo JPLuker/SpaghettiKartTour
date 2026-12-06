@@ -12,7 +12,8 @@ the tester channel (`openssl ecparam -name prime256v1 -genkey -noout -out
 feed-key.pem`) and kept as a secret; this script only uses it.
 
   make_feed.py public-key --key feed-key.pem
-  make_feed.py sign --key feed-key.pem --apk app.apk --apk-url https://... \\
+  make_feed.py sign --key feed-key.pem --apk app.apk \\
+      --apk-url https://api.github.com/repos/JPLuker/SpaghettiKartTour-TesterFeed/releases/assets/<id> \\
       --package com.izzy.kart.tour.debug --version-code 1234 --version-name 2.0.0 \\
       --git-sha <sha> --signer-sha256 <hex> [--signer-lineage <hex> ...] [--notes "..."] --out feed.json
   make_feed.py verify --feed feed.json --public-key <hex>
@@ -23,6 +24,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -45,8 +47,10 @@ def sha256_file(path):
 
 
 def sign(args):
-    if not args.apk_url.lower().startswith("https://"):
-        sys.exit("apk-url must be HTTPS")
+    if not re.fullmatch(r"https://api\.github\.com/repos/JPLuker/SpaghettiKartTour-TesterFeed/releases/assets/[1-9][0-9]*",
+                        args.apk_url):
+        sys.exit("apk-url must be a release asset API URL of JPLuker/SpaghettiKartTour-TesterFeed "
+                 "(https://api.github.com/repos/JPLuker/SpaghettiKartTour-TesterFeed/releases/assets/<id>)")
     signer = args.signer_sha256.lower().replace(":", "")
     if len(signer) != 64:
         sys.exit("signer-sha256 must be the APK signing certificate's SHA-256 (64 hex digits)")

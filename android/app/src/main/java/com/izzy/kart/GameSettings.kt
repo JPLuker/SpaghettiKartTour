@@ -144,6 +144,11 @@ internal object GameSettings {
                 TesterUpdateDialog(it).show()
                 false
             },
+            Link("Tester access", "Your own GitHub token for the private tester feed: add, replace or remove it. " +
+                "Kept encrypted on this phone only.") {
+                TesterTokenDialog(it).show()
+                false
+            },
             Header("Files"),
             Link("Mods", "Import, order and turn mods on or off.") {
                 it.startActivity(android.content.Intent(it, ModsActivity::class.java))

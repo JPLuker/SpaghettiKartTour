@@ -3,6 +3,39 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Private tester feed and review fixes (2026-12-06, late)
+
+These notes win over the sections below where they differ. The Step 2 status table and Pixel
+checklist below still stand.
+
+- **Tester updates now use the private feed.** Details are in `docs/TESTER_UPDATES.md`.
+  - `JPLuker/SpaghettiKartTour-TesterFeed` is read through GitHub's API with each tester's own
+    fine-grained token (Settings › Data › Tester access, Keystore-encrypted).
+  - The token goes only to the exact feed and release-asset addresses of that repository, and
+    never through a redirect.
+  - Only hand-started tester builds (`tester_feed: true`) carry the feed address and public key.
+    This review build doesn't, so Check for updates says "not set up" and sends nothing.
+- **Update dialog (review finding):** each dialog is now its own attempt. Before, dismissed and
+  reopened dialogs shared one cache folder and a global install listener.
+  - Each attempt has its own folder, cancel flag and session listener.
+  - Closing the dialog, or its screen going away, cancels the download, drops the install and
+    deletes the files.
+  - A session whose dialog is gone is abandoned rather than shown. Rotation keeps the attempt.
+  - Covered by `TesterUpdateDialogTest`.
+- **Course art when the player leaves in the first moments of extraction.** It doesn't carry on
+  by itself in this case, and isn't claimed to.
+  - Before `LauncherActivity` hands setup to the game screen (at 2% of extraction, a few
+    seconds), there is no game screen. Android won't let the app open one from the background.
+  - If the player leaves in that window, extraction still finishes in the background. The art
+    step then ends after 10 s with no game screen, with "Course art waits for you: open the game
+    and it makes the course pictures before the title".
+  - That uses up no try. The next time the game opens, it makes only the missing pictures
+    before the title.
+  - The launcher now says so on the extraction screen until the handoff.
+  - `SetupDeferralTest` checks the deferral, the unused try and that the art is still due. The
+    game's own resume can't run without game data.
+  - Leaving **after** the handoff is the uninterrupted case.
+
 ## Step 2 consolidated review (2026-12-06, evening): status of every item
 
 Reconciled from `b6b983e` against the code and tests. There are no open GitHub issues; the open
@@ -15,7 +48,7 @@ items are the ones in this handoff. These notes win over older sections below.
 
 | Item | Implemented | Automated | Pixel |
 |---|---|---|---|
-| Course art in the background and with the phone locked; one notification; same job on return | yes: off-screen game (SDLActivity detached), `TourCapture.cpp`, `SetupJob.ART` | `OffscreenArtTest` (frames flow with the screen off, read before the swap, stored upright), `SceneryPassTest`, setup screenshots | first run with Home and lock; the slideshow is sharp before any race and after Back/relaunch (a fallback is a fail) |
+| Course art in the background and with the phone locked; one notification; same job on return (once the game screen has taken over, a few seconds into extraction; leaving before that defers the art to the next open, see above) | yes: off-screen game (SDLActivity detached), `TourCapture.cpp`, `SetupJob.ART` | `OffscreenArtTest` (frames flow with the screen off, read before the swap, stored upright), `SceneryPassTest`, setup screenshots | first run with Home and lock; the slideshow is sharp before any race and after Back/relaunch (a fallback is a fail) |
 | Upgrade prepares only missing art, then the title waits for Play | yes: `CourseArt.missing`, `SceneryPass` | `SceneryPassTest` | over-install on the Pixel |
 | GP results: Next Race only when ready, one advance per tap | yes: `next_race_*`, `ResultsView` | `tour_next_race_engine_test` (5200 runs of the real `func_800AC458`), `ResultsTest.nextRaceOnlyWhenOneTapMovesOn` | a full four-race cup |
 | Lost race: native Retry / Quit Cup, no stale race visuals behind menus | yes: `GOAL_RESULT_OPTION`, menu cover | `ResultsTest.lostGrandPrixRaceOffersRetryAndQuitCup`, `MenuFallbackTest` | lose a race and use both |
@@ -28,7 +61,7 @@ items are the ones in this handoff. These notes win over older sections below.
 | Auto-accelerate only after GO; pause before GO | yes | `tour_pad_test`; the pause check runs in `RACE_SETUP`/`STAGING` | yes |
 | Driver and cup menus: no weight labels, one cup name, clear preview, four tracks in title case, Start Cup with no subtitle | yes | `ClassicMenuTest.driverAndCupButtonsCarryNoWeightOrSubtitle` (new), `CourseNamesTest`, `LandscapeFitTest`, screenshots `03_*`, `04_*`, `14_*`–`16_*` | the preview with real game data |
 | Preserved: over-install, saves, opt-in diagnostics, Time Trials ghost after a pause, 50/100/150cc | unchanged | `tour_tt_pause_test` (3000 runs of the real replay code), `AchievementPersistenceTest`, `SettingsCatalogTest` | over-install keeps saves; a ghost saved after a pause |
-| Tester updates (Settings › Check for updates) | yes, fail closed: see `docs/TESTER_UPDATES.md` | `TesterUpdatesTest` (JVM, local fixtures), `TesterInstallTest` (emulator) | blocked on the feed key and hosting decisions |
+| Tester updates (Settings › Check for updates, Tester access) | yes: private GitHub feed with the tester's own token; fail closed in this build. See `docs/TESTER_UPDATES.md` | `TesterUpdatesTest`, `GitHubAccessTest` (JVM, local fixtures); `TesterInstallTest`, `TesterTokenTest`, `TesterUpdateDialogTest`, `SetupDeferralTest` (emulator) | a real update needs a published feed and a tester build |
 
 **Finish-place report.** It hasn't been reproduced with game data, so no fix is claimed. What
 the code shows:

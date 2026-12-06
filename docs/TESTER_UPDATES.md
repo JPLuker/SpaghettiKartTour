@@ -6,17 +6,38 @@ updates › Check for updates**. Nothing is checked unless the tester taps it.
 The flow is separate from any public alpha. It has its own channel (`tester`), and the feed is
 set only when a build is made.
 
-**Status (2026-12-06):** the app side is implemented and tested with local fixtures. It is not
-switched on. No feed or key is configured, so review builds say "Tester updates aren't set up in
-this build" and fetch nothing. Two decisions are needed first (see **Decisions needed** below).
+**Status (2026-12-06, evening):**
+- **Feed:** Joseph chose a private feed, the private repository `JPLuker/SpaghettiKartTour-TesterFeed`. It holds a signed, non-installable bootstrap marker. The app reads the feed through GitHub's API with each tester's own token.
+- **Build config:** the feed URL and the feed's public key (both non-secret) are in `android/tester-feed.properties`. Only a tester build gets them: the Android Build workflow started by hand with `tester_feed: true`, which passes `-PtesterFeed=true`.
+  - PR, push and public builds stay unconfigured and fetch nothing.
+- **Not done here:** no live feed, APK or token was published, created or used. The publishing job isn't written yet.
+
+## Private access (GitHub)
+
+- **Token:** each tester makes their own fine-grained personal access token, with read-only Contents on `JPLuker/SpaghettiKartTour-TesterFeed` and nothing else. They paste it into Settings › Data › Tester access.
+  - The field is masked and never prefilled, and a saved token is never shown again.
+  - It is stored encrypted with an AES-256-GCM key that lives in the Android Keystore (`TesterToken.kt`). Only the ciphertext is in the app's private preferences.
+  - Those preferences are kept out of backups and device transfers (`res/xml/data_extraction_rules.xml`, `backup_rules.xml`, `allowBackup="false"`).
+  - Remove deletes the ciphertext and the Keystore key. "Remove and open GitHub" also opens GitHub's token page, so the tester can revoke it there.
+- **Never stored or sent elsewhere:** no token is ever in the APK, a URL, this repository, CI or a log.
+- **Where the token is sent** (`GitHubAccess.kt`): only to exactly two kinds of address, checked before the header is added. The scheme must be `https` and the authority exactly `api.github.com`, with no port, user info, query or fragment. The repository is fixed in code.
+  - `/repos/JPLuker/SpaghettiKartTour-TesterFeed/contents/feed.json`, with `Accept: application/vnd.github.raw+json`. A redirect here is never followed.
+  - `/repos/JPLuker/SpaghettiKartTour-TesterFeed/releases/assets/<id>`, with `Accept: application/octet-stream`. GitHub answers 200 (the file) or 302 to its download host.
+- **Redirects:** an asset redirect is followed only over HTTPS, never back to `api.github.com`, and at most 3 hops. The request carries no `Authorization` and no header other than `Accept` and `User-Agent`.
+- **Errors, reported separately:**
+  - no token saved: nothing is sent;
+  - 401: GitHub refused the token;
+  - 403 or 404: the token can't read the repository or file;
+  - rate limit, or the network: offline.
+- **Feed shape:** a manifest's `apkUrl` must be a release asset of that repository, so a signed manifest can't point the token anywhere else, or send the update anywhere public.
+- **Bootstrap marker:** a signed manifest with no installable build (`versionCode` ≤ 0 or no `apkUrl`) reads as "no tester build has been published yet".
 
 ## How a check works
 
 1. **Configuration (fail closed):** the build must carry `BuildConfig.TESTER_FEED_URL` (HTTPS)
    and `BuildConfig.TESTER_FEED_KEY`. The key is the hex DER SubjectPublicKeyInfo of an ECDSA
    P-256 key. If either is missing or invalid, nothing is fetched.
-2. **Feed:** one small JSON file, at most 64 KiB, fetched over HTTPS. Every redirect hop must
-   also be HTTPS:
+2. **Feed:** `feed.json` in the private repository, fetched as above (at most 64 KiB):
    ```json
    {"manifest": "<manifest JSON as a string>", "signature": "<hex DER ECDSA/SHA-256 over the string's UTF-8 bytes>"}
    ```
@@ -27,8 +48,9 @@ this build" and fetch nothing. Two decisions are needed first (see **Decisions n
    - `signerSha256` is the installed app's signing certificate, or `signerLineage` contains it
      (a key rotation);
    - `versionCode`: lower is refused (no downgrade), equal means up to date, higher is offered.
-5. **Download:** the APK is fetched over HTTPS, never past `apkSize`, into the app's cache. The
-   SHA-256 is computed while downloading.
+5. **Download:** the APK, a release asset of the private repository, is fetched as above. It is
+   never read past `apkSize`, goes into this dialog's own folder in the cache, and its SHA-256 is
+   computed while downloading.
 6. **APK checks:**
    - the SHA-256 equals the signed manifest's;
    - PackageManager reads the file as this package, at exactly the manifest's version, and newer
@@ -60,7 +82,14 @@ JVM tests (`TesterUpdatesTest`, local fixtures; keys are made per test run and n
 
 | Case | Covered by |
 |---|---|
-| Not configured (no URL, no key, http URL, bad key), nothing fetched | `notConfiguredChecksNothing`, `thisBuildIsNotConfigured` |
+| Not configured (no URL, no key, http URL, another host, bad key), nothing fetched | `notConfiguredChecksNothing`, `thisBuildIsNotConfiguredUnlessItIsATesterBuild`, `theTesterFeedsPublicKeyReads` |
+| Bootstrap marker reads as "nothing published" | `aSignedBootstrapMarkerMeansNothingPublished` |
+| Only the two exact GitHub addresses (host, port, user info, path, query, fragment, case, other repos) | `GitHubAccessTest.onlyTheTwoExactPlacesAreAccepted`, `nothingIsSentAnywhereElse` |
+| No token configured: nothing sent | `GitHubAccessTest.withoutATokenNothingIsSent` |
+| Token, raw media type, API version on the feed; never in a URL; feed redirects refused | `theFeedIsAskedForRawWithTheToken`, `theFeedIsNeverFollowedThroughARedirect` |
+| Asset 302: token and other headers stripped on the redirect; bad, looping or API-bound redirects refused; 200 accepted | `anAssetRedirectDropsTheTokenAndEveryOtherCredential`, `badAssetRedirectsAreRefused`, `anAssetAnsweredDirectlyIsAccepted` |
+| 401 / 403 / 404 / rate limit reported apart; token never in a message | `authPermissionAndMissingAreReportedApart` |
+| A valid signed build through the fake GitHub, and the same build tampered | `aValidSignedBuildDownloadsAndPassesEveryCheck` |
 | Normal flow: signed newer build offered, downloaded, accepted | `aSignedNewerBuildIsOfferedDownloadedAndAccepted` |
 | Up to date | `theSameBuildIsUpToDate` |
 | Offline; download cut off leaves no file | `offlineIsSaidAndNothingElseHappens`, `aDownloadCutOffLeavesNoFile` |
@@ -70,15 +99,14 @@ JVM tests (`TesterUpdatesTest`, local fixtures; keys are made per test run and n
 | Wrong signer; key rotation accepted only with proof | `aWrongSignerIsRefused`, `aKeyRotationFromThisAppsKeyIsAccepted` |
 | The feed tool's output verifies in the app (openssl to Java) | `feedsMadeByTheToolVerify` |
 
-Emulator tests (`TesterInstallTest`, run in CI):
+Emulator tests (run in CI): `TesterTokenTest` covers Keystore round trip, no plain text at rest, complete removal, fine-grained format only, backup and transfer exclusion, and a masked dialog that is never prefilled. `TesterUpdateDialogTest` covers the dialog's per-attempt state (above). `TesterInstallTest`:
 - PackageManager facts for this app and its own APK: package, version and the debug signer
   `6780caa6…2504ec`;
 - the same build is refused as not newer;
 - another app's APK and a non-APK are refused;
 - the Settings dialog says "aren't set up" in a build with no feed.
 
-**Pixel only:** a real update from a real feed through Android's confirmation. That needs the
-decisions below.
+**Pixel only:** a real update from the real feed through Android's confirmation, once a tester build and a published feed exist.
 
 ## Version numbers
 
@@ -87,34 +115,36 @@ is newer than the last. Earlier review builds were all 7, so this one installs o
 ordinary upgrade. A local build without `TOUR_VERSION_CODE` is 7. Android won't install it over
 a CI build without uninstalling first, so don't hand local builds to testers.
 
-## Decisions needed (exact blockers)
+## Dialog state
 
-1. **Feed-signing key (owner: Joseph).**
-   - Someone has to make the ECDSA P-256 key pair and keep the private key: as a GitHub Actions
-     secret if CI publishes, or offline if Joseph publishes by hand. For example:
-     `openssl ecparam -name prime256v1 -genkey -noout -out feed-key.pem`.
-   - Its public key (`make_feed.py public-key --key feed-key.pem`) then becomes
-     `TOUR_TESTER_FEED_KEY` for tester builds, for example as a repository variable.
-   - Not done here: this session must not create production credentials.
-2. **Durable hosting for the feed and APKs (owner: Joseph).** It needs fixed HTTPS URLs that
-   don't expire and don't need a login.
-   - GitHub Actions artifacts don't qualify: they expire and need authentication.
-   - Options:
-     - prereleases on a separate repository kept for tester builds;
-     - an object-storage bucket;
-     - a static site.
-   - Either way it stays apart from any public alpha release.
-   - The feed URL becomes `TOUR_TESTER_FEED_URL`. Nothing has been deployed.
-3. **APK signing key.** See the audit below. The recommended path needs no new decision for the
-   first tester feed (keep the debug key and rely on the feed key). Moving off the public debug
-   key later is a separate decision.
+Each Check for updates dialog is one attempt, with its own cache folder, cancel flag and
+install-session listener (`TesterUpdateDialog.Attempt`).
+- **Closing it, or its screen going away:**
+  - cancels the download;
+  - drops its install session (the receiver abandons a session whose dialog is gone instead of
+    opening Android's screen);
+  - deletes its files.
+- **Reopening** starts clean. Leftover folders from attempts no longer open are swept.
+- **Rotation:** the activities handle it themselves, so the attempt carries on.
+- **Tests:** `TesterUpdateDialogTest` covers the normal flow, closing mid-download and reopening,
+  and rotation, then closing the screen.
 
-Once 1 and 2 exist, a publishing job:
-- builds with both values set;
-- runs `make_feed.py sign` with the private key;
-- uploads the APK and then the feed.
+## What's left before testers can update (exact blockers)
 
-The job isn't written yet, because its shape depends on where the files are hosted.
+1. **Publishing:** someone with the feed's private key has to:
+   - build a tester APK (Android Build, run by hand with `tester_feed: true`);
+   - upload it as a release asset of the private repository;
+   - sign `feed.json` with `tools/tester-feed/make_feed.py sign`, with `--apk-url` set to the
+     asset's API URL;
+   - commit the feed to that repository.
+
+   Not done here: this session must not publish or touch credentials. It can be scripted as a
+   workflow in the private repository, with the private key as a secret there.
+2. **Testers' tokens:** each tester makes their own token (above). None is created here.
+3. **The first tester build has to be installed by hand.** This review build is a PR build, so
+   its updater says "not set up". Installing a tester build over it is an ordinary upgrade with
+   the same signer and a higher versionCode, so data is kept. From then on, updates come through
+   the app.
 
 ## Migration audit: the current debug-signed install
 

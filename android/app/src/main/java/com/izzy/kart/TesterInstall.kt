@@ -13,50 +13,9 @@ import android.os.Looper
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
-import java.io.OutputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import javax.net.ssl.HttpsURLConnection
 
 /** The Android side of tester updates (TesterUpdates holds the rules). */
 internal object TesterInstall {
-
-    /** HTTPS only, every hop of a redirect included; never more than asked for. */
-    val https = TesterUpdates.Transport { url, maxBytes, sink, progress -> fetch(url, maxBytes, sink, progress, 0) }
-
-    private fun fetch(url: String, maxBytes: Long, sink: OutputStream, progress: (Long) -> Unit, hops: Int) {
-        if (!TesterUpdates.isHttps(url)) throw IOException("Refusing a download that isn't HTTPS.")
-        if (hops > 5) throw IOException("Too many redirects.")
-        val connection = URL(url).openConnection() as? HttpsURLConnection ?: throw IOException("Not HTTPS.")
-        try {
-            connection.instanceFollowRedirects = false
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 30_000
-            connection.setRequestProperty("Accept", "application/json, application/vnd.android.package-archive, */*")
-            val code = connection.responseCode
-            if (code in 300..399) {
-                val next = connection.getHeaderField("Location") ?: throw IOException("Redirect without a place to go.")
-                return fetch(URL(URL(url), next).toString(), maxBytes, sink, progress, hops + 1)
-            }
-            if (code != HttpURLConnection.HTTP_OK) throw IOException("The server answered $code.")
-            val length = connection.contentLengthLong
-            if (length > maxBytes) throw IOException("The file is bigger than expected.")
-            connection.inputStream.use { input ->
-                val buffer = ByteArray(1 shl 16)
-                var total = 0L
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    total += read
-                    if (total > maxBytes) throw IOException("The file is bigger than expected.")
-                    sink.write(buffer, 0, read)
-                    progress(total)
-                }
-            }
-        } finally {
-            connection.disconnect()
-        }
-    }
 
     // ---- What's installed, and what an APK says about itself ------------------------
 
@@ -111,8 +70,18 @@ internal object TesterInstall {
 
     const val ACTION_STATUS = "com.izzy.kart.TESTER_INSTALL_STATUS"
 
-    /** Told on the main thread how the install went; null message = Android is asking the tester. */
-    @Volatile var listener: ((done: Boolean, message: String?) -> Unit)? = null
+    /**
+     * Who wants to hear about each install session (by PackageInstaller
+     * session id), so a closed dialog's session never talks to a new one.
+     * Called on the main thread; null message = Android is asking the tester.
+     */
+    private val listeners = java.util.concurrent.ConcurrentHashMap<Int, (done: Boolean, message: String?) -> Unit>()
+
+    fun listen(session: Int, listener: (done: Boolean, message: String?) -> Unit) { listeners[session] = listener }
+
+    fun forget(session: Int) { listeners.remove(session) }
+
+    internal fun listening(session: Int) = listeners.containsKey(session)
 
     /** False until the tester lets this app install updates (Android 8+ asks once, in its settings). */
     fun mayInstall(context: Context) = Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
@@ -126,7 +95,8 @@ internal object TesterInstall {
      * again while it is copied into the install session, so a file changed after
      * it was checked is never committed.
      */
-    fun install(context: Context, apk: File, sha256: String) {
+    fun install(context: Context, apk: File, sha256: String, cancelled: () -> Boolean = { false },
+                listener: (done: Boolean, message: String?) -> Unit): Int {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)
@@ -152,10 +122,17 @@ internal object TesterInstall {
                 session.abandon()
                 throw IOException("The download changed after it was checked.")
             }
+            if (cancelled()) {
+                session.abandon()
+                throw java.util.concurrent.CancellationException("Closed before installing.")
+            }
+            listen(id, listener)
             val intent = Intent(context, TesterInstallReceiver::class.java).setAction(ACTION_STATUS)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
             session.commit(PendingIntent.getBroadcast(context, id, intent, flags).intentSender)
+            return id
         } catch (e: Exception) {
+            forget(id)
             runCatching { session.abandon() }
             throw e
         } finally {
@@ -163,8 +140,12 @@ internal object TesterInstall {
         }
     }
 
-    internal fun report(done: Boolean, message: String?) {
-        Handler(Looper.getMainLooper()).post { listener?.invoke(done, message) }
+    internal fun report(session: Int, done: Boolean, message: String?) {
+        Handler(Looper.getMainLooper()).post {
+            val listener = listeners[session] ?: return@post
+            if (done) listeners.remove(session)
+            listener(done, message)
+        }
     }
 }
 
@@ -172,8 +153,15 @@ internal object TesterInstall {
 class TesterInstallReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != TesterInstall.ACTION_STATUS) return
+        val session = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
         when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                // Asked for by a dialog that has since closed: drop it rather than pop
+                // Android's install screen for something nobody is waiting on.
+                if (!TesterInstall.listening(session)) {
+                    runCatching { context.packageManager.packageInstaller.abandonSession(session) }
+                    return
+                }
                 @Suppress("DEPRECATION")
                 val confirm = if (Build.VERSION.SDK_INT >= 33) {
                     intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
@@ -183,14 +171,14 @@ class TesterInstallReceiver : BroadcastReceiver() {
                 if (confirm != null) {
                     confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     runCatching { context.startActivity(confirm) }
-                        .onFailure { TesterInstall.report(true, "Android's install screen couldn't open: ${it.message}") }
-                    TesterInstall.report(false, null)
+                        .onFailure { TesterInstall.report(session, true, "Android's install screen couldn't open: ${it.message}") }
+                    TesterInstall.report(session, false, null)
                 } else {
-                    TesterInstall.report(true, "Android didn't offer its install screen.")
+                    TesterInstall.report(session, true, "Android didn't offer its install screen.")
                 }
             }
-            PackageInstaller.STATUS_SUCCESS -> TesterInstall.report(true, "Installed.")
-            else -> TesterInstall.report(true,
+            PackageInstaller.STATUS_SUCCESS -> TesterInstall.report(session, true, "Installed.")
+            else -> TesterInstall.report(session, true,
                 intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)?.let { "Not installed ($status): $it" }
                     ?: "Not installed ($status).")
         }

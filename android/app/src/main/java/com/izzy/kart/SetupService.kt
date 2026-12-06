@@ -209,6 +209,7 @@ class SetupService : Service() {
         val started = SystemClock.uptimeMillis()
         var shown = Int.MIN_VALUE
         var hostLostAt = 0L
+        var everHosted = false
         while (SetupJob.state.phase == SetupJob.Phase.ART) {
             val now = SystemClock.uptimeMillis()
             val state = SetupJob.state
@@ -218,11 +219,11 @@ class SetupService : Service() {
             }
             if (SetupJob.hostAlive) {
                 hostLostAt = 0L
+                everHosted = true
             } else if (hostLostAt == 0L) {
                 hostLostAt = now
             } else if (now - hostLostAt > HOST_GONE_MS) {
-                // The game screen was closed: the art finishes the next time it opens.
-                SetupJob.artDone("Course art stopped when the game was closed; it finishes next time.")
+                SetupJob.artDone(artDeferredMessage(everHosted))
                 break
             }
             if (now - started > ART_LIMIT_MS) {
@@ -297,7 +298,21 @@ class SetupService : Service() {
         /** Longest the course-art step may keep the phone awake. */
         private const val ART_LIMIT_MS = 6 * 60 * 1000L
         /** Without the game screen this long, the course-art step ends. */
-        private const val HOST_GONE_MS = 10_000L
+        internal const val HOST_GONE_MS = 10_000L
+
+        /**
+         * Why the art waits. It needs the game screen, which Android only lets
+         * the app open while it is in front: if the player left during the first
+         * moments of extraction (before LauncherActivity handed over), the game
+         * screen was never opened and the art can't start until they come back.
+         * Either way nothing is lost: the next time the game opens it makes only
+         * the missing pictures (CourseArt.needed), before the title.
+         */
+        internal fun artDeferredMessage(everHosted: Boolean) = if (everHosted) {
+            "Course art stopped when the game was closed. Open the game and it finishes the pictures first."
+        } else {
+            "Course art waits for you: open the game and it makes the course pictures before the title."
+        }
         private const val EXTRA_ASKED_AT_RUN = "askedAtRun"
         private const val CHANNEL = "setup"
         private const val NOTIFICATION_ID = 64

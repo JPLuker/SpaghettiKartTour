@@ -11,6 +11,11 @@ on:
         options:
         - debug
         - release
+      tester_feed:
+        description: 'Tester build: point Check for updates at the private tester feed (never for PR or public builds)'
+        required: false
+        default: false
+        type: boolean
   push:
     branches: [ main ]
     paths:
@@ -221,7 +226,9 @@ jobs:
         # Tester builds count up so a newer one updates an older one in place (TesterUpdates.kt).
         export TOUR_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
         export GITHUB_SHA="${{ github.event.pull_request.head.sha || github.sha }}"
-        ./gradlew -Parm64Only testDebugUnitTest assembleDebug
+        # Only a hand-started tester build points at the private tester feed.
+        ./gradlew -Parm64Only -PtesterFeed=${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tester_feed == 'true' }} \
+          testDebugUnitTest assembleDebug
         python3 - <<'PY'
         import glob, xml.etree.ElementTree as ET
         for f in sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml")):
