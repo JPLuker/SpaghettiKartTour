@@ -11,11 +11,6 @@ on:
         options:
         - debug
         - release
-      tester_feed:
-        description: 'Tester build: point Check for updates at the private tester feed (never for PR or public builds)'
-        required: false
-        default: false
-        type: boolean
   push:
     branches: [ main ]
     paths:
@@ -106,6 +101,18 @@ jobs:
         submodules: true
         # The PR's own head, not GitHub's merge with main: the APK is the exact commit it names.
         ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+    # One set of build settings for every Gradle call in this job, so the APK
+    # that is packaged, uploaded, installed and tested is the same file.
+    # This job's APK is public, so it never carries the private tester feed
+    # (that build is tested in tester-feed-check and never uploaded here).
+    - name: Fix this build's settings
+      run: |
+        {
+          echo "TOUR_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))"
+          echo "TOUR_GIT_SHA=${{ github.event.pull_request.head.sha || github.sha }}"
+          echo "TOUR_TESTER_FEED=false"
+        } | tee -a "$GITHUB_ENV"
 
     - name: Test Tour input, road guide and portrait HUD
       run: |
@@ -223,19 +230,16 @@ jobs:
       if: github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == ''
       run: |
         cd android/
-        # Tester builds count up so a newer one updates an older one in place (TesterUpdates.kt).
-        export TOUR_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
-        export GITHUB_SHA="${{ github.event.pull_request.head.sha || github.sha }}"
-        # Only a hand-started tester build points at the private tester feed.
-        ./gradlew -Parm64Only -PtesterFeed=${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tester_feed == 'true' }} \
-          testDebugUnitTest assembleDebug
+        # Settings from "Fix this build's settings" (TOUR_VERSION_CODE, TOUR_GIT_SHA, TOUR_TESTER_FEED).
+        ./gradlew -Parm64Only testDebugUnitTest assembleDebug
         python3 - <<'PY'
         import glob, xml.etree.ElementTree as ET
         for f in sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml")):
             s = ET.parse(f).getroot()
             print(f"JVM {s.get('name')}: {s.get('tests')} tests, {s.get('failures')} failed, {s.get('skipped')} skipped")
         PY
-        mv app/build/outputs/apk/debug/app-debug.apk ../spaghettikart-debug.apk
+        # Copied, not moved: the tests below install Gradle's own (unchanged) output.
+        cp app/build/outputs/apk/debug/app-debug.apk ../spaghettikart-debug.apk
 
     - name: Build Release APK
       if: github.event.inputs.build_type == 'release'
@@ -271,6 +275,20 @@ jobs:
           sha=$(sha256sum "$apk" | cut -d' ' -f1)
           echo "$apk built from ${{ github.event.pull_request.head.sha || github.sha }}: SHA-256 $sha"
           echo "**$apk** from \`${{ github.event.pull_request.head.sha || github.sha }}\`, SHA-256 \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+        done
+
+    # This repository is public, and so are its Actions artifacts.
+    - name: Keep feed-enabled APKs out of public artifacts
+      run: |
+        python3 -c "import yaml" 2>/dev/null || pip install --quiet pyyaml
+        python3 android/tests/check_tester_job_private.py .github/workflows/android-compile.yml
+        for apk in spaghettikart-*.apk; do
+          state=$(bash android/tests/apk_feed_state.sh "$apk")
+          echo "$apk: $state"
+          if [ "$state" != "unconfigured" ]; then
+            echo "::error::$apk carries the private tester feed; it must not be uploaded from this public repository"
+            exit 1
+          fi
         done
 
     - name: Upload Debug APK
@@ -309,9 +327,14 @@ jobs:
         profile: pixel_7
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+        # Same settings as the packaged APK (GITHUB_ENV); BuildUnderTestTest checks the
+        # installed app is that build, and the scripts check it is that very file.
         script: |
-          cd android && ./gradlew -Parm64Only connectedDebugAndroidTest
+          bash android/tests/verify_build_output.sh spaghettikart-debug.apk
+          cd android && ./gradlew -Parm64Only connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.expectTesterFeed=$TOUR_TESTER_FEED -Pandroid.testInstrumentationRunnerArguments.expectVersionCode=$TOUR_VERSION_CODE -Pandroid.testInstrumentationRunnerArguments.expectGitSha=$TOUR_GIT_SHA
+          bash android/tests/verify_build_output.sh spaghettikart-debug.apk
           cd android && ./gradlew -Parm64Only installDebug installDebugAndroidTest && adb shell am instrument -w -e class com.izzy.kart.ScreenshotTest com.izzy.kart.tour.debug.test/androidx.test.runner.AndroidJUnitRunner && mkdir -p ../ui-screenshots && adb pull /sdcard/Android/data/com.izzy.kart.tour.debug/files/screenshots/. ../ui-screenshots/ || true
+          bash android/tests/verify_installed_apk.sh spaghettikart-debug.apk com.izzy.kart.tour.debug
 
     # Rendered on the emulator without a ROM: layout and type are real, MK64
     # scenery and faces show their fallbacks.
@@ -353,3 +376,122 @@ jobs:
     - name: Clean up keystore
       if: always()
       run: rm -f android/app/release.keystore
+
+  # The tester build (the private tester feed configured) is built and tested
+  # here with exactly the settings it ships with, but never uploaded: this
+  # repository is public, and so would its artifacts be. Testers' copies are
+  # built privately (tools/tester-feed/PRIVATE_BUILD.md). No token is involved:
+  # the tests use fixtures and check that nothing is sent without one.
+  tester-feed-check:
+    needs: generate-port-o2r
+    if: github.event.inputs.build_type != 'release'
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: true
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+    - name: Fix this build's settings
+      run: |
+        {
+          echo "TOUR_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))"
+          echo "TOUR_GIT_SHA=${{ github.event.pull_request.head.sha || github.sha }}"
+          echo "TOUR_TESTER_FEED=true"
+        } | tee -a "$GITHUB_ENV"
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@v3
+      with:
+        packages: >-
+          platform-tools
+          platforms;android-36
+          build-tools;36.0.0
+          ndk;30.0.15729638
+          cmake;3.30.3
+
+    - name: Install dependencies
+      run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    - name: Download spaghetti.o2r
+      uses: actions/download-artifact@v4
+      with:
+        name: spaghetti.o2r
+        path: android/app/src/main/assets
+
+    - name: Configure Gradle permissions
+      run: chmod +x android/gradlew
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v4
+
+    - name: Build the tester APK (not uploaded)
+      run: |
+        cd android/
+        ./gradlew -Parm64Only testDebugUnitTest assembleDebug
+        python3 - <<'PY'
+        import glob, xml.etree.ElementTree as ET
+        for f in sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml")):
+            s = ET.parse(f).getroot()
+            print(f"JVM {s.get('name')}: {s.get('tests')} tests, {s.get('failures')} failed, {s.get('skipped')} skipped")
+        PY
+        cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/tester-debug.apk"
+
+    - name: Check it is the feed-enabled build
+      run: |
+        apk="$RUNNER_TEMP/tester-debug.apk"
+        state=$(bash android/tests/apk_feed_state.sh "$apk")
+        [ "$state" = "feed-enabled" ] || { echo "::error::expected a feed-enabled APK, got $state"; exit 1; }
+        "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2" dump badging "$apk" | head -1
+        sha=$(sha256sum "$apk" | cut -d' ' -f1)
+        echo "tester APK (feed-enabled, not uploaded) built from $TOUR_GIT_SHA: SHA-256 $sha"
+        echo "**tester APK** (feed-enabled, **not uploaded**) from \`$TOUR_GIT_SHA\`, SHA-256 \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Enable KVM for the emulator
+      run: |
+        echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+        sudo udevadm control --reload-rules
+        sudo udevadm trigger --name-match=kvm
+
+    - name: Run instrumentation tests on the tester APK
+      uses: reactivecircus/android-emulator-runner@v2
+      with:
+        api-level: 34
+        target: google_apis
+        arch: x86_64
+        profile: pixel_7
+        disable-animations: true
+        emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+        script: |
+          bash android/tests/verify_build_output.sh $RUNNER_TEMP/tester-debug.apk
+          cd android && ./gradlew -Parm64Only connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.expectTesterFeed=$TOUR_TESTER_FEED -Pandroid.testInstrumentationRunnerArguments.expectVersionCode=$TOUR_VERSION_CODE -Pandroid.testInstrumentationRunnerArguments.expectGitSha=$TOUR_GIT_SHA
+          bash android/tests/verify_build_output.sh $RUNNER_TEMP/tester-debug.apk
+          cd android && ./gradlew -Parm64Only installDebug
+          bash android/tests/verify_installed_apk.sh $RUNNER_TEMP/tester-debug.apk com.izzy.kart.tour.debug
+
+    - name: Summarize instrumentation results
+      if: always()
+      run: |
+        python3 - <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+        import glob, xml.etree.ElementTree as ET
+        files = glob.glob("android/app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)
+        if not files:
+            print("No instrumentation results were produced.")
+        for case in (c for f in files for c in ET.parse(f).getroot().iter("testcase")):
+            state = "skipped" if case.find("skipped") is not None else \
+                "failed" if case.find("failure") is not None or case.find("error") is not None else "passed"
+            print(f"- {case.get('classname').rsplit('.', 1)[-1]}.{case.get('name')}: {state}")
+        EOF
+
+    # Nothing from this job may become a public artifact or release.
+    - name: Check this job uploads nothing
+      if: always()
+      run: |
+        python3 -c "import yaml" 2>/dev/null || pip install --quiet pyyaml
+        python3 android/tests/check_tester_job_private.py .github/workflows/android-compile.yml

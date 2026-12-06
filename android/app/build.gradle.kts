@@ -59,8 +59,11 @@ android {
         // update an older one in place; a local build stays at 7.
         versionCode = tourSetting("tourVersionCode", "TOUR_VERSION_CODE").toIntOrNull()?.takeIf { it > 0 } ?: 7
         versionName = "2.0.0"
-        // Names the exact build in a shared race log (RaceLog.kt). CI sets GITHUB_SHA.
-        buildConfigField("String", "GIT_SHA", "\"${(System.getenv("GITHUB_SHA") ?: "local").take(10)}\"")
+        // Names the exact build in a shared race log (RaceLog.kt). CI sets TOUR_GIT_SHA
+        // to the commit it builds (a PR's own head, not GitHub's merge commit).
+        buildConfigField("String", "GIT_SHA",
+            "\"${tourSetting("tourGitSha", "TOUR_GIT_SHA").ifEmpty { System.getenv("GITHUB_SHA") ?: "local" }
+                .filter { it.isLetterOrDigit() }.take(10)}\"")
         // Tester updates (TesterUpdates.kt): the private feed's address and the
         // public key its manifests are signed with, from tester-feed.properties,
         // only in a tester build (-PtesterFeed=true). Every other build leaves

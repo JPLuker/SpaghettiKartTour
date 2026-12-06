@@ -62,13 +62,67 @@ class TesterInstallTest {
         junk.delete()
     }
 
-    @Test fun settingsCheckFailsClosedWithoutAFeed() {
+    private fun dialogSays(deps: (android.app.Activity) -> TesterUpdateDialog.Deps, words: String): Pair<String, String?> {
+        TesterToken.clear(context)
         ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
             var dialog: TesterUpdateDialog? = null
-            scenario.onActivity { dialog = TesterUpdateDialog(it).also { d -> d.show() } }
+            scenario.onActivity { dialog = TesterUpdateDialog(it, deps(it)).also { d -> d.show() } }
             val deadline = SystemClock.uptimeMillis() + 10_000
-            while ("aren't set up" !in dialog!!.message && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(100)
-            assertTrue("dialog says updates aren't set up: ${dialog!!.message}", "aren't set up" in dialog!!.message)
+            while (words !in dialog!!.message && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(100)
+            var label: String? = null
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { label = dialog!!.positiveLabel; dialog!!.dismiss() }
+            return dialog!!.message to label
         }
+    }
+
+    /** The dialog with this build's own settings, as Settings opens it. */
+    @Test fun theBuildsOwnDialogMatchesItsConfiguration() {
+        if (BuildConfig.TESTER_FEED_URL.isEmpty()) {
+            val (message, button) = dialogSays({ TesterUpdateDialog.Deps.real(it) }, "aren't set up")
+            assertTrue("unconfigured build: $message", "aren't set up" in message)
+            assertNull(button)
+        } else {
+            // A tester build with no token saved: asks for one and sends nothing (GitHubAccess throws
+            // NoToken before any request is made).
+            val (message, button) = dialogSays({ TesterUpdateDialog.Deps.real(it) }, "none is saved")
+            assertTrue("feed-enabled build, no token: $message", "none is saved" in message && "nothing was sent" in message)
+            assertEquals("ADD TOKEN", button)
+        }
+    }
+
+    private class Recording : GitHubAccess.Http {
+        val asked = java.util.concurrent.CopyOnWriteArrayList<String>()
+        override fun get(url: String, headers: Map<String, String>): GitHubAccess.Response {
+            asked += url
+            throw java.io.IOException("no network in this test")
+        }
+    }
+
+    private fun deps(activity: android.app.Activity, config: TesterUpdates.Config, http: GitHubAccess.Http) =
+        TesterUpdateDialog.Deps(
+            config = { config },
+            installed = { TesterInstall.installed(activity) },
+            transport = GitHubAccess.Transport({ TesterToken.read(activity) }, http),
+            inspect = { TesterInstall.inspect(activity, it) },
+            mayInstall = { true },
+            install = { _, _, _, _ -> error("nothing may be installed") },
+            forget = {},
+        )
+
+    /** Both states in any build: unconfigured, and feed-enabled without a token. Neither sends anything. */
+    @Test fun unconfiguredAndTokenlessStatesSendNothing() {
+        val http = Recording()
+        val (unconfigured, none) = dialogSays({ deps(it, TesterUpdates.Config("", "", "tester"), http) }, "aren't set up")
+        assertTrue(unconfigured, "aren't set up" in unconfigured)
+        assertNull(none)
+        val key = BuildConfig.TESTER_FEED_KEY.ifEmpty {
+            TesterUpdates.toHex(java.security.KeyPairGenerator.getInstance("EC").apply { initialize(256) }
+                .generateKeyPair().public.encoded)
+        }
+        val enabled = TesterUpdates.Config(GitHubAccess.FEED_URL, key, "tester")
+        val (tokenless, add) = dialogSays({ deps(it, enabled, http) }, "none is saved")
+        assertTrue(tokenless, "none is saved" in tokenless && "nothing was sent" in tokenless)
+        assertEquals("ADD TOKEN", add)
+        assertTrue("no request in either state: ${http.asked}", http.asked.isEmpty())
     }
 }

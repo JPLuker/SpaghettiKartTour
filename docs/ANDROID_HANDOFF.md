@@ -3,6 +3,22 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Review gate on `2919493`: one config per tested APK, no public tester APKs (2026-12-06, night)
+
+- **The problem:** the APK CI packaged and the APK it installed for testing were built with
+  different settings. The emulator step rebuilt without the version code, commit or feed
+  setting.
+- **The fix:**
+  - Each job now writes its settings to `$GITHUB_ENV` once.
+  - The APK is copied, not moved, so Gradle's output stays in place.
+  - The tests are tied to the exact file (`verify_build_output.sh`, `BuildUnderTestTest`,
+    `verify_installed_apk.sh`).
+- **Feed-enabled builds are kept private:**
+  - The feed-enabled build is tested in its own job (`tester-feed-check`) and never uploaded.
+  - The public job refuses to upload any APK that carries the feed.
+  - The private build path is in `tools/tester-feed/PRIVATE_BUILD.md`.
+- **Removed:** the `tester_feed` input of the public workflow.
+
 ## Private tester feed and review fixes (2026-12-06, late)
 
 These notes win over the sections below where they differ. The Step 2 status table and Pixel

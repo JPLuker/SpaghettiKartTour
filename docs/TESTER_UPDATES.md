@@ -8,9 +8,29 @@ set only when a build is made.
 
 **Status (2026-12-06, evening):**
 - **Feed:** Joseph chose a private feed, the private repository `JPLuker/SpaghettiKartTour-TesterFeed`. It holds a signed, non-installable bootstrap marker. The app reads the feed through GitHub's API with each tester's own token.
-- **Build config:** the feed URL and the feed's public key (both non-secret) are in `android/tester-feed.properties`. Only a tester build gets them: the Android Build workflow started by hand with `tester_feed: true`, which passes `-PtesterFeed=true`.
-  - PR, push and public builds stay unconfigured and fetch nothing.
+- **Build config:** the feed URL and the feed's public key (both non-secret) are in `android/tester-feed.properties`. Only a tester build gets them (`TOUR_TESTER_FEED=true`).
+  - Public CI builds that only in the `tester-feed-check` job, which never uploads anything.
+  - Every APK the public repository publishes stays unconfigured.
 - **Not done here:** no live feed, APK or token was published, created or used. The publishing job isn't written yet.
+
+## Building and testing the tester APK
+
+See `tools/tester-feed/PRIVATE_BUILD.md`.
+
+- **Public CI never uploads a feed-enabled APK.** `build-android` builds with
+  `TOUR_TESTER_FEED=false` and refuses to upload any APK carrying the feed.
+- **The feed-enabled build is tested in public CI.** `tester-feed-check` builds it with the exact
+  settings it ships with, tests that very file, and uploads nothing.
+- **Testers' copies are built privately.** Use `tools/tester-feed/build_tester_apk.sh`, or the
+  template for the private repository's Actions.
+- **Every Gradle call in a job uses the same settings.** Version code, commit and feed are written
+  to `$GITHUB_ENV` once, the APK is copied (not moved) so Gradle's output stays in place, and the
+  tests check it:
+  - `verify_build_output.sh` confirms Gradle's output is the packaged file, before and after the
+    tests;
+  - `BuildUnderTestTest` confirms the installed app reports the expected feed state, version and
+    commit;
+  - `verify_installed_apk.sh` confirms the file on the emulator is the packaged one.
 
 ## Private access (GitHub)
 
@@ -132,7 +152,7 @@ install-session listener (`TesterUpdateDialog.Attempt`).
 ## What's left before testers can update (exact blockers)
 
 1. **Publishing:** someone with the feed's private key has to:
-   - build a tester APK (Android Build, run by hand with `tester_feed: true`);
+   - build a tester APK privately (`tools/tester-feed/PRIVATE_BUILD.md`);
    - upload it as a release asset of the private repository;
    - sign `feed.json` with `tools/tester-feed/make_feed.py sign`, with `--apk-url` set to the
      asset's API URL;
