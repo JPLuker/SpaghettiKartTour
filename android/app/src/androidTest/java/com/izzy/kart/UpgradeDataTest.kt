@@ -48,10 +48,18 @@ class UpgradeDataTest {
 
     private fun step(): String? = args.getString("upgradeStep")
 
+    // BuildConfig's fields are compile-time constants, so this test APK carries build A's values
+    // baked in. After the update, only the installed package and the app's own class know B's.
+    @Suppress("DEPRECATION")
+    private fun installedVersion(): Int = context.packageManager.getPackageInfo(context.packageName, 0).versionCode
+
+    private fun installedGitSha(): String =
+        BuildConfig::class.java.getField("GIT_SHA").get(null) as String // read at run time from the app's class
+
     @Test fun seed() {
         assumeTrue("run by upgrade_check.sh", step() == "seed")
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
-        settings.edit().putString(probe, "settings survive").putInt("$probe.version", BuildConfig.VERSION_CODE)
+        settings.edit().putString(probe, "settings survive").putInt("$probe.version", installedVersion())
             .putLong("$probe.firstInstall", info.firstInstallTime).commit()
         achievements.edit().putBoolean(probe, true).commit()
         saveFile.writeBytes(bytes("save", 16 * 1024))
@@ -59,7 +67,7 @@ class UpgradeDataTest {
         sceneFile.writeBytes(bytes("scene", 48 * 1024))
         assertTrue("the fixture token stores under its Keystore key", TesterToken.save(context, fixtureToken))
         expectVersion()
-        println("UPGRADE-SEED versionCode=${BuildConfig.VERSION_CODE} gitSha=${BuildConfig.GIT_SHA}")
+        println("UPGRADE-SEED versionCode=${installedVersion()} gitSha=${installedGitSha()}")
     }
 
     @Test fun verify() {
@@ -68,8 +76,8 @@ class UpgradeDataTest {
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         assertEquals("settings", "settings survive", settings.getString(probe, null))
         val seededAt = settings.getInt("$probe.version", -1)
-        assertTrue("seeded by an older build ($seededAt) than this one (${BuildConfig.VERSION_CODE})",
-            seededAt in 1 until BuildConfig.VERSION_CODE || args.getString("sameVersion") == "true")
+        assertTrue("seeded by an older build ($seededAt) than this one (${installedVersion()})",
+            seededAt in 1 until installedVersion())
         assertEquals("updated in place, not reinstalled", settings.getLong("$probe.firstInstall", -1), info.firstInstallTime)
         assertTrue("achievements", achievements.getBoolean(probe, false))
         assertArrayEquals("save file", bytes("save", 16 * 1024), saveFile.readBytes())
@@ -78,7 +86,7 @@ class UpgradeDataTest {
         args.getString("expectSigner")?.let {
             assertEquals("the installed app's signing certificate", it, TesterInstall.installed(context)?.signer)
         }
-        println("UPGRADE-VERIFY versionCode=${BuildConfig.VERSION_CODE} gitSha=${BuildConfig.GIT_SHA} seededBy=$seededAt")
+        println("UPGRADE-VERIFY versionCode=${installedVersion()} gitSha=${installedGitSha()} seededBy=$seededAt")
     }
 
     @Test fun clean() {
@@ -91,6 +99,6 @@ class UpgradeDataTest {
     }
 
     private fun expectVersion() {
-        args.getString("expectVersionCode")?.let { assertEquals("the build under test", it.toInt(), BuildConfig.VERSION_CODE) }
+        args.getString("expectVersionCode")?.let { assertEquals("the installed build", it.toInt(), installedVersion()) }
     }
 }
