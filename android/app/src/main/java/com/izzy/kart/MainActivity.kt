@@ -424,6 +424,10 @@ class MainActivity : SDLActivity() {
     private var artClock = 0L
     private var artTickAt = 0L
     private var artReadyAt = 0L
+    /** Course art right after extraction (first setup), rather than on its own after an update. */
+    private var artWithSetup = false
+    /** "Skip for now" was tapped: the pass is walking the game back to the title. */
+    private var artSkipping = false
 
     /**
      * Decided before the game shows anything: if the title still needs course
@@ -435,6 +439,8 @@ class MainActivity : SDLActivity() {
         if (!CourseArt.needed(this) && !SetupJob.running) return
         artBase = if (SetupJob.running) CourseArt.ART_START
             else intent?.getIntExtra(EXTRA_ART_BASE, 0)?.coerceIn(0, 99) ?: 0
+        artWithSetup = SetupJob.running || artBase > 0
+        artSkipping = false
         art = Art.WAIT
         artClock = 0L
         artTickAt = 0L
@@ -477,6 +483,11 @@ class MainActivity : SDLActivity() {
                 } else {
                     finishCourseArt(emptyList())
                 }
+            } else if (ArtPolicy.waitedTooLong(artClock)) {
+                // The game's menus never came up for it: counted as a try, and on to the game.
+                artNote("the menus didn't come up in time (screen ${state.screen}); going on without course art")
+                CourseArt.started(this)
+                finishCourseArt(CourseArt.missing(this))
             }
             Art.RUNNING -> when (val action = sceneryPass.step(state, artClock)) {
                 is SceneryPass.Action.Start -> tourGoal(S.GOAL_SCENERY, action.value, false)
@@ -504,6 +515,16 @@ class MainActivity : SDLActivity() {
             art = Art.READY
             artReadyAt = artClock
             SetupJob.artDone(null)
+        } else if (!ArtPolicy.askAfterFailure(artWithSetup)) {
+            // An update: straight on to the menus (cup cards for the courses with
+            // no still), nothing to tap, nothing left in the shade. A later start
+            // tries the missing ones again while CourseArt allows.
+            artNote("${failed.size} course(s) got no picture: ${CourseArt.lastFailed(this)}; on to the menus" +
+                (if (artSkipping) " (skipped)" else ""))
+            art = Art.OFF
+            artSkipping = false
+            SetupJob.artDone(null)
+            CourseArt.clearNotification(this)
         } else {
             artNote("${failed.size} course(s) got no picture: ${CourseArt.lastFailed(this)} (screen ${state.screen})")
             art = Art.FAILED
@@ -512,8 +533,28 @@ class MainActivity : SDLActivity() {
         }
     }
 
+    /** "Skip for now" (an update's stills only): back to the title, then the menus. */
+    private fun skipCourseArt() {
+        when (art) {
+            Art.WAIT -> {
+                artNote("skipped before the first course")
+                artSkipping = true
+                CourseArt.started(this)
+                finishCourseArt(CourseArt.missing(this))
+            }
+            Art.RUNNING -> if (!artSkipping) {
+                artNote("skipped; going back to the title")
+                artSkipping = true
+                sceneryPass.abandon(artClock)
+            }
+            else -> {}
+        }
+        coverArt()
+    }
+
     private fun retryCourseArt() {
         artNote("retry")
+        artSkipping = false
         art = Art.WAIT
         setArtMute(true)
         SetupService.startArt(this)
@@ -533,7 +574,8 @@ class MainActivity : SDLActivity() {
         val step = SetupScreenView.STEP_ART
         ui.setupCover(when (art) {
             Art.OFF -> null
-            Art.WAIT, Art.RUNNING -> TourUi.ArtCover(step, "Preparing course art", artMessage(), artPercent())
+            Art.WAIT, Art.RUNNING -> TourUi.ArtCover(step, "Preparing course art", artMessage(), artPercent(),
+                secondary = if (ArtPolicy.skippable(artWithSetup) && !artSkipping) "SKIP FOR NOW" to ::skipCourseArt else null)
             Art.READY -> TourUi.ArtCover(SetupScreenView.STEP_READY, "Ready", "Ready to race.", 100)
             Art.FAILED -> TourUi.ArtCover(step, "Course art incomplete",
                 "Couldn't get pictures of ${CourseArt.lastFailed(this).ifEmpty { "some courses" }}. Retry, or " +
@@ -543,6 +585,7 @@ class MainActivity : SDLActivity() {
     }
 
     private fun artMessage(): String {
+        if (artSkipping) return "Skipped for now. Going back to the menu…"
         val lead = "Getting course pictures from your game for the menus." +
             if (SDLActivity.isDetached()) " You can leave the app or lock the phone; it carries on." else ""
         if (art != Art.RUNNING || sceneryPass.total == 0) return lead

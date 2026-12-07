@@ -152,7 +152,8 @@ class SetupService : Service() {
                 main.post {
                     if (runId != SetupJob.runs) return@post
                     val final = SetupJob.state
-                    if (final.phase == SetupJob.Phase.READY && SetupJob.hostVisible) {
+                    // Course art on its own (an update) leaves nothing in the shade either way.
+                    if (ArtPolicy.removeNotification(final.phase == SetupJob.Phase.READY, SetupJob.hostVisible, artOnly)) {
                         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                         clearNotification(this)
                     } else {

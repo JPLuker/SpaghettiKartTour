@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -17,9 +18,15 @@ import java.security.MessageDigest
  * which installs build A, runs `seed`, updates to build B in place and runs
  * `verify`. Synthetic data only, in every place real data lives: the app's
  * settings and achievements preferences, a save-sized file in the game
- * folder, a course picture in internal files, and a tester token (a fixture,
+ * folder, course pictures in the older scene folders (scenes2, and scenes3
+ * with a real still named for a course), and a tester token (a fixture,
  * never a real one) under its Android Keystore key. Skipped unless the script
  * passes `upgradeStep`, so the ordinary suite never writes any of it.
+ *
+ * `verify` first starts the updated app's own menu pictures the way the game
+ * does (SceneStore, then the title and a cup picker drawn), so anything that
+ * start-up would delete or rewrite is caught by the checks that follow, and
+ * an older folder's still must not be shown.
  */
 @RunWith(AndroidJUnit4::class)
 class UpgradeDataTest {
@@ -43,6 +50,9 @@ class UpgradeDataTest {
 
     private val saveFile get() = File(GameAssets.gameDir(context), "upgrade-probe.sav")
     private val sceneFile get() = File(File(context.filesDir, "scenes2"), "upgrade-probe.webp")
+    /** A real, decodable still in the folder build 1103 used, named as SceneStore names Luigi Raceway's. */
+    private val staleStill get() = File(File(context.filesDir, "scenes3"), "luigiraceway_l.webp")
+    private fun sha(data: ByteArray) = TesterUpdates.toHex(MessageDigest.getInstance("SHA-256").digest(data))
     private val settings get() = context.getSharedPreferences("com.izzy.kart.prefs", Context.MODE_PRIVATE)
     private val achievements get() = context.getSharedPreferences("com.izzy.kart.achievements", Context.MODE_PRIVATE)
 
@@ -65,6 +75,11 @@ class UpgradeDataTest {
         saveFile.writeBytes(bytes("save", 16 * 1024))
         sceneFile.parentFile!!.mkdirs()
         sceneFile.writeBytes(bytes("scene", 48 * 1024))
+        staleStill.parentFile!!.mkdirs()
+        val still = android.graphics.Bitmap.createBitmap(1280, 576, android.graphics.Bitmap.Config.ARGB_8888)
+            .apply { eraseColor(android.graphics.Color.rgb(200, 30, 160)) }
+        staleStill.outputStream().use { still.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        settings.edit().putString("$probe.staleStill", sha(staleStill.readBytes())).commit()
         assertTrue("the fixture token stores under its Keystore key", TesterToken.save(context, fixtureToken))
         expectVersion()
         println("UPGRADE-SEED versionCode=${installedVersion()} gitSha=${installedGitSha()}")
@@ -73,6 +88,8 @@ class UpgradeDataTest {
     @Test fun verify() {
         assumeTrue("run by upgrade_check.sh", step() == "verify")
         expectVersion()
+        startMenus()
+        assertNull("an older folder's still is never shown", SceneStore.get(context).scene("Luigi Raceway", portrait = false))
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         assertEquals("settings", "settings survive", settings.getString(probe, null))
         val seededAt = settings.getInt("$probe.version", -1)
@@ -81,7 +98,9 @@ class UpgradeDataTest {
         assertEquals("updated in place, not reinstalled", settings.getLong("$probe.firstInstall", -1), info.firstInstallTime)
         assertTrue("achievements", achievements.getBoolean(probe, false))
         assertArrayEquals("save file", bytes("save", 16 * 1024), saveFile.readBytes())
-        assertArrayEquals("course picture", bytes("scene", 48 * 1024), sceneFile.readBytes())
+        assertArrayEquals("course picture (scenes2)", bytes("scene", 48 * 1024), sceneFile.readBytes())
+        assertTrue("scenes3 kept", staleStill.isFile)
+        assertEquals("course still (scenes3)", settings.getString("$probe.staleStill", null), sha(staleStill.readBytes()))
         assertEquals("the Keystore key and token survive", fixtureToken, TesterToken.read(context))
         args.getString("expectSigner")?.let {
             assertEquals("the installed app's signing certificate", it, TesterInstall.installed(context)?.signer)
@@ -95,7 +114,44 @@ class UpgradeDataTest {
         achievements.edit().remove(probe).commit()
         saveFile.delete()
         sceneFile.delete()
+        staleStill.delete()
+        settings.edit().remove("$probe.staleStill").commit()
         TesterToken.clear(context)
+    }
+
+    /** The updated app's menu pictures, started and drawn as the game does (no game data needed). */
+    private fun startMenus() {
+        SceneStore.get(context)
+        val host = object : TourUi.Host {
+            override fun goal(kind: Int, value: Int, confirm: Boolean) {}
+            override fun choosePause(option: Int) {}
+            override fun names(kind: Int) = emptyArray<String>()
+            override fun openSettings() {}
+            override fun manualDrift(held: Boolean) {}
+            override fun swipeDrift() {}
+            override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float) {}
+            override val driftButton = true
+            override val driftSwipe = true
+        }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val slots = { pairs: List<Pair<Int, Int>> ->
+                TourState(IntArray(TourState.SLOT_COUNT).apply { pairs.forEach { (k, v) -> this[k] = v } })
+            }
+            for (s in listOf(slots(listOf(TourState.SCREEN to TourState.TITLE)),
+                slots(listOf(TourState.SCREEN to TourState.COURSE_MENU, TourState.MODE to TourState.GRAND_PRIX,
+                    TourState.CUP_COUNT to 1, TourState.CUP to 0, TourState.COURSE_COUNT to 4)))) {
+                val view = ClassicMenuView(context, host)
+                view.show(s, arrayOf("Mushroom Cup"),
+                    arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert"), android.graphics.Rect())
+                view.measure(android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+                    android.view.View.MeasureSpec.makeMeasureSpec(2400, android.view.View.MeasureSpec.EXACTLY))
+                view.layout(0, 0, 1080, 2400)
+                val bitmap = android.graphics.Bitmap.createBitmap(1080, 2400, android.graphics.Bitmap.Config.ARGB_8888)
+                view.draw(android.graphics.Canvas(bitmap))
+                bitmap.recycle()
+                assertNull("no older still on the cup picker", view.shownPreview)
+            }
+        }
     }
 
     private fun expectVersion() {

@@ -133,6 +133,19 @@ internal class SceneryPass(
         }
     }
 
+    /**
+     * The player skipped the rest ("Skip for now"): the courses still to do
+     * count as failed (they are tried again on a later start, CourseArt
+     * allowing), and the game is walked back to the title the usual way:
+     * its own run quit, menus backed out of.
+     */
+    fun abandon(now: Long) {
+        if (!active || phase == Phase.HOME) return
+        failedCourses += queue.drop(index).filter { it !in failedCourses && !captured(it) }
+        index = queue.size
+        home(now)
+    }
+
     private fun ask(now: Long, action: Action): Action {
         askedAt = now
         return action
@@ -170,4 +183,32 @@ internal class SceneryPass(
         /** Longest the way back to the title may take. */
         const val HOME_MS = 15_000L
     }
+}
+
+/**
+ * How setup's course-art step may hold the game screen, and how it ends. An
+ * update (the game already set up, only the stills to take) must never keep
+ * the player from the menus: the step is bounded at every stage, can be
+ * skipped, ends straight on the menus even when pictures are missing, and
+ * leaves nothing in the notification shade. First setup keeps its Retry /
+ * Continue choice: the player is there setting up and can retry at once.
+ */
+internal object ArtPolicy {
+    /** Longest the step waits for the game's menus once the game is running. */
+    const val WAIT_MS = 45_000L
+
+    fun waitedTooLong(artClock: Long) = artClock > WAIT_MS
+
+    /** "Skip for now" is offered on the cover while an update's stills are being taken. */
+    fun skippable(withSetup: Boolean) = !withSetup
+
+    /** After a pass that missed some pictures: ask (first setup) or go straight on to the menus (an update). */
+    fun askAfterFailure(withSetup: Boolean) = withSetup
+
+    /**
+     * Whether setup's notification goes when its job ends: when it ended ready
+     * with the game in front (as before), and always for course art on its
+     * own (an update), which the player never started and needn't be told about.
+     */
+    fun removeNotification(ready: Boolean, hostVisible: Boolean, artOnly: Boolean) = ready && (hostVisible || artOnly)
 }

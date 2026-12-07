@@ -360,18 +360,36 @@ jobs:
 
     # Rendered on the emulator without a ROM: layout and type are real, MK64
     # scenery and faces show their fallbacks.
-    # The (small, mostly flat) PNGs in the log too, for reviewers who can read
-    # logs but not download artifacts.
+    # The menus and race screens reviewers check, in the log too, for those who
+    # can read logs but not download artifacts: each a reduced JPEG (600 px
+    # wide) in short base64 lines (one long line is dropped from the log),
+    # with the full PNG's SHA-256 so it can be matched to the artifact.
     - name: Print UI screenshot previews
       if: always() && (github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == '')
       run: |
         [ -d ui-screenshots ] || exit 0
-        for f in ui-screenshots/*.png; do
-          echo "SHOT-BEGIN $(basename "$f" .png)"
-          base64 -w 0 "$f"
-          echo
-          echo "SHOT-END"
-        done
+        python3 -c "import PIL" 2>/dev/null || pip install --quiet pillow
+        python3 - <<'PY'
+        import base64, glob, hashlib, io, os
+        from PIL import Image
+        keep = ("01_title", "02_game_select", "04_course_select", "11_title_scene", "12_game_select_scene",
+                "14_cup_mushroom_scene", "15_cup_flower_scene", "16_cup_star_none", "06_race_intro",
+                "08b_results_ready", "08c_results_moving_on", "15_setup_course_art")
+        for path in sorted(glob.glob("ui-screenshots/*.png")):
+            name = os.path.basename(path)[:-4]
+            if not name.startswith(keep):
+                continue
+            raw = open(path, "rb").read()
+            img = Image.open(io.BytesIO(raw)).convert("RGB")
+            img.thumbnail((600, 600 * img.height // img.width))
+            out = io.BytesIO()
+            img.save(out, "JPEG", quality=80)
+            text = base64.b64encode(out.getvalue()).decode()
+            print(f"SHOT-BEGIN {name} png-sha256={hashlib.sha256(raw).hexdigest()}")
+            for i in range(0, len(text), 4000):
+                print(text[i:i + 4000])
+            print("SHOT-END")
+        PY
 
     - name: Upload UI screenshots
       if: always() && (github.event.inputs.build_type == 'debug' || github.event.inputs.build_type == '')

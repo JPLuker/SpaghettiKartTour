@@ -23,13 +23,11 @@ import java.io.FileOutputStream
 internal class SceneStore private constructor(context: Context) {
     /**
      * Versioned: only stills from the current capture (the showcase camera, shot
-     * wide, HUD and course intro hidden) are ever shown. Older folders held race
-     * grid grabs or tall frames; they are this app's own cache, removed once.
+     * wide, HUD and course intro hidden) are ever read. Older folders (race grid
+     * grabs, tall frames) are left exactly as they are, never read and never
+     * deleted: an update touches none of the player's existing files.
      */
-    private val dir = File(context.filesDir, DIR).apply {
-        for (old in OLD_DIRS) runCatching { File(context.filesDir, old).deleteRecursively() }
-        mkdirs()
-    }
+    private val dir = prepare(context.filesDir)
     /** Decoded scenes by file name, with the file's timestamp so a replaced file is decoded again. */
     private val cache = HashMap<String, Pair<Long, Bitmap>>()
 
@@ -162,7 +160,9 @@ internal class SceneStore private constructor(context: Context) {
         const val MAX_WIDTH = 1440
         /** Scene folder, versioned (see [dir]). */
         const val DIR = "scenes4"
-        private val OLD_DIRS = listOf("scenes", "scenes2", "scenes3")
+
+        /** The current folder under [filesDir], made if missing; nothing else there is touched. */
+        internal fun prepare(filesDir: File): File = File(filesDir, DIR).apply { mkdirs() }
         private val worker by lazy { Handler(HandlerThread("tour-scenes").apply { start() }.looper) }
         @Volatile private var shared: SceneStore? = null
         fun get(context: Context): SceneStore = shared ?: synchronized(this) {

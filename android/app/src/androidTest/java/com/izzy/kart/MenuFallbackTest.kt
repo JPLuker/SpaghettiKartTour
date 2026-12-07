@@ -9,6 +9,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -86,6 +87,23 @@ class MenuFallbackTest {
                 }
                 bitmap.recycle()
             }
+        }
+    }
+
+    /** Independent review of f27344d: starting the picture store must leave every older folder alone. */
+    @Test fun preparingTheSceneFolderKeepsOlderFolders() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val root = File(context.cacheDir, "scene-prepare-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val old = listOf("scenes", "scenes2", "scenes3").associateWith { name ->
+                File(File(root, name).apply { mkdirs() }, "luigiraceway_l.webp").apply { writeBytes(name.toByteArray()) }
+            }
+            val dir = SceneStore.prepare(root)
+            assertEquals(SceneStore.DIR, dir.name)
+            assertTrue(dir.isDirectory)
+            old.forEach { (name, f) -> assertTrue("$name kept", f.isFile && f.readText() == name) }
+        } finally {
+            root.deleteRecursively()
         }
     }
 

@@ -97,4 +97,52 @@ class SceneryPassTest {
         assertEquals(Action.Quit, pass.step(state(TourState.RACE, true), SceneryPass.TOTAL_MS + 2))
         assertEquals(Action.Finished(listOf(0)), pass.step(state(TourState.TITLE), SceneryPass.TOTAL_MS + 3000))
     }
+
+    /** Skip for now, mid-run on its own grid: quit, back out of the menus, finish with the rest missing. */
+    @Test fun skippingLeavesItsRunAndGoesHome() {
+        val captured = mutableSetOf<Int>()
+        val pass = SceneryPass(listOf(0, 1, 2)) { it in captured }
+        pass.start(0)
+        assertEquals(Action.Start(0), pass.step(state(TourState.MODE_MENU), 0))
+        pass.step(state(TourState.RACE, true), 1000)
+        captured += 0
+        pass.step(state(TourState.RACE, true), 1200) // course 0 done: leaving its grid
+        pass.step(state(TourState.MODE_MENU), 1400)  // left; course 1 next
+        assertEquals(Action.Start(1), pass.step(state(TourState.MODE_MENU), 1500 + SceneryPass.RETRY_MS))
+        pass.step(state(TourState.RACE, true), 4000)
+        pass.abandon(4100)
+        assertTrue("still walking home", pass.active)
+        assertEquals(Action.Quit, pass.step(state(TourState.RACE, true), 4200))
+        assertEquals(Action.Press(TourState.B), pass.step(state(TourState.COURSE_MENU), 4200 + SceneryPass.RETRY_MS + 1))
+        assertEquals(Action.Finished(listOf(1, 2)), pass.step(state(TourState.TITLE), 9000))
+        assertFalse(pass.active)
+    }
+
+    @Test fun skippingBeforeAnyRunFinishesOnTheTitle() {
+        val pass = SceneryPass(listOf(3, 4)) { false }
+        pass.start(0)
+        pass.abandon(10)
+        assertEquals(Action.Finished(listOf(3, 4)), pass.step(state(TourState.TITLE), 20))
+    }
+}
+
+class ArtPolicyTest {
+    @Test fun anUpdateNeverHoldsThePlayerFromTheMenus() {
+        assertFalse(ArtPolicy.waitedTooLong(ArtPolicy.WAIT_MS))
+        assertTrue("waiting for the menus is bounded", ArtPolicy.waitedTooLong(ArtPolicy.WAIT_MS + 1))
+        assertTrue("an update's stills can be skipped", ArtPolicy.skippable(withSetup = false))
+        assertFalse("first setup keeps its own flow", ArtPolicy.skippable(withSetup = true))
+        assertFalse("an update goes straight on to the menus", ArtPolicy.askAfterFailure(withSetup = false))
+        assertTrue("first setup asks Retry / Continue", ArtPolicy.askAfterFailure(withSetup = true))
+        // The whole pass is bounded too (SceneryPass.TOTAL_MS + HOME_MS after the wait).
+        assertTrue(ArtPolicy.WAIT_MS + SceneryPass.TOTAL_MS + SceneryPass.HOME_MS <= 4 * 60 * 1000L)
+    }
+
+    @Test fun anUpdatesArtLeavesNoNotification() {
+        assertTrue("art on its own, app away", ArtPolicy.removeNotification(ready = true, hostVisible = false, artOnly = true))
+        assertTrue(ArtPolicy.removeNotification(ready = true, hostVisible = true, artOnly = true))
+        assertTrue("first setup, game in front", ArtPolicy.removeNotification(ready = true, hostVisible = true, artOnly = false))
+        assertFalse("first setup finished with the app away: it says so", ArtPolicy.removeNotification(true, false, false))
+        assertFalse("failed extraction keeps its notice", ArtPolicy.removeNotification(ready = false, hostVisible = true, artOnly = false))
+    }
 }

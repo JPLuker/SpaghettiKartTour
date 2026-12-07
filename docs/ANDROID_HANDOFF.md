@@ -3,6 +3,54 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Tester candidate after private build 1103 (2026-12-07, evening)
+
+Baseline: private build 1103 from `ffea5b1`, on top of which this adds one commit. The Pixel report
+is `playtests/1103-pixel-2026-12-07.md` in the private feed repository (not read from here; the
+brief was relayed).
+
+- **Course pictures (title, cup and course previews):**
+  - Framed stills from the player's own game again, taken once by setup's course-art pass. Each
+    cup course is opened as a muted Time Trials run to its grid, framed by the showcase camera
+    (`TourShowcaseCamera`, GameCamera.cpp), with the HUD and intro hidden, then quit; nothing is
+    saved.
+  - d9e0ab6 had switched that pass off and enlarged the ROM's 128x78 previews instead; the 1103
+    report rejected those as blurry.
+  - The art surface is now always landscape, so every still is shot wide for the cards. Stills are
+    kept at most 1440 px wide and drawn filtered at the card's size.
+  - A course with no still gets the cup card. The ROM previews are no longer drawn in menus.
+  - A new scene folder (`scenes4`) and new attempt keys mean an upgraded install takes the stills
+    once after the update, under setup's cover. The older folders (`scenes`, `scenes2`, `scenes3`)
+    are kept as they are; they are never read, so their pictures never show.
+  - **An update never holds the player from the menus** (`ArtPolicy`, review of f27344d):
+    - waiting for the game's menus is limited to 45 s, each course to 20 s, the pass to 150 s, and
+      the way home to 15 s;
+    - the cover has **Skip for now**, which quits any run in progress and goes back to the title;
+    - missing pictures go straight to the menus (cup cards), with nothing to tap;
+    - an update's art leaves no notification, even when it ends with the app in the background;
+    - at most two automatic tries (`CourseArt.MAX_ATTEMPTS`).
+  - First setup keeps its Retry / Continue screen and its "open the game" notice.
+- **Upgrade data check:** `UpgradeDataTest` seeds `scenes2` and a real still in `scenes3`.
+  `verify` starts the updated SceneStore and draws the title and a cup picker before checking
+  anything: both files must be intact, and the old still must not show.
+- **Not verified from here:** the showcase camera's framing per course needs game data. CI has
+  none, so its fixtures are synthetic. The first real look is on a phone with the game.
+- **Previews:** 2.5 s per still, 0.3 s fade, courses without a still skipped (`PictureMath`).
+- **Cup symbols:** each is centred by its visible pixels inside the crop box, at one shared scale
+  (the tiles' transparent padding is uneven). Checked with fixture tiles; the real tiles need game
+  data.
+- **Game Select:** Quick Race and Multiplayer are greyed, gold-tagged COMING SOON placeholders with
+  no tap target. There is one Multiplayer entry; Local and Online are for its future submenu.
+  Practice Drive's subtitle now says it's the tutorial.
+- **Startup update check** (tester builds with a saved token only): one quiet background check at
+  start, at most every 15 minutes. It only ever brings up a verified newer build, once per version,
+  on a calm title or Game Select. Install stays confirmed by the tester, and Settings › Check for
+  updates is unchanged (`StartupPrompts`, `TesterUpdateDialog.offer`).
+- **Tutorial offer:** once per install, on the first calm Game Select after setup: "New to Kart
+  Tour?", **Start tutorial** (Practice Drive, the same path as its button) or **Not now**.
+  Upgraded installs see it once too. It isn't offered from the title, because starting a run from
+  the title has fallen into character select on the Pixel (see `start_scenery`).
+
 ## Device safety gate on `0d07cf4` (2026-12-06, after midnight)
 
 - **What was wrong:** `upgrade_check.sh` uninstalled `com.izzy.kart.tour.debug` on whatever
