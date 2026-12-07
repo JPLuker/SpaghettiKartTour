@@ -51,8 +51,11 @@ step() {
 
 # Install, expecting success or a given Android refusal.
 install_expect() {
-  local apk="$1" want="$2" label="$3" got
-  got="$(adb install -r "$apk" 2>&1 | tr -d '\r' | tail -1 || true)"
+  local apk="$1" want="$2" label="$3" got all
+  all="$(adb install -r "$apk" 2>&1 | tr -d '\r' || true)"
+  # adb prints "Success", or "... Failure [INSTALL_FAILED_...]", among other lines.
+  got="$(printf '%s\n' "$all" | grep -E 'Success|Failure|INSTALL_' | tail -1 || true)"
+  [ -n "$got" ] || { printf '%s\n' "$all"; fail "$label: no result from adb install"; }
   case "$want" in
     Success) [[ "$got" == Success* ]] || fail "$label: expected Success, got: $got" ;;
     *) [[ "$got" == *"$want"* ]] || fail "$label: expected $want, got: $got" ;;
