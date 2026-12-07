@@ -9,6 +9,7 @@ import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -132,6 +133,45 @@ class ClassicMenuTest {
         }
     }
 
+    /**
+     * 1103 brief: Quick Race and Multiplayer appear in Game Select as clearly
+     * labelled Coming Soon placeholders, with one Multiplayer entry (Local and
+     * Online belong in its future submenu). Nothing about them can be started.
+     */
+    @Test fun gameSelectShowsComingSoonQuickRaceAndOneMultiplayer() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            for ((width, height) in listOf(1080 to 2400, 2400 to 1080)) {
+                goals.clear()
+                val view = ClassicMenuView(context, host)
+                view.show(state(TourState.SCREEN to S.MODE_MENU, TourState.STEP to S.MAIN_PLAYERS,
+                    TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
+                    emptyArray(), emptyArray(), Rect())
+                layout(view, width, height)
+                val labels = view.drawnButtons.map { it.first }
+                assertEquals(listOf("QUICK RACE", "MULTIPLAYER"), view.comingSoonTags)
+                assertEquals("one Multiplayer entry", 1, labels.count { it == "MULTIPLAYER" })
+                assertTrue("no top-level Local or Online: $labels",
+                    labels.none { it.contains("LOCAL") || it.contains("ONLINE") })
+                // Playable modes still first, placeholders after them.
+                assertEquals(listOf("GRAND PRIX", "TIME TRIALS", "PRACTICE DRIVE", "QUICK RACE", "MULTIPLAYER",
+                    "ACHIEVEMENTS", "SETTINGS"), labels)
+                // Back, Grand Prix, Time Trials, Practice Drive, Achievements, Settings: placeholders take no taps.
+                assertEquals(6, view.hitTargets().size)
+                view.hitTargets().forEach {
+                    assertTrue("on screen: $it", it.left >= 0 && it.top >= 0 && it.right <= width && it.bottom <= height)
+                }
+                // Tapping where they are drawn does nothing.
+                val practice = view.hitTargets()[3]
+                val settingsRow = view.hitTargets()[4]
+                val between = (practice.bottom + settingsRow.top) / 2
+                tap(view, width * 0.3f, between)
+                tap(view, width * 0.2f, between)
+                assertEquals(emptyList<Triple<Int, Int, Boolean>>(), goals)
+            }
+        }
+    }
+
     /** Step 2 menus: GO names only the driver (no weight class); Start Cup has no second line. */
     @Test fun driverAndCupButtonsCarryNoWeightOrSubtitle() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -157,31 +197,164 @@ class ClassicMenuTest {
         }
     }
 
-    @Test fun grandPrixPreviewCyclesThroughTheSelectedCupInRaceOrder() {
+    /** A wide fixture still, as setup's course-art pass leaves one (no game data needed). */
+    private val still: Bitmap by lazy {
+        Bitmap.createBitmap(2400, 1080, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.rgb(40, 120, 60)) }
+    }
+
+    /**
+     * 1103 playtest: previews rotated too slowly, and courses without a real
+     * picture were shown as the game's tiny preview, enlarged. Now the cup's
+     * courses that have a framed still rotate in race order every 2-3 s, the
+     * rest are skipped, and a cup with none shows the cup card.
+     */
+    @Test fun grandPrixPreviewRotatesTheCupsStillsInRaceOrder() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
-            val cups = arrayOf("Mushroom Cup", "Flower Cup")
+            val cups = arrayOf("Mushroom Cup", "Flower Cup", "Star Cup")
             val flower = arrayOf("Toad's Turnpike", "Frappe Snowland", "Choco Mountain", "Mario Raceway")
             val mushroom = arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert")
+            val star = arrayOf("Wario Stadium", "Sherbet Land", "Royal Raceway", "Bowser's Castle")
+            val have = (mushroom.toList() + flower.toList() - "Frappe Snowland").toSet()
+            assertTrue(MenuPictures.HOLD_MS in 2000L..3000L)
             for ((w, h) in listOf(540 to 1200, 1200 to 540)) {
                 var time = 1000L
-                val view = ClassicMenuView(context, host) { time }
+                val view = ClassicMenuView(context, host, stillOverride = { if (it in have) still else null }) { time }
                 fun show(cup: Int, names: Array<String>) {
                     view.show(state(TourState.SCREEN to S.COURSE_MENU,
-                        TourState.MODE to S.GRAND_PRIX, TourState.CUP_COUNT to 2,
+                        TourState.MODE to S.GRAND_PRIX, TourState.CUP_COUNT to 3,
                         TourState.CUP to cup, TourState.COURSE_COUNT to 4), cups, names, Rect())
                     layout(view, w, h)
                 }
                 (mushroom.toList() + mushroom.first()).forEach { course ->
                     show(0, mushroom)
                     assertEquals(course, view.shownCourse)
-                    time += CourseBackdrop.HOLD_MS
+                    assertEquals(course, view.shownPreview)
+                    time += MenuPictures.HOLD_MS
                 }
                 show(1, flower)
+                assertEquals("no still for Frappe Snowland: skipped", listOf("Toad's Turnpike", "Choco Mountain", "Mario Raceway"),
+                    view.shownCupSlides)
                 assertEquals(flower.first(), view.shownCourse)
-                time += CourseBackdrop.HOLD_MS
+                time += MenuPictures.HOLD_MS
                 show(1, flower)
-                assertEquals(flower[1], view.shownCourse)
+                assertEquals("Choco Mountain", view.shownCourse)
+                show(2, star)
+                assertNull("no stills: the cup card, never a stand-in picture", view.shownPreview)
+                assertTrue(view.shownCupSlides.isEmpty())
+            }
+        }
+    }
+
+    /** Without any captured still (CI has no game data), the picker shows cup cards, not ROM thumbnails. */
+    @Test fun withoutStillsTheCupPickerShowsTheCupCard() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val view = ClassicMenuView(context, host, stillOverride = { null })
+            view.show(state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.GRAND_PRIX, TourState.CUP_COUNT to 1,
+                TourState.CUP to 0, TourState.COURSE_COUNT to 4), arrayOf("Mushroom Cup"),
+                arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert"), Rect())
+            layout(view, 1080, 2400)
+            assertNull(view.shownPreview)
+        }
+    }
+
+    @Test fun titleRotatesItsStillsAndHasNoCardWithoutThem() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            // The title cycles the cup courses by their keys (CourseNames.cupCourses), in cup order.
+            val have = listOf("luigi raceway", "choco mountain", "bowser's castle")
+            for ((w, h) in listOf(1080 to 2400, 2400 to 1080)) {
+                var time = 5000L
+                val view = ClassicMenuView(context, host, stillOverride = { if (it in have) still else null }) { time }
+                view.show(state(TourState.SCREEN to S.TITLE), emptyArray(), emptyArray(), Rect())
+                layout(view, w, h)
+                assertEquals("cup order", have, view.shownTitleSlides)
+                val seen = mutableListOf<String?>()
+                repeat(4) {
+                    layout(view, w, h)
+                    seen += view.shownTitleCourse
+                    time += MenuPictures.HOLD_MS
+                }
+                assertEquals(have + have.first(), seen)
+                val bare = ClassicMenuView(context, host, stillOverride = { null })
+                bare.show(state(TourState.SCREEN to S.TITLE), emptyArray(), emptyArray(), Rect())
+                layout(bare, w, h)
+                assertTrue(bare.shownTitleSlides.isEmpty())
+                assertNull(bare.shownTitleCourse)
+                assertEquals("still only Play, Settings, Achievements", 3, bare.hitTargets().size)
+            }
+        }
+    }
+
+    /**
+     * A full-screen capture is kept about a card's size (SceneStore.MAX_WIDTH),
+     * same shape, upright: sharp in the card without holding a full screen per course.
+     */
+    @Test fun stillsAreStoredAboutACardsSize() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val store = SceneStore.get(context)
+        val course = "Zz Stored Size Test Course"
+        val (w, h) = 2400 to 1080
+        val rgba = ByteArray(w * h * 4)
+        for (y in 0 until h) for (x in 0 until w) {
+            val i = (y * w + x) * 4
+            // GL rows run bottom-up: the first rows are the bottom (green), the last the top (blue).
+            val top = y >= h / 2
+            rgba[i] = (if (top) 40 else 30).toByte(); rgba[i + 1] = (if (top) 90 else 170).toByte()
+            rgba[i + 2] = (if (top) 220 else 60).toByte(); rgba[i + 3] = 0xff.toByte()
+        }
+        val done = java.util.concurrent.CountDownLatch(1)
+        var ok = false
+        store.save(rgba, w, h, course) { ok = it; done.countDown() }
+        assertTrue(done.await(15, java.util.concurrent.TimeUnit.SECONDS))
+        val file = java.io.File(java.io.File(context.filesDir, SceneStore.DIR), "${store.key(course)}_l.webp")
+        try {
+            assertTrue(ok)
+            val still = store.scene(course, portrait = false)!!
+            assertEquals(SceneStore.MAX_WIDTH, still.width)
+            assertEquals((h * SceneStore.MAX_WIDTH / w).toDouble(), still.height.toDouble(), 1.0)
+            val sky = still.getPixel(still.width / 2, 10)
+            assertTrue("upright: sky on top", android.graphics.Color.blue(sky) > android.graphics.Color.green(sky))
+        } finally {
+            file.delete()
+        }
+    }
+
+    /**
+     * 1103 playtest: the cup symbols sat off centre. The game's tiles carry
+     * uneven transparent padding; each cup's visible art is now centred in
+     * its box, in both orientations, at one shared scale.
+     */
+    @Test fun cupSymbolsAreCentredByTheirVisibleArt() {
+        // Fixture tiles (65x40, like the game's) with the art pushed to different corners of the crop box.
+        val placements = mapOf(
+            "gTextureMenuMushroomCup" to intArrayOf(24, 5, 33, 17),
+            "gTextureMenuFlowerCup" to intArrayOf(30, 8, 41, 20),
+            "gTextureMenuStarCup" to intArrayOf(26, 4, 38, 14),
+            "gTextureMenuSpecialCup" to intArrayOf(23, 9, 35, 20),
+        )
+        val tiles = placements.mapValues { (_, a) ->
+            Bitmap.createBitmap(65, 40, Bitmap.Config.ARGB_8888).apply {
+                for (y in a[1] until a[3]) for (x in a[0] until a[2]) setPixel(x, y, android.graphics.Color.rgb(250, 200, 40))
+            }
+        }
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            for ((w, h) in listOf(1080 to 2400, 2400 to 1080)) {
+                val view = ClassicMenuView(context, host, stillOverride = { null }, tileOverride = { tiles[it] })
+                view.show(state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.GRAND_PRIX, TourState.CUP_COUNT to 4,
+                    TourState.CUP to 0, TourState.COURSE_COUNT to 4),
+                    arrayOf("Mushroom Cup", "Flower Cup", "Star Cup", "Special Cup"),
+                    arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert"), Rect())
+                layout(view, w, h)
+                assertEquals(setOf(0, 1, 2, 3), view.shownCupArt.keys)
+                for (kind in 0..3) {
+                    val art = view.shownCupArt.getValue(kind)
+                    val box = view.shownCupBox.getValue(kind)
+                    assertEquals("cup $kind across (${w}x$h)", box.centerX(), art.centerX(), 0.5f)
+                    assertEquals("cup $kind down (${w}x$h)", box.centerY(), art.centerY(), 0.5f)
+                }
             }
         }
     }

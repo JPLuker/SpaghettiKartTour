@@ -1,7 +1,19 @@
 # Tester updates (Android)
 
 A way for testers to update the review build in place. It starts from **Settings › Data › Tester
-updates › Check for updates**. Nothing is checked unless the tester taps it.
+updates › Check for updates**, or from a quiet check when the game starts.
+
+**Startup check (2026-12-07):** in a tester build with a saved token, the game looks at the feed once
+when it starts, on a background thread, at most every 15 minutes. It never blocks anything:
+- It is silent unless the signed feed offers a verified newer build. Being up to date, offline, a
+  refused feed or a token problem show nothing; Settings › Check for updates still explains them.
+- The offer waits for a calm moment: the title or Game Select, after setup and course art, never
+  in a race or over another dialog.
+- Each version is offered once. **Not now** closes it, and the manual check still works.
+- Installing is unchanged: download, the same checks (SHA-256, package, version, signer), then
+  Android asks the tester to confirm.
+- Without a token, or in a public/PR build, nothing is sent (`StartupPrompts`,
+  `StartupPromptsTest`).
 
 The flow is separate from any public alpha. It has its own channel (`tester`), and the feed is
 set only when a build is made.

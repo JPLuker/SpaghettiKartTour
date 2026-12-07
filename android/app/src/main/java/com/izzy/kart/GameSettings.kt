@@ -140,7 +140,8 @@ internal object GameSettings {
             },
             Header("Tester updates"),
             Link("Check for updates", "Looks for a newer tester build and, if one is offered and checks out, " +
-                "installs it over this app after Android asks you. Nothing is checked unless you tap this.") {
+                "installs it over this app after Android asks you. Tester builds also look quietly when the game " +
+                "starts and only speak up if a newer verified build is ready.") {
                 TesterUpdateDialog(it).show()
                 false
             },

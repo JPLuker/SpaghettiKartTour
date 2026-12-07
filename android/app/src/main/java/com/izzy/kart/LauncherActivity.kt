@@ -83,7 +83,10 @@ class LauncherActivity : ComponentActivity() {
         thread(name = "mk64-prepare") {
             // A running job owns the files; don't touch them under it.
             val stagingError = if (SetupJob.busy) null else GameAssets.stageBundledAssets(this)
-            CourseArt.follows = false
+            // Course art (framed stills for the menus) follows extraction on the
+            // same bar when the menus still need it. Already extracted (an
+            // upgrade): the game does only the art, on a bar of its own from 0.
+            CourseArt.follows = (SetupJob.running || !GameAssets.isExtracted(this)) && CourseArt.needed(this)
             runOnUiThread {
                 if (stagingError != null) {
                     show(Step.FAILED, "Setup problem", stagingError)

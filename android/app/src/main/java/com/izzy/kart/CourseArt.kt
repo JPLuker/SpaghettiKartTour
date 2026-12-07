@@ -25,8 +25,10 @@ internal object CourseArt {
     const val ART_START = 85
 
     private const val PREFS = "com.izzy.kart.prefs"
-    private const val ATTEMPTS = "scenicCourseArtAttempts"
-    private const val FAILED = "scenicCourseArtFailed"
+    // New keys with the new scene folder (SceneStore.DIR): an earlier give-up
+    // or failure doesn't stop these stills being taken once.
+    private const val ATTEMPTS = "courseStillAttempts"
+    private const val FAILED = "courseStillFailed"
     private const val CHANNEL = "setup"
     private const val NOTIFICATION_ID = 64
 

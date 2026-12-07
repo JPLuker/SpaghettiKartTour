@@ -84,7 +84,34 @@ internal class TesterUpdateDialog(private val activity: Activity, private val de
         override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}
     }
 
+    /** Settings > Check for updates: checks the feed now, and says what it found. */
     fun show() {
+        open()
+        buttons(null, null)
+        check()
+    }
+
+    /**
+     * The quiet startup check found [available] (TesterStartupCheck): opens on
+     * that verified offer, without asking the feed again. Installing is the
+     * same as from Settings: downloaded, checked, then confirmed by the tester.
+     */
+    fun offer(available: TesterUpdates.Check.Available) {
+        dialog.setTitle("Tester update available")
+        dialog.setButton(DialogInterface.BUTTON_NEGATIVE, "Not now") { _, _ -> }
+        open()
+        buttons(null, null)
+        say("Getting the update ready…")
+        work("tester-update-offer") {
+            val installed = deps.installed()
+            ui {
+                if (installed == null) show(TesterUpdates.Check.Refused("This app's own signature couldn't be read."), null)
+                else show(available, installed)
+            }
+        }
+    }
+
+    private fun open() {
         synchronized(active) { active += attempt.dir }
         sweep()
         activity.application.registerActivityLifecycleCallbacks(lifecycle)
@@ -94,8 +121,6 @@ internal class TesterUpdateDialog(private val activity: Activity, private val de
         }
         TesterDialogSlot.replace(activity, dialog)
         dialog.show()
-        buttons(null, null)
-        check()
     }
 
     internal val showing get() = dialog.isShowing

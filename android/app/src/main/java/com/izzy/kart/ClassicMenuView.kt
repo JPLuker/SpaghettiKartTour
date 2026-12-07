@@ -16,8 +16,10 @@ import com.izzy.kart.TourState.Companion as S
  * pickers, and pause. They are a mobile game's screens, not the N64 menus
  * rescaled: big angled one-tap actions in Barlow, Back always top-left and
  * Settings always top-right, controls on the left in landscape and in thumb
- * reach under the scenery in portrait, over full-bleed course views from the
- * player's own game data (UiKit, CourseBackdrop).
+ * reach in portrait. Course pictures are framed stills from the player's own
+ * game (SceneStore, taken once by setup's course-art pass), shown in cards at
+ * their exact pixel size (MenuPictures); a course with none gets the cup card,
+ * never an enlarged copy of the game's tiny course preview.
  *
  * Every tap is a game action (TourMenu.c's direct goals): picking a mode and
  * class goes straight to driver select, Go goes straight to the course
@@ -25,8 +27,11 @@ import com.izzy.kart.TourState.Companion as S
  */
 internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
                                private val stillOverride: ((String) -> Bitmap?)? = null,
+                               /** Stands in for the game's cup tiles (tests and screenshots without game data). */
+                               private val tileOverride: ((String) -> Bitmap?)? = null,
                                private val now: () -> Long = SystemClock::uptimeMillis) : View(context) {
     private val art = MenuArt.get(context)
+    private val scenes = SceneStore.get(context)
     private val kit = UiKit.get(context)
     private val crisp = MenuArt.crisp()
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -47,10 +52,11 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
     internal var shownCourse: String? = null
         private set
 
-    /** The course whose scene the cup picker last showed, or null for the placeholder (for tests). */
+    /** The course whose still the cup picker last showed, or null for the cup card (for tests). */
     internal var shownPreview: String? = null
-    /** The course whose game-data picture stands in for an unraced cup, if one is drawn. */
-    internal var shownRomPreview: String? = null
+        private set
+    /** The stills the cup picker rotates through for the selected cup (for tests). */
+    internal var shownCupSlides: List<String> = emptyList()
         private set
 
     /** The tappable areas from the last draw, in draw order (for tests). */
@@ -185,6 +191,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
     override fun onDraw(canvas: Canvas) {
         targets.clear()
         drawnButtons.clear()
+        comingSoonTags.clear()
         // Every menu screen owns the whole display: an opaque base first, so
         // whatever the engine is still rendering underneath (its stock menus)
         // can never show through, even if a backdrop draws partly or not at all.
@@ -221,14 +228,21 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         targets += RectF(0f, 0f, width.toFloat(), height.toFloat()) to { host.press(S.A) }
     }
 
-    /** A framed, composed still rotates behind no race HUD and is never cropped. */
+    /**
+     * Title: the wordmark, Play, and one picture card rotating through the
+     * framed course stills every [MenuPictures.HOLD_MS]. With no stills at
+     * all (the course-art pass skipped or failed) there is no card: the
+     * wordmark and Play stand on the brand background alone.
+     */
     private fun title(canvas: Canvas) {
         Brand.menuFallback(canvas, width, height)
         val slides = CourseNames.cupCourses.filter { courseStill(it) != null }
         shownTitleSlides = slides
         val elapsed = (now() - slideStart).coerceAtLeast(0L)
-        val slide = (elapsed / CourseBackdrop.HOLD_MS % slides.size.coerceAtLeast(1)).toInt()
-        val current = slides.getOrNull(slide)
+        val clock = MenuPictures.slide(slides.size, elapsed)
+        val current = slides.getOrNull(clock.index)
+        val next = if (clock.fade > 0f) slides.getOrNull(clock.next) else null
+        shownTitleCourse = current
         val area = controlArea()
         val cx = area.centerX()
         val markW = minOf(area.width() * 0.92f, if (portrait) dp(430f) else dp(340f))
@@ -247,28 +261,34 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         if (hasStill) {
             val top = if (portrait) y else artArea.centerY() - artH / 2
             val card = RectF(artArea.centerX() - artW / 2, top, artArea.centerX() + artW / 2, top + artH)
-            previewBand(canvas, card, current?.let(::courseStill), current, "")
+            previewBand(canvas, card, current, next, clock.fade, "")
             if (portrait) y += artH + gap
         }
         button(RectF(cx - playW / 2, y, cx + playW / 2, y + playH), "PLAY", UiKit.Style.PRIMARY,
             align = Paint.Align.CENTER, canvas = canvas) { host.press(S.A) }
         chrome(canvas, back = null)
         achievementsButton(canvas)
-        if (slides.size > 1) scheduleBackdrop(CourseBackdrop.HOLD_MS - elapsed % CourseBackdrop.HOLD_MS)
+        scheduleBackdrop(clock.delay)
     }
 
-    /** The courses the title's slideshow cycles through (for tests). */
+    /** The courses the title's slideshow cycles through, and the one up now (for tests). */
     internal var shownTitleSlides: List<String> = emptyList()
+        private set
+    internal var shownTitleCourse: String? = null
         private set
 
     private val slideStart = now()
 
-    private fun romPicture(course: String): Bitmap? = CourseNames.previewTexture(course)?.let { art.selection(it) }
-
+    /** The course's framed still (the wide one first: the cards are wide), or null. */
     private fun courseStill(course: String): Bitmap? =
-        if (stillOverride != null) stillOverride.invoke(course) else romPicture(course)
+        if (stillOverride != null) stillOverride.invoke(course) else scenes.scene(course, portrait = false)
 
-    /** Game Select: Grand Prix, Time Trials and Practice Drive, then the class (or Begin / Records). */
+    /**
+     * Game Select: Grand Prix, Time Trials and Practice Drive; Quick Race and
+     * Multiplayer as labelled Coming Soon placeholders (not tappable; Local
+     * and Online will be Multiplayer's own submenu, never top-level entries);
+     * Achievements and Settings. Then the class (or Begin / Records).
+     */
     private fun gameSelect(canvas: Canvas) {
         // The menus' own background, never course scenery: after a race (won,
         // lost or quit) this is the first screen, and a scene here read as
@@ -282,12 +302,13 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
             .filter { it == S.GRAND_PRIX || it == S.TIME_TRIALS }
             .ifEmpty { listOf(S.GRAND_PRIX, S.TIME_TRIALS) }
         if (pickedMode < 0) {
-            val k = fit(area, headH + modes.size * (dp(88f) + dp(14f)) + dp(72f) + dp(14f) + dp(56f))
+            val k = fit(area, headH + modes.size * (dp(88f) + dp(14f)) + dp(72f) + dp(14f) + dp(64f) + dp(14f) + dp(56f))
             val bigH = dp(88f) * k
             val gap = dp(14f) * k
             val practiceH = dp(72f) * k
+            val soonH = dp(64f) * k
             val extrasH = dp(56f) * k
-            val total = headH + modes.size * (bigH + gap) + practiceH + gap + extrasH
+            val total = headH + modes.size * (bigH + gap) + practiceH + gap + soonH + gap + extrasH
             var y = groupTop(area, total)
             heading(canvas, "Choose a race", area, y + dp(30f), dp(30f))
             y += headH
@@ -306,10 +327,15 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
             }
             // Its own entry, right under Time Trials: a short guided drive where nothing counts.
             button(RectF(area.left, y, area.right, y + practiceH), "PRACTICE DRIVE", UiKit.Style.GLASS,
-                "Learn steering, drifting and items", Paint.Align.CENTER, canvas) { host.goal(S.GOAL_PRACTICE, 0) }
-            // Achievements and Settings, labelled, side by side under Practice Drive.
+                "Tutorial: steering, drifting, items", Paint.Align.CENTER, canvas) { host.goal(S.GOAL_PRACTICE, 0) }
             y += practiceH + gap
             val half = (area.width() - gap) / 2
+            // Not playable yet: shown so the menu reads as the finished one will, but greyed,
+            // tagged and with nothing to tap.
+            comingSoon(canvas, RectF(area.left, y, area.left + half, y + soonH), "QUICK RACE", "Any course, any class")
+            comingSoon(canvas, RectF(area.right - half, y, area.right, y + soonH), "MULTIPLAYER", "Local and online")
+            // Achievements and Settings, labelled, side by side under them.
+            y += soonH + gap
             button(RectF(area.left, y, area.left + half, y + extrasH), "ACHIEVEMENTS", UiKit.Style.GLASS,
                 align = Paint.Align.CENTER, canvas = canvas) { host.openAchievements() }
             button(RectF(area.right - half, y, area.right, y + extrasH), "SETTINGS", UiKit.Style.GLASS,
@@ -341,6 +367,25 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
             }
         }
     }
+
+    /** A greyed mode button with a gold COMING SOON tag on its top edge, and no tap target. */
+    private fun comingSoon(canvas: Canvas, rect: RectF, label: String, sub: String) {
+        button(rect, label, UiKit.Style.DISABLED, sub, Paint.Align.CENTER, canvas, action = null)
+        comingSoonTags += label
+        val size = minOf(dp(11f), rect.height() * 0.18f)
+        val text = "COMING SOON"
+        val w = kit.measure(text, size, kit.textBold) + dp(14f)
+        val h = size * 1.9f
+        val tag = RectF(rect.centerX() - w / 2, rect.top - h * 0.55f, rect.centerX() + w / 2, rect.top + h * 0.45f)
+        shade.style = Paint.Style.FILL
+        shade.color = Brand.GOLD
+        canvas.drawRoundRect(tag, h / 2, h / 2, shade)
+        kit.label(canvas, text, tag.centerX(), tag.centerY() + size * 0.36f, size, Brand.NAVY, kit.textBold,
+            Paint.Align.CENTER, shadow = false)
+    }
+
+    /** Labels of the Coming Soon placeholders drawn last frame (for tests). */
+    internal val comingSoonTags = mutableListOf<String>()
 
     /** Driver select: the eight drivers from the player's game, then Go. */
     private fun driverSelect(canvas: Canvas) {
@@ -423,17 +468,16 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         val courseCount = if (state.courseCount > 0) minOf(state.courseCount, tracks.size) else tracks.size
         val selectedCourse = if (gp) 0 else state.course.coerceIn(0, (courseCount - 1).coerceAtLeast(0))
         val focus = tracks.getOrNull(selectedCourse)
-        // Rotate every track in order, even if its only available art is the original ROM preview.
-        // Time Trials stays on the player's selected track.
-        val slideCount = if (gp) courseCount else 1
+        // Grand Prix: the cup's courses with a still, in race order, rotating.
+        // Time Trials: the selected course alone. None: the cup card.
+        val slides = (if (gp) tracks.take(courseCount) else listOfNotNull(focus)).filter { courseStill(it) != null }
+        shownCupSlides = slides
         val elapsed = (now() - cupSlideStart).coerceAtLeast(0L)
-        val slideIndex = (elapsed / CourseBackdrop.HOLD_MS % slideCount.coerceAtLeast(1)).toInt()
-        val displayed = if (gp) tracks.getOrNull(slideIndex) else focus
+        val clock = MenuPictures.slide(slides.size, elapsed)
+        val displayed = slides.getOrNull(clock.index)
+        val upNext = if (clock.fade > 0f) slides.getOrNull(clock.next) else null
         shownCourse = displayed
-        val preview = displayed?.let(::courseStill)
-        val previewCourse = displayed?.takeIf { preview != null }
-        shownPreview = previewCourse
-        shownRomPreview = previewCourse
+        shownPreview = displayed
         val cup = state.cup.coerceAtLeast(0)
         val cupName = cups.getOrElse(cup) { "" }
         Brand.menuFallback(canvas, width, height)
@@ -494,7 +538,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
             // Inside the panel's slanted sides (UiKit.panel slants 14 dp over its height).
             val slant = dp(14f)
             val band = RectF(panel.left + slant + pad / 2, rowTop, panel.right - slant - pad / 2, rowTop + bandH)
-            previewBand(canvas, band, preview, previewCourse, cupName)
+            previewBand(canvas, band, displayed, upNext, clock.fade, cupName)
             rowTop += bandH
         }
         for (i in 0 until courseCount) {
@@ -524,55 +568,48 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
             val above = startRect.top - gap
             val w = minOf(side.width(), dp(440f), (above - side.top) * 16f / 9f)
             previewBand(canvas, RectF(side.right - w, above - w * 9f / 16f, side.right, above),
-                preview, previewCourse, cupName)
+                displayed, upNext, clock.fade, cupName)
         }
         button(startRect, if (gp) "START CUP" else "START", UiKit.Style.PRIMARY, null,
             Paint.Align.CENTER, canvas) {
             host.goal(S.GOAL_COURSE_START, cup * 16 + selectedCourse)
         }
-        if (slideCount > 1) scheduleBackdrop(CourseBackdrop.HOLD_MS - elapsed % CourseBackdrop.HOLD_MS)
+        scheduleBackdrop(clock.delay)
     }
 
-    /** A complete original still in a frame, at a whole-pixel scale. */
-    private fun previewBand(canvas: Canvas, band: RectF, rom: Bitmap?, romCourse: String?, cupName: String) {
+    /**
+     * A course picture card: [course]'s framed still filling [band] at its
+     * exact pixel size, [next]'s fading in over it by [fade], and the course
+     * named on a tag. No still: the cup card ([cupName]'s symbol and name on
+     * the brand blue), or nothing on the title (empty [cupName]).
+     */
+    private fun previewBand(canvas: Canvas, band: RectF, course: String?, next: String?, fade: Float, cupName: String) {
         if (band.width() < 2f || band.height() < 2f) return
+        val still = course?.let(::courseStill)
+        if (still == null && cupName.isEmpty()) return
         val r = dp(8f)
         val clip = android.graphics.Path().apply { addRoundRect(band, r, r, android.graphics.Path.Direction.CW) }
         canvas.save()
         canvas.clipPath(clip)
-        val caption: String?
-        when {
-            rom != null -> {
-                shade.style = Paint.Style.FILL
-                shade.color = 0xff0d1530.toInt()
-                canvas.drawRect(band, shade)
-                val room = minOf((band.width() * 0.9f) / rom.width, (band.height() * 0.84f) / rom.height)
-                val scale = if (room >= 1f) kotlin.math.floor(room) else room
-                val pw = rom.width * scale
-                val ph = rom.height * scale
-                val pic = android.graphics.Rect((band.centerX() - pw / 2).toInt(), (band.centerY() - ph / 2).toInt(), 0, 0)
-                pic.right = pic.left + pw.toInt()
-                pic.bottom = pic.top + ph.toInt()
-                canvas.drawBitmap(rom, null, pic, crisp)
-                shade.style = Paint.Style.STROKE
-                shade.strokeWidth = dp(2f)
-                shade.color = 0xccffffff.toInt()
-                canvas.drawRect(RectF(pic), shade)
-                shade.style = Paint.Style.FILL
-                caption = romCourse
+        var caption: String? = null
+        if (still != null) {
+            MenuPictures.drawStill(canvas, still, band)
+            caption = course
+            val nextStill = next?.let(::courseStill)
+            if (nextStill != null && fade > 0f) {
+                MenuPictures.drawStill(canvas, nextStill, band, (fade * 255).toInt())
+                if (fade >= 0.5f) caption = next
             }
-            else -> {
-                canvas.translate(band.left, band.top)
-                Brand.menuFallback(canvas, band.width().toInt(), band.height().toInt())
-                canvas.translate(-band.left, -band.top)
-                val icon = band.height() * 0.62f
-                val cx = band.centerX()
-                drawCupIcon(canvas, RectF(cx - icon / 2, band.top + band.height() * 0.1f, cx + icon / 2,
-                    band.top + band.height() * 0.1f + icon), cupKind(cupName, state.cup))
-                kit.label(canvas, cupName, cx, band.bottom - band.height() * 0.1f, minOf(dp(20f), band.height() * 0.15f),
-                    Color.WHITE, kit.display, Paint.Align.CENTER)
-                caption = null
-            }
+        } else {
+            canvas.translate(band.left, band.top)
+            Brand.menuFallback(canvas, band.width().toInt(), band.height().toInt())
+            canvas.translate(-band.left, -band.top)
+            val icon = band.height() * 0.62f
+            val cx = band.centerX()
+            drawCupIcon(canvas, RectF(cx - icon / 2, band.top + band.height() * 0.1f, cx + icon / 2,
+                band.top + band.height() * 0.1f + icon), cupKind(cupName, state.cup))
+            kit.label(canvas, cupName, cx, band.bottom - band.height() * 0.1f, minOf(dp(20f), band.height() * 0.15f),
+                Color.WHITE, kit.display, Paint.Align.CENTER)
         }
         canvas.restore()
         shade.style = Paint.Style.STROKE
@@ -608,6 +645,10 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         }
     }
 
+    /** Where each cup's visible art was last drawn, and the box it was centred in, by kind (for tests). */
+    internal val shownCupArt = HashMap<Int, RectF>()
+    internal val shownCupBox = HashMap<Int, RectF>()
+
     /** Original MK64 cup tile, extracted locally from the supplied ROM. */
     private fun drawCupIcon(canvas: Canvas, box: RectF, kind: Int): Boolean {
         val texture = when (kind) {
@@ -616,17 +657,22 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
             2 -> "gTextureMenuStarCup"
             else -> "gTextureMenuSpecialCup"
         }
-        val tile = art.tkmk(texture) ?: return false
+        val tile = (if (tileOverride != null) tileOverride.invoke(texture) else art.tkmk(texture)) ?: return false
         // The ROM tile includes the stock text and rectangular bezel. Take
         // just the centre illustration, with the label set in our own font.
-        val src = android.graphics.Rect(tile.width * 36 / 100, tile.height * 10 / 100,
+        val crop = android.graphics.Rect(tile.width * 36 / 100, tile.height * 10 / 100,
             tile.width * 64 / 100, tile.height * 50 / 100)
-        if (src.width() == 0 || src.height() == 0) return false
-        val scale = minOf(box.width() / src.width(), box.height() / src.height()) * 0.82f
-        val w = src.width() * scale / 2f
-        val h = src.height() * scale / 2f
-        canvas.drawBitmap(tile, src, RectF(box.centerX() - w, box.centerY() - h,
-            box.centerX() + w, box.centerY() + h), crisp)
+        if (crop.width() == 0 || crop.height() == 0) return false
+        // One scale for all four cups (from the crop box), but each placed by
+        // its visible pixels: the tiles' transparent padding is uneven, so
+        // centring the box left some cups visibly off centre.
+        val visible = MenuPictures.visible(tile, crop)
+        val scale = minOf(box.width() / crop.width(), box.height() / crop.height()) * 0.82f
+        val w = visible.width() * scale / 2f
+        val h = visible.height() * scale / 2f
+        shownCupArt[kind] = RectF(box.centerX() - w, box.centerY() - h, box.centerX() + w, box.centerY() + h)
+        shownCupBox[kind] = RectF(box)
+        canvas.drawBitmap(tile, visible, shownCupArt.getValue(kind), crisp)
         return true
     }
 

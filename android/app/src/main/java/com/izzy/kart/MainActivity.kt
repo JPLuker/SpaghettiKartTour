@@ -68,7 +68,9 @@ class MainActivity : SDLActivity() {
             finish()
             return
         }
-        // Course stills come from the extracted game, not a startup capture pass.
+        // Framed course stills for the menus come from setup's capture pass
+        // (CourseArt, SceneryPass): once, under the setup screen, never from a race.
+        beginCourseArt()
         if (SetupJob.running && !SDLActivity.isDetached()) {
             // Taken over mid-extraction, but the game can't draw off screen on
             // this phone: setup's own screen finishes extraction instead.
@@ -80,6 +82,8 @@ class MainActivity : SDLActivity() {
         // camera widens its view, and libultraship lays the 2D overlay (HUD,
         // titles, stock screens) out by the screen's width instead (see
         // android/patches), so nothing needs a letterboxed surface.
+        // Tester builds with a saved token: a quiet look for a newer verified build.
+        startUpdateCheck()
     }
 
     private fun refresh() {
@@ -137,6 +141,80 @@ class MainActivity : SDLActivity() {
         ui.update(state, driving)
         ui.coach(state, gesture.steer)
         send()
+        showPrompts()
+    }
+
+    // ---- After setup: the tutorial offer and tester updates (StartupPrompts) ----
+
+    private val prompts by lazy { StartupPrompts(PrefsPromptStore(getSharedPreferences("com.izzy.kart.prefs", MODE_PRIVATE))) }
+    /** A verified newer tester build the startup check found, waiting for a calm moment. */
+    @Volatile private var updateOffer: TesterUpdates.Check.Available? = null
+    private var promptUp = false
+    private var promptScreen = -1
+    private var promptScreenSince = 0L
+
+    /**
+     * The quiet startup check, off the UI thread: only in a tester build with a
+     * saved token, at most every StartupPrompts.CHECK_INTERVAL_MS. Nothing is
+     * shown unless it finds a verified newer build; then it waits for a calm
+     * moment (showPrompts). Settings > Check for updates is unchanged.
+     */
+    private fun startUpdateCheck() {
+        val config = TesterUpdates.buildConfig()
+        if (config.feedUrl.isBlank() || config.publicKeyHex.isBlank()) return
+        val app = applicationContext
+        kotlin.concurrent.thread(name = "tester-startup-check", isDaemon = true) {
+            val hasToken = runCatching { TesterToken.read(app) != null }.getOrDefault(false)
+            val now = System.currentTimeMillis()
+            if (!prompts.checkDue(now, configured = true, hasToken = hasToken)) return@thread
+            prompts.checked(now)
+            val installed = runCatching { TesterInstall.installed(app) }.getOrNull() ?: return@thread
+            val result = runCatching {
+                TesterUpdates.check(config, installed, GitHubAccess.Transport({ TesterToken.read(app) }))
+            }.getOrElse { TesterUpdates.Check.Offline(it.javaClass.simpleName) }
+            // The kind of result only: never the feed's or the token's details.
+            android.util.Log.i("SpaghettiKart", "Tester update: startup check: ${result.javaClass.simpleName}")
+            prompts.offerFor(result, installed.versionCode)?.let { offer -> handler.post { updateOffer = offer } }
+        }
+    }
+
+    /** Every on-screen refresh: brings up a due prompt once the screen has settled. */
+    private fun showPrompts() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (state.screen != promptScreen) {
+            promptScreen = state.screen
+            promptScreenSince = now
+        }
+        // Calm: setup and course art over, in front (no Settings, Achievements or
+        // update dialog has the focus), no race, and the screen still for a moment.
+        val calm = !promptUp && art == Art.OFF && !SetupJob.busy && !driving && !state.scenery && !state.practice &&
+            resumed && hasWindowFocus() && now - promptScreenSince >= PROMPT_SETTLE_MS
+        val moment = StartupPrompts.Moment(state.screen, calm)
+        if (prompts.tutorialDue(moment)) {
+            offerTutorial()
+            return
+        }
+        val offer = updateOffer
+        if (offer != null && prompts.updateDue(moment)) {
+            updateOffer = null
+            prompts.offered(offer.manifest.versionCode)
+            TesterUpdateDialog(this).offer(offer)
+        }
+    }
+
+    /** Once per install, on Game Select after setup: Practice Drive is the tutorial. */
+    private fun offerTutorial() {
+        prompts.tutorialOffered()
+        promptUp = true
+        val dialog = android.app.AlertDialog.Builder(this, R.style.TourDialog)
+            .setTitle("New to Kart Tour?")
+            .setMessage("A short guided drive shows you steering, drifting and items. Nothing counts, and you can " +
+                "stop any time.\n\nIt's always in Game Select as Practice Drive.")
+            .setPositiveButton("START TUTORIAL") { _, _ -> tourGoal(S.GOAL_PRACTICE, 0, false) }
+            .setNegativeButton("NOT NOW", null)
+            .create()
+        dialog.setOnDismissListener { promptUp = false }
+        dialog.show()
     }
 
     private fun send(item: Int = TourGesture.NONE) {
@@ -229,8 +307,11 @@ class MainActivity : SDLActivity() {
     /**
      * The game is set to draw off screen before it starts, whenever setup's
      * course art is still to do: then it runs whatever the activity does. The
-     * size is the screen's, in the app's current orientation, so the pictures
-     * are full-resolution.
+     * size is the screen's own pixels, always landscape: every still is framed
+     * by the showcase camera for the menus' wide picture cards, so it is shot
+     * wide whichever way the phone is held (a tall frame would need cropping to
+     * a narrow band). Moving onto the screen afterwards is an ordinary size
+     * change, as when the phone is turned.
      */
     private fun prepareOffscreen(): Boolean {
         val metrics = android.util.DisplayMetrics()
@@ -238,8 +319,7 @@ class MainActivity : SDLActivity() {
         val long = maxOf(metrics.widthPixels, metrics.heightPixels)
         val short = minOf(metrics.widthPixels, metrics.heightPixels)
         if (long <= 0) return false
-        val portrait = CourseArt.portrait(this)
-        val surface = OffscreenSurface(if (portrait) short else long, if (portrait) long else short)
+        val surface = OffscreenSurface(long, short)
         val target = surface.surface
         if (target == null) {
             surface.release()
@@ -457,13 +537,13 @@ class MainActivity : SDLActivity() {
             Art.READY -> TourUi.ArtCover(SetupScreenView.STEP_READY, "Ready", "Ready to race.", 100)
             Art.FAILED -> TourUi.ArtCover(step, "Course art incomplete",
                 "Couldn't get pictures of ${CourseArt.lastFailed(this).ifEmpty { "some courses" }}. Retry, or " +
-                    "continue: the title shows the pictures it has, and the brand background for the rest.",
+                    "continue: the menus show the pictures they have, and the cup card for the rest.",
                 null, "RETRY" to ::retryCourseArt, "CONTINUE" to ::continueWithoutArt)
         })
     }
 
     private fun artMessage(): String {
-        val lead = "Getting course pictures from your game for the title screen." +
+        val lead = "Getting course pictures from your game for the menus." +
             if (SDLActivity.isDetached()) " You can leave the app or lock the phone; it carries on." else ""
         if (art != Art.RUNNING || sceneryPass.total == 0) return lead
         val course = sceneryPass.current?.let { CourseNames.cupCourses.getOrNull(it) }?.let { CourseNames.display(it) }
@@ -647,6 +727,8 @@ class MainActivity : SDLActivity() {
     companion object {
         /** Where course art starts on setup's bar (LauncherActivity: after extraction). */
         const val EXTRA_ART_BASE = "artBase"
+        /** A screen is still this long before a prompt may come up on it. */
+        const val PROMPT_SETTLE_MS = 700L
         /** "Ready" stays up this long before the title shows. */
         private const val READY_SHOWN_MS = 700L
         /** No new frame for this long: the game has stopped and may change surfaces. */

@@ -14,8 +14,10 @@ import java.security.interfaces.ECPublicKey
 import java.security.spec.X509EncodedKeySpec
 
 /**
- * Tester updates: Settings > Check for updates (opt-in; nothing is checked
- * unless asked). Only for tester builds, never the public alpha or ordinary
+ * Tester updates: Settings > Check for updates, and a quiet check when the
+ * game starts (StartupPrompts) that only speaks up for a verified newer build.
+ * Both need a saved tester token: without one nothing is sent. Install is
+ * always confirmed by the tester. Only for tester builds, never the public alpha or ordinary
  * PR builds: the feed is set only when a build asks for it (-PtesterFeed),
  * and it is its own channel ("tester").
  *

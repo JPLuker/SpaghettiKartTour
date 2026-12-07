@@ -9,24 +9,25 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Sharp, HUD-free course scenery for the menus, captured from the player's own
- * game as they race: on the starting grid the game is asked to drop its HUD
- * and the road guide for a few frames, and the game's surface (not the app's
- * overlay) is copied at full screen resolution. One picture per course and
- * orientation is kept in the app's private files; nothing is bundled.
+ * Sharp, HUD-free course stills for the menus, captured from the player's own
+ * game by setup's course-art pass (SceneryPass): on each course's starting
+ * grid the showcase camera (GameCamera.cpp, TourShowcaseCamera) frames the
+ * course, the game drops its HUD, road guide and intro text for a few frames,
+ * and the game's surface (not the app's overlay) is copied at full screen
+ * resolution. One picture per course is kept in the app's private files;
+ * nothing is bundled and nothing comes from a player's race.
  *
- * Until a course has been raced in an orientation there is no picture for it
- * and the menus use their clean fallback instead of stretching the game's
- * small 128x78 previews.
+ * A course with no picture shows the menus' cup card instead; the game's own
+ * small course previews are never enlarged to stand in for one.
  */
 internal class SceneStore private constructor(context: Context) {
     /**
-     * Versioned: captures from before the HUD hide also covered the game's own
-     * course intro (letterbox, cup name) are never shown. The scenic camera uses a new cache so earlier grid
-     * screenshots do not reappear; the existing files are left intact.
+     * Versioned: only stills from the current capture (the showcase camera, shot
+     * wide, HUD and course intro hidden) are ever shown. Older folders held race
+     * grid grabs or tall frames; they are this app's own cache, removed once.
      */
     private val dir = File(context.filesDir, DIR).apply {
-        runCatching { File(context.filesDir, "scenes").deleteRecursively() }
+        for (old in OLD_DIRS) runCatching { File(context.filesDir, old).deleteRecursively() }
         mkdirs()
     }
     /** Decoded scenes by file name, with the file's timestamp so a replaced file is decoded again. */
@@ -93,10 +94,11 @@ internal class SceneStore private constructor(context: Context) {
                 raw.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(rgba, 0, width * height * 4))
                 // GL's rows run bottom-up; the game's frame has no transparency.
                 val flip = android.graphics.Matrix().apply { preScale(1f, -1f) }
-                val bitmap = Bitmap.createBitmap(raw, 0, 0, width, height, flip, false)
+                val full = Bitmap.createBitmap(raw, 0, 0, width, height, flip, false)
                 raw.recycle()
-                bitmap.setHasAlpha(false)
-                if (blank(bitmap)) return@runCatching false
+                full.setHasAlpha(false)
+                if (blank(full)) return@runCatching false
+                val bitmap = shrink(full)
                 val f = file(course, height > width)
                 val tmp = File(f.path + ".part")
                 FileOutputStream(tmp).use { bitmap.compress(webp(), 90, it) }
@@ -106,6 +108,25 @@ internal class SceneStore private constructor(context: Context) {
             }.getOrDefault(false)
             done(ok)
         }
+    }
+
+    /**
+     * At most [MAX_WIDTH] wide, halving first while it is more than twice that,
+     * so it stays sharp. The menus' cards are smaller than a phone screen; a
+     * full-screen still for every course would hold far more memory than they
+     * can show (16 x 2400x1080 is about 166 MB decoded).
+     */
+    private fun shrink(full: Bitmap): Bitmap {
+        if (full.width <= MAX_WIDTH) return full
+        var step = full
+        while (step.width / 2 >= MAX_WIDTH) {
+            val half = Bitmap.createScaledBitmap(step, step.width / 2, step.height / 2, true)
+            if (step !== full) step.recycle()
+            step = half
+        }
+        if (step.width == MAX_WIDTH) return step
+        val height = (step.height.toLong() * MAX_WIDTH / step.width).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(step, MAX_WIDTH, height, true).also { if (step !== full && it !== step) step.recycle() }
     }
 
     /** A black or single-colour frame (fade, loading) isn't worth keeping. */
@@ -137,8 +158,11 @@ internal class SceneStore private constructor(context: Context) {
     companion object {
         /** Real captures are full-screen; anything smaller is a broken file. */
         const val MIN_SIDE = 240
+        /** Stills are kept at most this wide: a card's width on a phone, a little over. */
+        const val MAX_WIDTH = 1440
         /** Scene folder, versioned (see [dir]). */
-        const val DIR = "scenes3"
+        const val DIR = "scenes4"
+        private val OLD_DIRS = listOf("scenes", "scenes2", "scenes3")
         private val worker by lazy { Handler(HandlerThread("tour-scenes").apply { start() }.looper) }
         @Volatile private var shared: SceneStore? = null
         fun get(context: Context): SceneStore = shared ?: synchronized(this) {

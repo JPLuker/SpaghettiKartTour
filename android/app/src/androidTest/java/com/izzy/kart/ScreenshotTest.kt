@@ -302,9 +302,11 @@ class ScreenshotTest {
      * "captures" are synthetic stand-ins drawn below (sky, track, karts ahead,
      * the player's kart low in frame, stamped TEST SCENE), written where
      * SceneStore keeps real captures and removed afterwards. They show the
-     * layout and crops: the title's hero crop must leave the low kart out; the
+     * layout of the picture cards: the title's card rotating the stills; the
      * Flower Cup preview must be Toad's Turnpike, not Luigi Raceway; Star Cup,
-     * with nothing captured, gets the compact placeholder.
+     * with nothing captured, gets the cup card. The cup symbols are original
+     * fixture tiles (no game art) with uneven transparent padding, to show
+     * each is centred in its box in both orientations.
      */
     @Test fun captureMenusWithScenes() {
         val store = SceneStore.get(context)
@@ -334,7 +336,8 @@ class ScreenshotTest {
                     val (w, h) = size
                     val portrait = h > w
                     fun shot(name: String, s: TourState, tracks: Array<String> = emptyArray()) {
-                        val view = ClassicMenuView(context, host, stillOverride = { store.scene(it, portrait) })
+                        val view = ClassicMenuView(context, host, stillOverride = { store.scene(it, portrait = false) },
+                            tileOverride = { fixtureCupTiles[it] })
                         view.show(s, host.names(0), tracks, safe(portrait))
                         save("${name}_$label", view, w, h)
                     }
@@ -351,6 +354,30 @@ class ScreenshotTest {
         } finally {
             written.forEach { it.delete() }
         }
+    }
+
+    /**
+     * Stand-ins for the game's 65x40 cup tiles: a plain gold disc on a
+     * coloured base, each pushed to a different corner of the crop box the
+     * menus take, so off-centre drawing would show.
+     */
+    private val fixtureCupTiles: Map<String, Bitmap> by lazy {
+        val offsets = mapOf(
+            "gTextureMenuMushroomCup" to (24 to 5), "gTextureMenuFlowerCup" to (30 to 8),
+            "gTextureMenuStarCup" to (26 to 4), "gTextureMenuSpecialCup" to (23 to 9))
+        val bases = listOf(Color.rgb(0xd8, 0x30, 0x30), Color.rgb(0xe0, 0x80, 0x20), Color.rgb(0xe8, 0xc0, 0x20),
+            Color.rgb(0x40, 0x70, 0xe0))
+        offsets.entries.mapIndexed { i, (name, at) ->
+            val b = Bitmap.createBitmap(65, 40, Bitmap.Config.ARGB_8888)
+            val c = Canvas(b)
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            val (x, y) = at
+            p.color = Color.rgb(0xf5, 0xc8, 0x30)
+            c.drawOval(x.toFloat(), y.toFloat(), x + 11f, y + 9f, p)
+            p.color = bases[i]
+            c.drawRect(x + 3f, y + 9f, x + 8f, y + 11f, p)
+            name to b
+        }.toMap()
     }
 
     /** An original stand-in for a starting-grid capture (no game art). */

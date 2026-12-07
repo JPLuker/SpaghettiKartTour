@@ -102,6 +102,37 @@ class TesterUpdateDialogTest {
         }
     }
 
+    /**
+     * The quiet startup check's offer: the dialog opens on the build it already
+     * verified, without asking the feed again, and nothing downloads or installs
+     * until the tester says so (then Android still asks them to confirm).
+     */
+    @Test fun aStartupOfferWaitsForTheTesterAndDoesntRefetchTheFeed() {
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            val f = Fixture(fast = true)
+            val fetched = CopyOnWriteArrayList<String>()
+            val counting = TesterUpdateDialog.Deps(f.deps.config, f.deps.installed,
+                TesterUpdates.Transport { url, max, sink, progress -> fetched += url; f.transport.fetch(url, max, sink, progress) },
+                f.deps.inspect, f.deps.mayInstall, f.deps.install, f.deps.forget)
+            val checked = TesterUpdates.check(f.deps.config(), installed, counting.transport)
+            assertTrue("fixture feed offers 1001: $checked", checked is TesterUpdates.Check.Available)
+            fetched.clear()
+            var dialog: TesterUpdateDialog? = null
+            scenario.onActivity {
+                dialog = TesterUpdateDialog(it, counting).also { d -> d.offer(checked as TesterUpdates.Check.Available) }
+            }
+            waitFor("the offer") { dialog!!.positiveLabel == "DOWNLOAD AND INSTALL" }
+            SystemClock.sleep(300)
+            assertTrue("no second feed request: $fetched", fetched.isEmpty())
+            assertTrue("nothing installs unasked", f.installs.isEmpty())
+            main { dialog!!.pressPositive() }
+            waitFor("the install") { f.installs.isNotEmpty() }
+            assertEquals(listOf(asset), fetched.toList())
+            assertEquals(listOf(sha), f.installs.toList())
+            main { dialog!!.dismiss() }
+        }
+    }
+
     @Test fun closingMidDownloadCancelsAndCleansUpAndAReopenedDialogStartsClean() {
         ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
             val f = Fixture()

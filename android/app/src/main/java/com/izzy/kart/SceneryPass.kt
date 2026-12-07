@@ -2,7 +2,7 @@ package com.izzy.kart
 
 /**
  * Setup's last step, "Preparing course art": purpose-framed pictures of the cup courses for the
- * title's slideshow, before the first race. Each course is opened as a muted
+ * menus (the title's slideshow and the cup previews), before the first race. Each course is opened as a muted
  * Time Trials run to the starting grid (TourMenu.c, start_scenery), where
  * MainActivity's normal capture takes a clean, full-resolution picture of the
  * game (SceneStore); the run is quit on the grid, so nothing is recorded or
