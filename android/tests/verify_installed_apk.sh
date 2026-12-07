@@ -15,4 +15,6 @@ if [ "$actual" != "$expected" ]; then
   echo "FAIL: installed $package is $actual, packaged APK is $expected" >&2
   exit 1
 fi
-echo "Installed $package on the emulator is the packaged APK: SHA-256 $actual"
+line="Installed $package on the emulator is the packaged APK: SHA-256 $actual"
+echo "$line"
+[ -z "${EVIDENCE:-}" ] || echo "$line" >> "$EVIDENCE"

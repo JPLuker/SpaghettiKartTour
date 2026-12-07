@@ -29,6 +29,8 @@ echo "tester APK: $out"
 echo "  commit $TOUR_GIT_SHA, versionCode $code, SHA-256 $(sha256sum "$out" | cut -d' ' -f1)"
 if adb get-state >/dev/null 2>&1; then
   # The same file Gradle installs for the tests, checked before and after.
+  export EVIDENCE="$(dirname "$out")/evidence.txt"
+  : > "$EVIDENCE"
   bash "$root/android/tests/verify_build_output.sh" "$out"
   (cd "$root/android" && ./gradlew -Parm64Only connectedDebugAndroidTest \
     -Pandroid.testInstrumentationRunnerArguments.expectTesterFeed=true \
@@ -37,6 +39,13 @@ if adb get-state >/dev/null 2>&1; then
   bash "$root/android/tests/verify_build_output.sh" "$out"
   (cd "$root/android" && ./gradlew -Parm64Only installDebug)
   bash "$root/android/tests/verify_installed_apk.sh" "$out" com.izzy.kart.tour.debug
+  python3 "$root/android/tests/check_instrumentation_results.py" \
+    "$root/android/app/build/outputs/androidTest-results/connected" "$EVIDENCE" "$out"
+  # The two-version in-place update check: this build (A) and the same commit one version on (B).
+  (cd "$root/android" && TOUR_VERSION_CODE=$((code + 1)) ./gradlew -Parm64Only assembleDebug)
+  cp "$root/android/app/build/outputs/apk/debug/app-debug.apk" "$(dirname "$out")/upgrade-B.apk"
+  bash "$root/android/tests/upgrade_check.sh" "$out" "$(dirname "$out")/upgrade-B.apk" \
+    "$root/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk" "$TOUR_GIT_SHA" "$(dirname "$out")"
 else
   echo "No device or emulator connected: instrumentation tests not run." >&2
 fi

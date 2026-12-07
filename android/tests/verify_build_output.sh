@@ -12,4 +12,7 @@ if [ "$actual" != "$expected" ]; then
   echo "FAIL: Gradle's output $out ($actual) is not the packaged APK ($expected)" >&2
   exit 1
 fi
-echo "Gradle's output is the packaged APK: SHA-256 $actual"
+line="Gradle's output is the packaged APK: SHA-256 $actual"
+echo "$line"
+# Evidence for check_instrumentation_results.py, when the job collects it.
+[ -z "${EVIDENCE:-}" ] || echo "$line" >> "$EVIDENCE"

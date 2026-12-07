@@ -3,6 +3,29 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Private tester build, update check and signer audit (2026-12-06, late night)
+
+- **Private workflow:** `tools/tester-feed/private-tester-build.yml` is the complete private-only
+  workflow for `JPLuker/SpaghettiKartTour-TesterFeed`. It isn't installed there; that's the
+  owner's step. In brief:
+  - a guard job that fails outside that private repository;
+  - `contents: read`, no secrets, the exact source commit and no persisted checkout credentials;
+  - builds spaghetti.o2r and the APK, and checks the APK is signed, feed-enabled and the right
+    version;
+  - runs the full instrumentation suite and the update check on the exact file, and checks the
+    results;
+  - only then uploads a private artifact with a build record.
+- **How the workflow is checked:** `check_private_tester_workflow.py` and its mutation self-test
+  `test_workflow_checks.py` run in public CI.
+- **Two-version update check** (`android/tests/upgrade_check.sh` with `UpgradeDataTest`):
+  - install A and seed synthetic data, then update to B in place: the data survives;
+  - downgrade and other-signer installs are refused;
+  - a v3 key rotation to a fixture key updates in place.
+  - It runs on the feed-enabled build in `tester-feed-check` and in the private workflow.
+- **Signer audit:** every review APK since 2026-12-03 is signed by the public debug cert
+  `6780caa6…2504ec` (from each run's own log). What's installed on the Pixel isn't verified from
+  here. Options for a stronger signer are in `docs/TESTER_UPDATES.md`.
+
 ## Review gate on `2919493`: one config per tested APK, no public tester APKs (2026-12-06, night)
 
 - **The problem:** the APK CI packaged and the APK it installed for testing were built with

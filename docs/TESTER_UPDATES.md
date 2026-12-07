@@ -166,6 +166,61 @@ install-session listener (`TesterUpdateDialog.Attempt`).
    the same signer and a higher versionCode, so data is kept. From then on, updates come through
    the app.
 
+## Which signer the distributed builds used (verified 2026-12-06)
+
+Public certificate fingerprints only, from `apksigner verify --print-certs` in each build's own
+CI log, and from the committed keystore with `keytool -list` (no private key was read):
+
+| Review build | Commit | versionCode | Signing certificate SHA-256 |
+|---|---|---|---|
+| [run 47690017920](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47690017920) | `4e2a7fb` | 7 | `6780caa63625977c27f0ede9713a721d009d2822c5e24b0aaf3d889cea2504ec` |
+| [run 47693626920](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47693626920) | `b6b983e` | 7 | same |
+| [run 47699175670](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47699175670) | `c5cc4f2` | 1058 | same |
+| [run 47705104088](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47705104088) | `2919493` | 1060 | same |
+| [run 47712143997](https://github.com/JPLuker/SpaghettiKartTour/actions/runs/47712143997) | `e2bfe51` | 1061 | same |
+| `android/app/tour-debug.keystore` (`androiddebugkey`, CN=SpaghettiKartTour Debug, O=Android, C=US) | | | same |
+
+So every review APK since the keystore was committed (2026-12-03) is signed by that public debug
+certificate.
+
+**Not verified from here:** which of these, if any, is installed on Joseph's Pixel. It can be
+read from the phone without any secret:
+- `adb shell dumpsys package com.izzy.kart.tour.debug | grep -A3 signatures`;
+- or `apksigner verify --print-certs` on the APK file he installed.
+
+A build from before 2026-12-03 was signed by CI's random debug key and would not take any of
+these as an update.
+
+## If a stronger signer is wanted
+
+The emulator results below come from `upgrade_check.sh` in CI on every PR, with fixture keys
+only.
+
+- **Keep the public debug key; the feed key is the trust anchor** (current design).
+  - Updates install in place and keep all data.
+  - The update flow never trusts the APK signature on its own: the signed manifest pins the
+    exact APK by SHA-256.
+  - Weakness: anyone could hand-sideload an APK signed with the public key over the app.
+- **Rotate to a private key with APK Signature Scheme v3 proof of rotation** (Android 9+; the
+  Pixel qualifies). Shown on the emulator: an APK signed with a lineage from the debug key to a
+  new key updates the debug-signed install in place with all data kept, and the installed signer
+  becomes the new key. In practice:
+  - The new key's owner makes it (Joseph).
+  - The lineage needs the old (public) debug key, which is in the repository.
+  - Only the first rotated build has to carry the lineage. TesterUpdates accepts it through
+    `signerLineage`, and the APK's proof of rotation is checked.
+  - Later APKs signed only with the old public key can be refused, if the lineage drops the old
+    key's rollback capability. Not yet exercised: the emulator check doesn't test rollback.
+- **A different key with no rotation.** Shown on the emulator: Android refuses it over the
+  existing install (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`), and the data stays. The only ways over
+  are:
+  - uninstall, which loses the app's data; not to be asked of testers;
+  - or a second app with a new application ID beside the old one. That means setting it up
+    again from the ROM and moving saves with the existing Saves export/import. App settings and
+    achievements have no export yet.
+
+  Avoid this route.
+
 ## Migration audit: the current debug-signed install
 
 What is installed today:
