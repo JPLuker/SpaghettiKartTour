@@ -102,6 +102,8 @@ internal object SetupJob {
  * the same progress either way). Tapping the notification opens setup.
  */
 class SetupService : Service() {
+    private val main = Handler(Looper.getMainLooper())
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -139,19 +141,26 @@ class SetupService : Service() {
                 setReferenceCounted(false)
                 acquire(WAKE_LIMIT_MS)
             }
+        val runId = SetupJob.runs
         thread(name = "mk64-setup") {
             try {
                 if (artOnly) awaitArt() else run(rom)
             } finally {
                 if (wake.isHeld) wake.release()
-                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
-                // Ready with the game in front: nothing left to say in the shade.
-                if (SetupJob.state.phase == SetupJob.Phase.READY && SetupJob.hostVisible) {
-                    runCatching { NotificationManagerCompat.from(this).cancel(NOTIFICATION_ID) }
-                } else {
-                    post(SetupJob.state)
+                // Serialize the final notification with MainActivity.onResume.
+                // An older run's delayed completion must not touch a newer run.
+                main.post {
+                    if (runId != SetupJob.runs) return@post
+                    val final = SetupJob.state
+                    if (final.phase == SetupJob.Phase.READY && SetupJob.hostVisible) {
+                        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                        clearNotification(this)
+                    } else {
+                        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_DETACH)
+                        post(final)
+                    }
+                    stopSelf(startId)
                 }
-                stopSelf(startId)
             }
         }
         return START_NOT_STICKY
@@ -345,6 +354,11 @@ class SetupService : Service() {
             runCatching {
                 if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
             }
+        }
+
+        /** Clear only setup's own shade entry, including any left by an older build. */
+        internal fun clearNotification(context: Context) {
+            runCatching { NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID) }
         }
 
         internal fun notification(context: Context, state: SetupJob.State): android.app.Notification {

@@ -601,7 +601,10 @@ class MainActivity : SDLActivity() {
         super.onResume()
         if (!::ui.isInitialized) return
         resumed = true
-        SetupJob.hostVisible = true
+        SetupJob.hostVisible = !isFinishing
+        if (SetupJob.hostVisible && !SetupJob.busy && GameAssets.isExtracted(this)) {
+            SetupService.clearNotification(this)
+        }
         onSettingsChanged()
         handler.removeCallbacks(watcher)
         handler.post(watcher)
