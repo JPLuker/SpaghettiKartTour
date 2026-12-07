@@ -135,6 +135,16 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
+    # GitHub's shared build/test job needs room for both NDK objects and the AVD.
+    # Remove only unused, fixed-path toolchains on this disposable hosted VM.
+    - name: Reclaim runner disk for Android
+      shell: bash
+      run: |
+        df -h "$GITHUB_WORKSPACE" "$RUNNER_TEMP" "$ANDROID_HOME" "$HOME"
+        [[ "$RUNNER_ENVIRONMENT" == "github-hosted" ]] || { echo "::error::disk cleanup requires a GitHub-hosted runner"; exit 1; }
+        sudo rm -rf -- /usr/share/dotnet /usr/local/lib/android/sdk/ndk-bundle /usr/local/share/boost /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+        df -h "$GITHUB_WORKSPACE" "$RUNNER_TEMP" "$ANDROID_HOME" "$HOME"
+
     - name: Setup Android SDK
       uses: android-actions/setup-android@v3
       with:
@@ -147,6 +157,19 @@ jobs:
 
     - name: Install dependencies
       run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+    # Stage the exact image before native compilation, so install failures
+    # show up immediately instead of after a full build.
+    - name: Prepare emulator image before compilation
+      shell: bash
+      run: |
+        sdkmanager --install "emulator" "system-images;android-34;google_apis;x86_64"
+        df -h "$GITHUB_WORKSPACE" "$RUNNER_TEMP" "$ANDROID_HOME" "$HOME"
+        min_kib=$((8 * 1024 * 1024))
+        for dir in "$GITHUB_WORKSPACE" "$RUNNER_TEMP" "$ANDROID_HOME" "$HOME"; do
+          free_kib="$(df -Pk "$dir" | awk 'NR == 2 { print $4 }')"
+          [[ "$free_kib" =~ ^[0-9]+$ && "$free_kib" -ge "$min_kib" ]] || { echo "::error::need at least 8 GiB free on $dir after staging the emulator"; exit 1; }
+        done
 
     - name: Download spaghetti.o2r
       uses: actions/download-artifact@v4
@@ -178,6 +201,15 @@ jobs:
         badging="$("${tools}aapt2" dump badging "$TESTER_APK" | head -1)"
         echo "$badging"
         [[ "$badging" == *"name='com.izzy.kart.tour.debug'"* && "$badging" == *"versionCode='$TOUR_VERSION_CODE'"* ]] || { echo "::error::wrong package or versionCode: $badging"; exit 1; }
+
+    - name: Check disk headroom before launching the emulator
+      shell: bash
+      run: |
+        df -h "$GITHUB_WORKSPACE" "$RUNNER_TEMP" "$ANDROID_HOME" "$HOME"
+        avd_home="${ANDROID_AVD_HOME:-${ANDROID_USER_HOME:-$HOME/.android}/avd}"
+        mkdir -p "$avd_home"
+        free_kib="$(df -Pk "$avd_home" | awk 'NR == 2 { print $4 }')"
+        [[ "$free_kib" =~ ^[0-9]+$ && "$free_kib" -ge $((8 * 1024 * 1024)) ]] || { echo "::error::need at least 8 GiB free on $avd_home to boot the emulator"; exit 1; }
 
     - name: Enable KVM for the emulator
       run: |
