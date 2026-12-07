@@ -68,7 +68,7 @@ class MainActivity : SDLActivity() {
             finish()
             return
         }
-        beginCourseArt()
+        // Course stills come from the extracted game, not a startup capture pass.
         if (SetupJob.running && !SDLActivity.isDetached()) {
             // Taken over mid-extraction, but the game can't draw off screen on
             // this phone: setup's own screen finishes extraction instead.

@@ -93,7 +93,7 @@ internal class TourUi(context: Context, private val host: Host) {
     private val revButton = AngledButtonView(context, "REV", UiKit.Style.LIGHT).apply {
         tachometer = true
         onHold = { held -> host.rev(held) }
-        contentDescription = "Rev for a rocket start"
+        contentDescription = "Rev"
     }
     private val genericLayer = FrameLayout(context)
     private val genericBack = chip(context, "Back")
@@ -150,7 +150,7 @@ internal class TourUi(context: Context, private val host: Host) {
         root.addView(driftZone, FrameLayout.LayoutParams(dp(84), dp(DRIFT), Gravity.BOTTOM or Gravity.RIGHT))
         root.addView(itemBox, FrameLayout.LayoutParams(dp(ITEM_W), dp(ITEM_H), Gravity.BOTTOM or Gravity.RIGHT))
         placeControls(dp(10))
-        root.addView(revButton, FrameLayout.LayoutParams(dp(200), dp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        root.addView(revButton, FrameLayout.LayoutParams(dp(104), dp(70), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         root.addView(coach.layer, FrameLayout.LayoutParams(-1, -1))
 
         genericBack.setOnClickListener { back() }

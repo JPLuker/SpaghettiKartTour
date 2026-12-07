@@ -130,7 +130,7 @@ class MenuFallbackTest {
         fun preview(cup: Int, tracks: Array<String>, width: Int, height: Int): String? {
             var shown: String? = "unset"
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                val view = ClassicMenuView(context, host)
+                val view = ClassicMenuView(context, host, stillOverride = { store.scene(it, height > width) })
                 view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
                 view.layout(0, 0, width, height)

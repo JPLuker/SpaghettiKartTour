@@ -62,7 +62,7 @@ internal class TesterUpdateDialog(private val activity: Activity, private val de
     private class Cancelled : IOException("Closed.")
 
     private val main = Handler(Looper.getMainLooper())
-    private val dialog: AlertDialog = AlertDialog.Builder(activity)
+    private val dialog: AlertDialog = AlertDialog.Builder(activity, R.style.TourDialog)
         .setTitle("Check for updates")
         .setMessage("Checking the tester feed…")
         .setPositiveButton("OK", null)
@@ -88,7 +88,11 @@ internal class TesterUpdateDialog(private val activity: Activity, private val de
         synchronized(active) { active += attempt.dir }
         sweep()
         activity.application.registerActivityLifecycleCallbacks(lifecycle)
-        dialog.setOnDismissListener { close() }
+        dialog.setOnDismissListener {
+            TesterDialogSlot.release(activity, dialog)
+            close()
+        }
+        TesterDialogSlot.replace(activity, dialog)
         dialog.show()
         buttons(null, null)
         check()
@@ -169,7 +173,12 @@ internal class TesterUpdateDialog(private val activity: Activity, private val de
     }
 
     private fun tokenButton(label: String) = buttons(label) {
-        TesterTokenDialog(activity) { recheck() }.show()
+        // End this attempt before opening access. Coming back starts a fresh
+        // attempt with the new credentials, never a dialog beneath another.
+        dialog.dismiss()
+        TesterTokenDialog(activity, onSavedAndClosed = {
+            if (!activity.isFinishing && !activity.isDestroyed) TesterUpdateDialog(activity, deps).show()
+        }).show()
     }
 
     private fun show(result: TesterUpdates.Check, installed: TesterUpdates.Installed?) {

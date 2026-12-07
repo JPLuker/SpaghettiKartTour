@@ -75,6 +75,21 @@ class TesterInstallTest {
         }
     }
 
+    @Test fun testerAccessReplacesTheUpdateDialog() {
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            scenario.onActivity {
+                val update = TesterUpdateDialog(it, deps(it, TesterUpdates.Config("", "", "tester"), Recording()))
+                update.show()
+                assertTrue(update.showing)
+                val access = TesterTokenDialog(it)
+                access.show()
+                assertTrue(access.dialog.isShowing)
+                assertTrue("the update must not sit beneath tester access", !update.showing)
+                access.dialog.dismiss()
+            }
+        }
+    }
+
     /** The dialog with this build's own settings, as Settings opens it. */
     @Test fun theBuildsOwnDialogMatchesItsConfiguration() {
         if (BuildConfig.TESTER_FEED_URL.isEmpty()) {

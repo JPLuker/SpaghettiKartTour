@@ -183,22 +183,31 @@ internal class AngledButtonView(context: Context, label: String, var style: UiKi
     override fun onDraw(canvas: Canvas) {
         val drop = kit.dp(4f)
         val rect = RectF(kit.dp(2f), kit.dp(2f), width - kit.dp(2f), height - drop - kit.dp(2f))
-        kit.angledButton(canvas, rect, if (tachometer) "" else label, style, down, sub,
-            if (centered) Paint.Align.CENTER else Paint.Align.LEFT)
-        if (tachometer) {
-            val px = rect.centerX() - kit.dp(21f)
-            val py = rect.centerY() + kit.dp(4f)
-            val radius = kit.dp(11f)
-            val ink = Brand.NAVY
-            tachPaint.color = ink
-            tachPaint.style = Paint.Style.STROKE
-            tachPaint.strokeCap = Paint.Cap.ROUND
-            tachPaint.strokeWidth = kit.dp(2.5f)
-            canvas.drawArc(px - radius, py - radius, px + radius, py + radius, 185f, 170f, false, tachPaint)
-            canvas.drawLine(px, py, px + radius * 0.58f, py - radius * 0.60f, tachPaint)
-            kit.label(canvas, label, px + kit.dp(19f), rect.centerY() + kit.dp(7f),
-                kit.dp(21f), ink, kit.display, shadow = false)
+        if (!tachometer) {
+            kit.angledButton(canvas, rect, label, style, down, sub,
+                if (centered) Paint.Align.CENTER else Paint.Align.LEFT)
+            return
         }
+        // A compact pedal, visually distinct from the menu action buttons.
+        // Pressed styling follows the finger only, never the boost timing.
+        val offset = if (down) kit.dp(3f) else 0f
+        rect.offset(0f, offset)
+        val radius = kit.dp(14f)
+        tachPaint.style = Paint.Style.FILL
+        tachPaint.color = 0xdb0e1730.toInt()
+        canvas.drawRoundRect(rect, radius, radius, tachPaint)
+        tachPaint.style = Paint.Style.STROKE
+        tachPaint.strokeWidth = kit.dp(2f)
+        tachPaint.color = if (down) Brand.GOLD else 0xd9ffffff.toInt()
+        canvas.drawRoundRect(rect, radius, radius, tachPaint)
+        val cx = rect.centerX()
+        val py = rect.top + rect.height() * 0.43f
+        val r = kit.dp(12f)
+        tachPaint.strokeCap = Paint.Cap.ROUND
+        canvas.drawArc(cx - r, py - r, cx + r, py + r, 185f, 170f, false, tachPaint)
+        canvas.drawLine(cx, py, cx + r * 0.58f, py - r * 0.60f, tachPaint)
+        kit.label(canvas, label, cx, rect.bottom - kit.dp(8f), kit.dp(18f),
+            if (down) Brand.GOLD else Color.WHITE, kit.display, Paint.Align.CENTER, shadow = false)
     }
 
     @SuppressLint("ClickableViewAccessibility")
