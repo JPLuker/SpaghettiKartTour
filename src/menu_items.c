@@ -1529,11 +1529,13 @@ void func_80091FA4(void) {
     func_80092258();
 
     // Do not display grand prix name/cup name in editor at race staging
-    // (Android keeps this stock course intro: letterbox, cup and course name.)
+    // Keep the camera sequence; Tour supplies the title overlay instead of stock letterbox/text.
     if ((Editor_IsEnabled() == false) && (CM_IsTourEnabled() == false)) {
+#ifndef __ANDROID__
         add_menu_item(MENU_ITEM_TYPE_096, 0x00000064, 0x00000024, MENU_ITEM_PRIORITY_1);
         add_menu_item(MENU_ITEM_TYPE_097, 0x00000064, 0x000000DD, MENU_ITEM_PRIORITY_1);
         add_menu_item(MENU_ITEM_TYPE_098, 0, 0, MENU_ITEM_PRIORITY_0);
+#endif
     }
     add_menu_item(MENU_ITEM_PAUSE, 0, 0, MENU_ITEM_PRIORITY_0);
     if (gModeSelection == TIME_TRIALS) {

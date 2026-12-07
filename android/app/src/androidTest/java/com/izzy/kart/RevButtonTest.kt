@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import com.izzy.kart.TourState.Companion as S
@@ -61,6 +62,7 @@ class RevButtonTest {
             // Lakitu's first light: Rev appears, with no timing hint on it.
             val countdown = state(TourState.SCREEN to S.RACE, TourState.RACE_STATE to S.RACE_STAGING, TourState.LIGHTS to 1)
             ui.update(countdown, true)
+            assertTrue(rev(ui.root)!!.tachometer)
             val button = rev(ui.root)
             assertNotNull("Rev appears with the first light", button)
             assertNull("no timing cue on Rev", button!!.sub)

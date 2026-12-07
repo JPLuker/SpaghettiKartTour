@@ -1,18 +1,5 @@
-// The stock Grand Prix course intro, against the game's own code.
-//
-// func_80091FA4 (the race's menu setup) and the three intro items it adds
-// (letterbox func_800A2D1C, cup name func_800ABC38, course name func_800ABEAC,
-// with their helpers) are copied verbatim from src/menu_items.c at build time
-// (extract_c_function.py) and built with __ANDROID__, as the APK builds them.
-// The camera and spawn code drive D_80164A28 as in a race: 0 for race 1 (the
-// grid is already lined up), 1 while races 2-4 drive in, then 2 when the
-// camera settles. Checked:
-//   - every Grand Prix race on Android gets the letterbox, cup and course name;
-//   - race 1: the names show and then slide away by themselves;
-//   - races 2-4: bars and names stay up for the whole drive-in, then retract;
-//   - the intro is gone well before it could hang over the race;
-//   - the stock exceptions still hold: none in the editor or with the port's
-//     scene tour camera, and none outside 1P Grand Prix.
+// Extracted native race intro menu setup. Android keeps the pre-race camera,
+// but supplies its own title overlay; desktop retains the original menu items.
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
@@ -165,25 +152,24 @@ static void run(int stagingFrames, int* cupFrames, int* courseFrames, int* barFr
 int main(void) {
     int cup, course, bars, total;
 
-    // Race 1 of a cup: the grid is already lined up (D_80164A28 stays 0).
     setup(GRAND_PRIX);
-    CHECK(item(MENU_ITEM_TYPE_096) && item(MENU_ITEM_TYPE_097) && item(MENU_ITEM_TYPE_098),
-          "race 1: the stock course intro isn't added on Android");
-    run(0, &cup, &course, &bars, &total);
-    CHECK(cup >= 15 && course >= 5, "race 1: the names should show for a moment (cup %d, course %d frames)", cup,
-          course);
-    CHECK(total < 120, "race 1: the intro should clear by itself (%d frames)", total);
-
-    // Races 2-4: the karts drive in behind the line (about three seconds).
-    for (int staging = 90; staging <= 240; staging += 75) {
+#ifdef __ANDROID__
+    CHECK(!item(MENU_ITEM_TYPE_096) && !item(MENU_ITEM_TYPE_097) && !item(MENU_ITEM_TYPE_098),
+          "Tour must not draw stock intro titles or bands");
+    for (int staging = 0; staging <= 180; staging += 90) {
         setup(GRAND_PRIX);
         run(staging, &cup, &course, &bars, &total);
-        CHECK(bars >= staging && cup >= staging && course >= staging,
-              "drive-in of %d frames: bars %d, cup %d, course %d frames on screen", staging, bars, cup, course);
-        CHECK(total < staging + 60, "drive-in of %d frames: the intro should retract after it (%d)", staging, total);
+        CHECK(bars == 0 && cup == 0 && course == 0, "stock intro UI leaked on Android");
     }
-
-    // Stock exceptions are unchanged.
+#else
+    CHECK(item(MENU_ITEM_TYPE_096) && item(MENU_ITEM_TYPE_097) && item(MENU_ITEM_TYPE_098),
+          "original desktop titles and letterbox must remain");
+    run(0, &cup, &course, &bars, &total);
+    CHECK(cup >= 15 && course >= 5 && total < 120, "desktop intro stopped running");
+    setup(GRAND_PRIX);
+    run(120, &cup, &course, &bars, &total);
+    CHECK(bars >= 120 && cup >= 120 && course >= 120 && total < 180, "desktop drive-in intro changed");
+#endif
     sEditor = 1;
     setup(GRAND_PRIX);
     CHECK(!item(MENU_ITEM_TYPE_096), "no intro in the editor");
@@ -191,41 +177,6 @@ int main(void) {
     sSceneTour = 1;
     setup(GRAND_PRIX);
     CHECK(!item(MENU_ITEM_TYPE_096), "no intro under the port's scene tour camera");
-    sSceneTour = 0;
-    setup(TIME_TRIALS);
-    run(0, &cup, &course, &bars, &total);
-    CHECK(cup == 0 && course == 0 && bars == 0, "Time Trials has no course intro (cup %d, course %d, bars %d)", cup,
-          course, bars);
-
-    // Landscape: exactly the stock bars.
-    sAspect = 2.2f;
-    setup(GRAND_PRIX);
-    D_80164A28 = 1;
-    frame(&cup, &course);
-    CHECK(sTopBar == 0x28 && sBottomBar == 0x28, "landscape bars should be stock (%d, %d)", sTopBar, sBottomBar);
-
-    // Portrait (a 20:9 phone): the bars reach past the touch HUD row at the
-    // top and the controls at the bottom, and still open fully.
-    sAspect = 9.0f / 20.0f;
-    gTourHudSafeTop = 0.095f;
-    gTourHudSafeBottom = 0.2f;
-    setup(GRAND_PRIX);
-    run(120, &cup, &course, &bars, &total);
-    setup(GRAND_PRIX);
-    D_80164A28 = 1;
-    frame(&cup, &course);
-    const float band = sAspect * 0.75f;
-    CHECK(sTopBar >= (int) (240 * gTourHudSafeTop + 40 * band),
-          "portrait top bar %d should cover the HUD row and the cup name's band", sTopBar);
-    CHECK(sBottomBar >= (int) (240 * gTourHudSafeBottom + 40 * band),
-          "portrait bottom bar %d should cover the controls and the course name's band", sBottomBar);
-    CHECK(sTopBar + sBottomBar < 240, "portrait bars must leave the course in view (%d + %d)", sTopBar, sBottomBar);
-    CHECK(tour_intro_bar(0, 0) == 0 && tour_intro_bar(0, 1) == 0, "an open bar has no height");
-    for (int h = 2; h <= 40; h += 2)
-        CHECK(tour_intro_bar(h, 0) > tour_intro_bar(h - 2, 0), "bars should open smoothly (%d)", h);
-    D_80164A28 = 2;
-    run(0, &cup, &course, &bars, &total);
-    CHECK(total < 60, "portrait bars should still open by themselves (%d)", total);
 
     if (failures) {
         printf("tour_course_intro_test: %d failure(s)\n", failures);

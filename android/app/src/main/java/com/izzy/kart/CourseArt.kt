@@ -25,8 +25,8 @@ internal object CourseArt {
     const val ART_START = 85
 
     private const val PREFS = "com.izzy.kart.prefs"
-    private const val ATTEMPTS = "courseArtAttempts"
-    private const val FAILED = "courseArtFailed"
+    private const val ATTEMPTS = "scenicCourseArtAttempts"
+    private const val FAILED = "scenicCourseArtFailed"
     private const val CHANNEL = "setup"
     private const val NOTIFICATION_ID = 64
 

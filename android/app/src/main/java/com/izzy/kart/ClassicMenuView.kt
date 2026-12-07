@@ -23,7 +23,8 @@ import com.izzy.kart.TourState.Companion as S
  * class goes straight to driver select, Go goes straight to the course
  * screen, Start straight into the race. Nothing walks an invisible stock menu.
  */
-internal class ClassicMenuView(context: Context, private val host: TourUi.Host) : View(context) {
+internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
+                               private val now: () -> Long = SystemClock::uptimeMillis) : View(context) {
     private val art = MenuArt.get(context)
     private val kit = UiKit.get(context)
     private val scenes = SceneStore.get(context)
@@ -39,9 +40,13 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
     /** Game Select's second step: the mode whose classes are showing, or -1. */
     private var pickedMode = -1
     private var lastScreen = -1
+    private var cupSlideStart = 0L
 
     private val portrait get() = height > width
     private fun dp(v: Float) = kit.dp(v)
+
+    internal var shownCourse: String? = null
+        private set
 
     /** The course whose scene the cup picker last showed, or null for the placeholder (for tests). */
     internal var shownPreview: String? = null
@@ -60,6 +65,9 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             pickedMode = -1
             pressedIndex = -1
             lastScreen = next.screen
+        }
+        if (next.cup != state.cup || state.screen != next.screen) {
+            cupSlideStart = now()
         }
         state = next
         cups = cupNames
@@ -294,11 +302,11 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
     private class Slide(val index: Int, val next: Int, val fade: Float, val delay: Long)
 
     /** Which of [count] slides is up, how far the next has faded in, and when to draw again (-1: never). */
-    private fun slideClock(count: Int): Slide {
+    private fun slideClock(count: Int, start: Long = slideStart): Slide {
         if (count <= 1) return Slide(0, 0, 0f, -1)
         val hold = CourseBackdrop.HOLD_MS
         val fadeMs = CourseBackdrop.FADE_MS
-        val elapsed = android.os.SystemClock.uptimeMillis() - slideStart
+        val elapsed = android.os.SystemClock.uptimeMillis() - start
         val index = ((elapsed / hold) % count).toInt()
         val into = elapsed % hold
         return if (into > hold - fadeMs) {
@@ -446,7 +454,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             RectF(area.centerX() - goW / 2, goTop, area.centerX() + goW / 2, goTop + goH)
         } else actionRect(area, goH)
         if (chosen in 1..8) {
-            button(goRect, "GO", UiKit.Style.PRIMARY, S.DRIVERS[chosen - 1],
+            button(goRect, "GO", UiKit.Style.PRIMARY, null,
                 Paint.Align.CENTER, canvas) { host.goal(S.GOAL_DRIVER_START, chosen) }
         } else {
             button(goRect, "PICK A DRIVER", UiKit.Style.DISABLED, align = Paint.Align.CENTER, canvas = canvas, action = null)
@@ -465,16 +473,18 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         val courseCount = if (state.courseCount > 0) minOf(state.courseCount, tracks.size) else tracks.size
         val selectedCourse = if (gp) 0 else state.course.coerceIn(0, (courseCount - 1).coerceAtLeast(0))
         val focus = tracks.getOrNull(selectedCourse)
-        // The art always belongs to the selected cup: in Time Trials the chosen
-        // course, in a Grand Prix the first of the cup's courses with a scene
-        // (so Flower Cup shows Toad's Turnpike, never Luigi Raceway).
-        val previewCourse = cupPreview(gp, focus, courseCount)
+        // Rotate every track in order, even if its only available art is the original ROM preview.
+        // Time Trials stays on the player's selected track.
+        val slideCount = if (gp) courseCount else 1
+        val elapsed = (now() - cupSlideStart).coerceAtLeast(0L)
+        val slideIndex = (elapsed / CourseBackdrop.HOLD_MS % slideCount.coerceAtLeast(1)).toInt()
+        val displayed = if (gp) tracks.getOrNull(slideIndex) else focus
+        shownCourse = displayed
+        val preview = displayed?.let { scenes.scene(it, portrait) }
+        val previewCourse = displayed?.takeIf { preview != null }
         shownPreview = previewCourse
-        val preview = previewCourse?.let { scenes.scene(it, portrait) }
-        // No scene yet: the game's own picture of the cup's first course (the
-        // chosen one in Time Trials), from the player's game data.
-        val romCourse = if (preview == null) (if (gp) tracks.firstOrNull() else focus) else null
-        val romPreview = romCourse?.let { course -> CourseNames.previewTexture(course)?.let { art.selection(it) } }
+        val romCourse = displayed?.takeIf { preview == null }
+        val romPreview = romCourse?.let(::romPicture)
         shownRomPreview = if (romPreview != null) romCourse else null
         val cup = state.cup.coerceAtLeast(0)
         val cupName = cups.getOrElse(cup) { "" }
@@ -519,8 +529,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             shade.color = if (selected) 0xff24366e.toInt() else 0xcc0d1530.toInt()
             canvas.drawRoundRect(rect, dp(12f), dp(12f), shade)
             val inset = cupCell * 0.12f + if (pressed) dp(2f) else 0f
-            drawCupIcon(canvas, RectF(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset),
-                cupKind(cups[i], i))
+            val hasOriginal = drawCupIcon(canvas, RectF(rect.left + inset, rect.top + inset, rect.right - inset,
+                rect.bottom - inset), cupKind(cups[i], i))
             shade.style = Paint.Style.STROKE
             shade.strokeWidth = dp(if (selected) 3f else 1.5f)
             shade.color = if (selected) Brand.GOLD else 0x66ffffff
@@ -528,7 +538,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             shade.style = Paint.Style.FILL
             val name = cups[i].removeSuffix(" Cup").removeSuffix(" CUP")
             val size = minOf(dp(14f), (cupCell + gap * 0.8f) / maxOf(1f, kit.measure(name, dp(14f), kit.textBold) / dp(14f)))
-            kit.label(canvas, name, rect.centerX(), rect.bottom + dp(19f), size,
+            if (!hasOriginal) kit.label(canvas, name, rect.centerX(), rect.bottom + dp(19f), size,
                 if (selected) Brand.GOLD else Color.WHITE, kit.textBold, Paint.Align.CENTER)
             target(RectF(rect.left, rect.top, rect.right, rect.bottom + cupLabelH)) { host.goal(S.GOAL_CUP, i, confirm = false) }
             x += cupCell + gap
@@ -585,16 +595,10 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
             Paint.Align.CENTER, canvas) {
             host.goal(S.GOAL_COURSE_START, cup * 16 + selectedCourse)
         }
+        if (slideCount > 1) scheduleBackdrop(CourseBackdrop.HOLD_MS - elapsed % CourseBackdrop.HOLD_MS)
     }
 
     private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-
-    /** The course whose captured scene stands for the selected cup, or null if none has one. */
-    private fun cupPreview(gp: Boolean, focus: String?, courseCount: Int): String? {
-        val candidates = if (gp) tracks.take(courseCount) else listOfNotNull(focus)
-        return candidates.firstOrNull { scenes.has(it, portrait) && scenes.usable(it, portrait) }
-            ?: candidates.firstOrNull { scenes.usable(it, !portrait) }
-    }
 
     /**
      * The selected cup's picture, filling [band]: the course scene; or the
@@ -618,9 +622,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
                 caption = sceneCourse
             }
             rom != null -> {
-                MenuArt.drawCover(canvas, rom, dst, smooth)
                 shade.style = Paint.Style.FILL
-                shade.color = 0xa60d1530.toInt()
+                shade.color = 0xff0d1530.toInt()
                 canvas.drawRect(band, shade)
                 val room = minOf((band.width() * 0.9f) / rom.width, (band.height() * 0.84f) / rom.height)
                 val scale = if (room >= 1f) kotlin.math.floor(room) else room
@@ -684,106 +687,21 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host) 
         }
     }
 
-    private val cupPath = android.graphics.Path()
-
-    /**
-     * A cup icon drawn at any size, sharp: a gold trophy with the cup's emblem
-     * (mushroom, flower, star, crown) on its bowl. The game's own cup tiles
-     * carry the cup's name inside them, which repeated the name under each
-     * tile, and blur when scaled up; these are drawn for the app.
-     */
-    private fun drawCupIcon(canvas: Canvas, box: RectF, kind: Int) {
-        val s = minOf(box.width(), box.height())
-        val cx = box.centerX()
-        val top = box.centerY() - s / 2
-        fun px(f: Float) = cx + (f - 0.5f) * s
-        fun py(f: Float) = top + f * s
-        val gold = 0xffeab53a.toInt()
-        val goldDark = 0xffa8761c.toInt()
-        val goldLight = 0xfffff0a8.toInt()
-        shade.style = Paint.Style.STROKE
-        shade.strokeCap = Paint.Cap.ROUND
-        // Handles.
-        shade.strokeWidth = s * 0.07f
-        shade.color = goldDark
-        canvas.drawArc(RectF(px(0.08f), py(0.12f), px(0.36f), py(0.46f)), 90f, 180f, false, shade)
-        canvas.drawArc(RectF(px(0.64f), py(0.12f), px(0.92f), py(0.46f)), 270f, 180f, false, shade)
-        shade.style = Paint.Style.FILL
-        // Bowl.
-        cupPath.reset()
-        cupPath.moveTo(px(0.2f), py(0.08f))
-        cupPath.lineTo(px(0.8f), py(0.08f))
-        cupPath.cubicTo(px(0.8f), py(0.5f), px(0.66f), py(0.62f), px(0.5f), py(0.62f))
-        cupPath.cubicTo(px(0.34f), py(0.62f), px(0.2f), py(0.5f), px(0.2f), py(0.08f))
-        cupPath.close()
-        shade.color = gold
-        canvas.drawPath(cupPath, shade)
-        shade.color = goldLight
-        canvas.drawRoundRect(RectF(px(0.18f), py(0.05f), px(0.82f), py(0.11f)), s * 0.03f, s * 0.03f, shade)
-        // Stem and base.
-        shade.color = goldDark
-        canvas.drawRect(px(0.45f), py(0.6f), px(0.55f), py(0.76f), shade)
-        shade.color = gold
-        canvas.drawRoundRect(RectF(px(0.3f), py(0.76f), px(0.7f), py(0.84f)), s * 0.02f, s * 0.02f, shade)
-        shade.color = goldDark
-        canvas.drawRoundRect(RectF(px(0.24f), py(0.84f), px(0.76f), py(0.94f)), s * 0.03f, s * 0.03f, shade)
-        // Emblem on the bowl.
-        val ex = px(0.5f)
-        val ey = py(0.32f)
-        val er = s * 0.15f
-        shade.color = Color.WHITE
-        canvas.drawCircle(ex, ey, er * 1.12f, shade)
-        when (kind) {
-            0 -> { // mushroom: red cap with white spots over a cream stem
-                shade.color = 0xfff3dfb8.toInt()
-                canvas.drawRoundRect(RectF(ex - er * 0.38f, ey - er * 0.05f, ex + er * 0.38f, ey + er * 0.75f), er * 0.2f, er * 0.2f, shade)
-                shade.color = Brand.RED
-                canvas.drawArc(RectF(ex - er * 0.9f, ey - er * 0.85f, ex + er * 0.9f, ey + er * 0.55f), 180f, 180f, true, shade)
-                shade.color = Color.WHITE
-                canvas.drawCircle(ex, ey - er * 0.45f, er * 0.2f, shade)
-                canvas.drawCircle(ex - er * 0.52f, ey - er * 0.08f, er * 0.15f, shade)
-                canvas.drawCircle(ex + er * 0.52f, ey - er * 0.08f, er * 0.15f, shade)
-            }
-            1 -> { // flower: five petals round a yellow centre
-                shade.color = 0xffef6a1f.toInt()
-                for (p in 0 until 5) {
-                    val a = Math.toRadians((p * 72.0) - 90.0)
-                    canvas.drawCircle(ex + (kotlin.math.cos(a) * er * 0.5f).toFloat(),
-                        ey + (kotlin.math.sin(a) * er * 0.5f).toFloat(), er * 0.36f, shade)
-                }
-                shade.color = 0xffffd23a.toInt()
-                canvas.drawCircle(ex, ey, er * 0.32f, shade)
-            }
-            2 -> { // star
-                cupPath.reset()
-                for (p in 0 until 10) {
-                    val a = Math.toRadians(p * 36.0 - 90.0)
-                    val rr = if (p % 2 == 0) er * 0.95f else er * 0.42f
-                    val qx = ex + (kotlin.math.cos(a) * rr).toFloat()
-                    val qy = ey + (kotlin.math.sin(a) * rr).toFloat()
-                    if (p == 0) cupPath.moveTo(qx, qy) else cupPath.lineTo(qx, qy)
-                }
-                cupPath.close()
-                shade.color = 0xfff7c623.toInt()
-                canvas.drawPath(cupPath, shade)
-            }
-            else -> { // special: a crown
-                cupPath.reset()
-                cupPath.moveTo(ex - er * 0.8f, ey + er * 0.5f)
-                cupPath.lineTo(ex - er * 0.8f, ey - er * 0.45f)
-                cupPath.lineTo(ex - er * 0.4f, ey - er * 0.05f)
-                cupPath.lineTo(ex, ey - er * 0.7f)
-                cupPath.lineTo(ex + er * 0.4f, ey - er * 0.05f)
-                cupPath.lineTo(ex + er * 0.8f, ey - er * 0.45f)
-                cupPath.lineTo(ex + er * 0.8f, ey + er * 0.5f)
-                cupPath.close()
-                shade.color = 0xff7a3cc8.toInt()
-                canvas.drawPath(cupPath, shade)
-                shade.color = 0xffffd23a.toInt()
-                canvas.drawCircle(ex, ey + er * 0.2f, er * 0.16f, shade)
-            }
+    /** Original MK64 cup tile, extracted locally from the supplied ROM. */
+    private fun drawCupIcon(canvas: Canvas, box: RectF, kind: Int): Boolean {
+        val texture = when (kind) {
+            0 -> "gTextureMenuMushroomCup"
+            1 -> "gTextureMenuFlowerCup"
+            2 -> "gTextureMenuStarCup"
+            else -> "gTextureMenuSpecialCup"
         }
-        shade.strokeCap = Paint.Cap.BUTT
+        val tile = art.tkmk(texture) ?: return false
+        val scale = minOf(box.width() / tile.width, box.height() / tile.height)
+        val w = tile.width * scale / 2f
+        val h = tile.height * scale / 2f
+        canvas.drawBitmap(tile, null, RectF(box.centerX() - w, box.centerY() - h,
+            box.centerX() + w, box.centerY() + h), crisp)
+        return true
     }
 
     /** Pause: the race stays frozen behind; one panel of direct actions. */

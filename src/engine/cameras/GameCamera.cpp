@@ -9,6 +9,12 @@ extern "C" {
 #include "main.h"
 #include "code_800029B0.h"
 #include "camera.h"
+#ifdef __ANDROID__
+#include "menus.h"
+#include "waypoints.h"
+#include "racing/math_util.h"
+extern int gTourScenery;
+#endif
 }
 
 #ifdef __ANDROID__
@@ -31,6 +37,44 @@ static f32 TourFieldOfView(f32 fov) {
     const float half = fov * (float) M_PI / 360.0f;
     const float widened = 2.0f * atanf(zoom * tanf(half)) * 180.0f / (float) M_PI;
     return fminf(widened, 115.0f);
+}
+// Setup's hidden course-art pass uses stationary scenic cameras, never
+// frames from a player's race. Each track has its own path anchor and framing.
+static bool TourShowcaseCamera(Camera* camera) {
+    const auto cup = GetCupIndex();
+    const int course = gCourseIndexInCup;
+    if (!gTourScenery || gGamestate != RACING || cup >= 4 || course < 0 || course >= 4) return false;
+    struct Shot { int permille; float height; float side; int lead; };
+    static constexpr Shot shots[4][4] = {
+        {{995, 34, 7, 11}, {118, 45, -17, 14}, {165, 50, 20, 14}, {245, 49, -18, 14}},
+        {{ 54, 28,  7, 14}, {144, 38,  18, 13}, { 83, 45, -16, 11}, {995, 36, 12, 12}},
+        {{990, 48, -11, 15}, {169, 51,  16, 16}, {108, 44,  17, 13}, {996, 40, -8, 12}},
+        {{178, 46,  15, 15}, { 50, 56, -18, 14}, {127, 35,  10, 12}, {120, 59, 22, 16}},
+    };
+    const auto* path = gTrackPaths[0];
+    const unsigned count = gPathCountByPathIndex[0];
+    if (path == nullptr || count < 32) return false;
+
+    const Shot& shot = shots[cup][course];
+    const unsigned index = count * shot.permille / 1000;
+    const auto& origin = path[index];
+    const auto& ahead = path[(index + shot.lead) % count];
+    const float x = ahead.x - origin.x, z = ahead.z - origin.z;
+    const float length = std::hypot(x, z);
+    if (length < 1.0f) return false;
+    const float alongX = x / length, alongZ = z / length;
+    camera->pos[0] = origin.x - alongX * 24.0f + alongZ * shot.side;
+    camera->pos[1] = origin.y + shot.height;
+    camera->pos[2] = origin.z - alongZ * 24.0f - alongX * shot.side;
+    camera->lookAt[0] = ahead.x;
+    camera->lookAt[1] = ahead.y + 10.0f;
+    camera->lookAt[2] = ahead.z;
+    camera->up[0] = camera->up[2] = 0.0f;
+    camera->up[1] = 1.0f;
+    camera->rot[1] = atan2s(camera->lookAt[0] - camera->pos[0], camera->lookAt[2] - camera->pos[2]);
+    camera->fieldOfView = 46.0f;
+    camera->renderMode = RENDER_FULL_SCENE;
+    return true;
 }
 #else
 static f32 TourFieldOfView(f32 fov) {
@@ -80,6 +124,9 @@ void GameCamera::Tick() {
         return;
     }
 
+#ifdef __ANDROID__
+    if (TourShowcaseCamera(_camera)) return;
+#endif
     func_8001EE98(&gPlayers[_camera->playerId], _camera, _camera->cameraId);
 }
 

@@ -1,7 +1,7 @@
 package com.izzy.kart
 
 /**
- * Setup's last step, "Preparing course art": pictures of a few courses for the
+ * Setup's last step, "Preparing course art": purpose-framed pictures of the cup courses for the
  * title's slideshow, before the first race. Each course is opened as a muted
  * Time Trials run to the starting grid (TourMenu.c, start_scenery), where
  * MainActivity's normal capture takes a clean, full-resolution picture of the
@@ -160,8 +160,8 @@ internal class SceneryPass(
     }
 
     companion object {
-        /** Six courses across the four cups, cup * 4 + course. */
-        val DEFAULT_COURSES = listOf(0 * 4 + 0, 0 * 4 + 2, 1 * 4 + 1, 2 * 4 + 2, 3 * 4 + 0, 3 * 4 + 3)
+        /** Six featured courses first, then the rest for the cup previews. */
+        val DEFAULT_COURSES = (listOf(0, 2, 5, 10, 12, 15) + (0 until 16)).distinct()
         const val RETRY_MS = 1500L
         /** Longest one course may take, from asking to leaving its grid. */
         const val COURSE_MS = 20_000L

@@ -10,11 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import com.izzy.kart.TourState.Companion as S
 
-/**
- * Grand Prix keeps the game's own course intro (letterbox, cup and course
- * name over the grid and drive-in), so the app's compact banner stays out of
- * its way there. Time Trials and Practice, which have no stock intro, keep it.
- */
+/** Tour supplies a compact title without covering the race intro camera. */
 @RunWith(AndroidJUnit4::class)
 class IntroBannerTest {
     private val host = object : TourUi.Host {
@@ -53,8 +49,8 @@ class IntroBannerTest {
         return shown
     }
 
-    @Test fun grandPrixLeavesTheStockIntroUncovered() {
-        assertEquals("no second banner over the Grand Prix course intro", false,
+    @Test fun grandPrixShowsCompactTitleOverTheCinematic() {
+        assertEquals("compact banner replaces the stock Grand Prix title and bars", true,
             shownAtRaceStart(TourState.MODE to S.GRAND_PRIX))
         assertTrue("Time Trials keeps the banner", shownAtRaceStart(TourState.MODE to S.TIME_TRIALS))
         assertTrue("Practice Drive keeps the banner",

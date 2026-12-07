@@ -95,7 +95,16 @@ internal class RaceHudView(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
-        if (lap !in 1..3 || rowHeight <= 0f) return
+        if (rowHeight <= 0f) return
+        if (lap == 4 && place in 1..8) {
+            val cx = (lapLeft + timeRight) / 2f
+            val rect = RectF(cx - kit.dp(64f), rowTop, cx + kit.dp(64f), rowTop + rowHeight)
+            kit.panel(canvas, rect)
+            kit.label(canvas, ordinal(place), cx, rect.top + rowHeight * 0.75f, rowHeight * 0.68f,
+                if (place <= 3) Brand.GOLD else Color.WHITE, kit.display, Paint.Align.CENTER)
+            return
+        }
+        if (lap !in 1..3) return
         layoutRow()
         val h = lapRect.height()
         val top = lapRect.top
@@ -160,6 +169,8 @@ internal class AngledButtonView(context: Context, label: String, var style: UiKi
     var sub: String? = null
         set(value) { if (field != value) { field = value; invalidate() } }
     var centered = true
+    var tachometer = false
+    private val tachPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     var onHold: ((Boolean) -> Unit)? = null
     private var down = false
 
@@ -171,8 +182,23 @@ internal class AngledButtonView(context: Context, label: String, var style: UiKi
 
     override fun onDraw(canvas: Canvas) {
         val drop = kit.dp(4f)
-        kit.angledButton(canvas, RectF(kit.dp(2f), kit.dp(2f), width - kit.dp(2f), height - drop - kit.dp(2f)), label,
-            style, down, sub, if (centered) Paint.Align.CENTER else Paint.Align.LEFT)
+        val rect = RectF(kit.dp(2f), kit.dp(2f), width - kit.dp(2f), height - drop - kit.dp(2f))
+        kit.angledButton(canvas, rect, if (tachometer) "" else label, style, down, sub,
+            if (centered) Paint.Align.CENTER else Paint.Align.LEFT)
+        if (tachometer) {
+            val px = rect.centerX() - kit.dp(21f)
+            val py = rect.centerY() + kit.dp(4f)
+            val radius = kit.dp(11f)
+            val ink = Brand.NAVY
+            tachPaint.color = ink
+            tachPaint.style = Paint.Style.STROKE
+            tachPaint.strokeCap = Paint.Cap.ROUND
+            tachPaint.strokeWidth = kit.dp(2.5f)
+            canvas.drawArc(px - radius, py - radius, px + radius, py + radius, 185f, 170f, false, tachPaint)
+            canvas.drawLine(px, py, px + radius * 0.58f, py - radius * 0.60f, tachPaint)
+            kit.label(canvas, label, px + kit.dp(19f), rect.centerY() + kit.dp(7f),
+                kit.dp(21f), ink, kit.display, shadow = false)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")

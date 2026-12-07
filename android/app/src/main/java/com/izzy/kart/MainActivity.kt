@@ -172,12 +172,8 @@ class MainActivity : SDLActivity() {
     private var stagingSince = 0L
 
     /**
-     * On the starting grid, once per race, keep a clean full-resolution view of
-     * the course for the menus if this course hasn't one for this orientation:
-     * the game drops its HUD and road guide for a few frames and reads one of
-     * them itself, just before it is shown (TourCapture.cpp). The app's own
-     * views are never in it, and it works the same when the game draws off
-     * screen for setup's course art (SDLActivity detached).
+     * Capture only during setup's off-screen scenic pass. Ordinary races never
+     * add arbitrary grid or gameplay frames to the menu rotation.
      */
     private fun captureScene() {
         val raceState = if (state.screen == S.RACE || state.screen == S.PAUSED) state.raceState else 0
@@ -199,7 +195,7 @@ class MainActivity : SDLActivity() {
             stagingSince = 0L
             return
         }
-        if (sceneTried || state.screen != S.RACE || raceState != S.RACE_STAGING || state.started) return
+        if (sceneTried || !state.scenery || state.screen != S.RACE || raceState != S.RACE_STAGING || state.started) return
         if (stagingSince == 0L) stagingSince = now
         if (now - stagingSince < 400) return
         sceneTried = true

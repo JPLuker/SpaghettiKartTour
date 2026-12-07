@@ -143,7 +143,7 @@ class ClassicMenuTest {
                         TourState.GRID_CURSOR to driver), emptyArray(), emptyArray(), Rect())
                     layout(view, width, height)
                     val go = view.drawnButtons.single { it.first == "GO" }
-                    assertEquals("GO names the driver only", S.DRIVERS[driver - 1], go.second)
+                    assertEquals("GO has no subtitle", null, go.second)
                     val words = view.drawnButtons.joinToString(" ") { "${it.first} ${it.second}" }.lowercase()
                     assertTrue("no weight class: $words", listOf("weight", "light", "medium", "middle", "heavy").none { it in words })
                 }
@@ -153,6 +153,35 @@ class ClassicMenuTest {
                 layout(view, width, height)
                 val start = view.drawnButtons.single { it.first == "START CUP" }
                 assertEquals("Start Cup has no subtitle", null, start.second)
+            }
+        }
+    }
+
+    @Test fun grandPrixPreviewCyclesThroughTheSelectedCupInRaceOrder() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val cups = arrayOf("Mushroom Cup", "Flower Cup")
+            val flower = arrayOf("Toad's Turnpike", "Frappe Snowland", "Choco Mountain", "Mario Raceway")
+            val mushroom = arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert")
+            for ((w, h) in listOf(540 to 1200, 1200 to 540)) {
+                var time = 1000L
+                val view = ClassicMenuView(context, host) { time }
+                fun show(cup: Int, names: Array<String>) {
+                    view.show(state(TourState.SCREEN to S.COURSE_MENU,
+                        TourState.MODE to S.GRAND_PRIX, TourState.CUP_COUNT to 2,
+                        TourState.CUP to cup, TourState.COURSE_COUNT to 4), cups, names, Rect())
+                    layout(view, w, h)
+                }
+                (mushroom.toList() + mushroom.first()).forEach { course ->
+                    show(0, mushroom)
+                    assertEquals(course, view.shownCourse)
+                    time += CourseBackdrop.HOLD_MS
+                }
+                show(1, flower)
+                assertEquals(flower.first(), view.shownCourse)
+                time += CourseBackdrop.HOLD_MS
+                show(1, flower)
+                assertEquals(flower[1], view.shownCourse)
             }
         }
     }

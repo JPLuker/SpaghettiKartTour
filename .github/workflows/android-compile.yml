@@ -171,6 +171,11 @@ jobs:
         gcc -std=gnu11 -Wall -Wno-unused-function -I"$RUNNER_TEMP" -D__ANDROID__ \
           android/tests/tour_course_intro_test.c -o "$RUNNER_TEMP/tour-course-intro-test"
         "$RUNNER_TEMP/tour-course-intro-test"
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/showcase_engine.inc" \
+          src/engine/cameras/GameCamera.cpp TourShowcaseCamera
+        g++ -std=c++17 -Wall -Wextra -I"$RUNNER_TEMP" android/tests/tour_showcase_camera_test.cpp \
+          -o "$RUNNER_TEMP/tour-showcase-camera-test"
+        "$RUNNER_TEMP/tour-showcase-camera-test"
         # Countdown lights and REV: the game's Lakitu starter and object timers, frame by frame.
         grep -q 'TOUR_LIGHT(1);' src/engine/objects/Lakitu.cpp
         python3 android/tests/extract_c_function.py "$RUNNER_TEMP/countdown_timers.inc" \

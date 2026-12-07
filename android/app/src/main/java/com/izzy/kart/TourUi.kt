@@ -91,6 +91,7 @@ internal class TourUi(context: Context, private val host: Host) {
      * accelerator is automatic. Bottom centre, away from Drift and Reverse.
      */
     private val revButton = AngledButtonView(context, "REV", UiKit.Style.LIGHT).apply {
+        tachometer = true
         onHold = { held -> host.rev(held) }
         contentDescription = "Rev for a rocket start"
     }
@@ -100,6 +101,7 @@ internal class TourUi(context: Context, private val host: Host) {
     /** Grand Prix results in the app's own layout, over the stock split screens (ResultsView). */
     private val resultsView = ResultsView(context)
     private var resultsNamed = false
+    private var resultsShowing = false
     /** Results only, and only with Race diagnostics on: top-right, clear of Back and Next Race. */
     private val resultsShare = chip(context, "Share Race Log")
     private val resultsOptions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -396,11 +398,12 @@ internal class TourUi(context: Context, private val host: Host) {
         // on Grand Prix results, where a stray tap would be a stock A.
         surface.visibility = visible(driving || screen == S.OTHER || (screen == S.RESULTS && options == 0 && !grandPrixResults))
         pauseButton.visibility = visible(race)
-        // The game's own course intro (Grand Prix) has the top of the screen
+        // The course intro (Grand Prix) has the top of the screen
         // until the first countdown light: LAP and TIME wait; Pause stays.
         val stockIntro = race && next.mode == S.GRAND_PRIX && !next.practice && !next.started && next.lights == 0
-        hud.visibility = visible(race && !stockIntro)
-        if (race) hud.set(next.lap, next.time, next.lapTime,
+        val finishing = grandPrixResults && phase == S.RESULTS_FINISHING
+        hud.visibility = visible(race && !stockIntro || finishing)
+        if (race || finishing) hud.set(if (finishing) 4 else next.lap, next.time, next.lapTime,
             if (next.mode == S.GRAND_PRIX && !next.practice) next.place else 0)
         updateBanner(next, race)
         unlockToast.allowed = screen != S.RACE && screen != S.PAUSED
@@ -419,7 +422,7 @@ internal class TourUi(context: Context, private val host: Host) {
         itemBox.visibility = visible(driving && (usable || next.itemRolling))
         itemBox.armed = driving && usable
         itemBox.count = if (driving && usable) next.itemCount else 0
-        genericLayer.visibility = visible(screen == S.OTHER || screen == S.RESULTS)
+        genericLayer.visibility = visible(screen == S.OTHER || screen == S.RESULTS && !finishing)
         updateResults(next, screen, grandPrixResults, phase, options)
         resultsShare.visibility = visible(screen == S.RESULTS && host.raceDiagnostics)
         // On Grand Prix results, Back ends the cup: it says so, and asks first.
@@ -456,7 +459,13 @@ internal class TourUi(context: Context, private val host: Host) {
 
         // The app's own results once the game's scoreboard is up; during the
         // finish camera the race itself stays on screen.
-        val showResults = grandPrixResults && phase != S.RESULTS_FINISHING
+        val showResults = grandPrixResults && phase in S.RESULTS_COUNTING..S.RESULTS_LOST
+        if (showResults != resultsShowing) {
+            resultsShowing = showResults
+            resultsView.animate().cancel()
+            resultsView.alpha = if (showResults) 0f else 1f
+            if (showResults) resultsView.animate().alpha(1f).setDuration(220L).start()
+        }
         if (!grandPrixResults) resultsNamed = false
         if (showResults && !resultsNamed) {
             resultsNamed = true
@@ -502,11 +511,11 @@ internal class TourUi(context: Context, private val host: Host) {
         }
         if (!race || next.raceState == S.RACE_IN_PROGRESS || next.raceState == 0) bannerRace = loading
         if (next.raceState == S.RACE_STAGING && stagingAt == 0L) stagingAt = now
-        // Up while the race loads; gone within a moment of staging, before Lakitu counts.
-        // Grand Prix keeps the game's own course intro (letterbox, cup and
-        // course name) over the grid and drive-in, so no second banner there.
-        val stockIntro = next.mode == S.GRAND_PRIX && !next.practice
-        val show = loading && !stockIntro && (stagingAt == 0L || now - stagingAt < BANNER_STAGING_MS)
+        // Leave the cinematic camera intact. Show only this compact title over it,
+        // then clear it on Lakitu's first light before REV and the racing HUD.
+        val grandPrix = next.mode == S.GRAND_PRIX && !next.practice
+        val show = loading && if (grandPrix) next.lights == 0
+            else stagingAt == 0L || now - stagingAt < BANNER_STAGING_MS
         banner.visibility = visible(show && banner.title.isNotEmpty())
     }
 

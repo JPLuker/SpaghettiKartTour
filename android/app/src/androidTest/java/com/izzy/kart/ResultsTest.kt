@@ -64,7 +64,11 @@ class ResultsTest {
             val ui = ui()
             fun labels() = buttons(ui.root).map { it.text }
             // The finish camera: the race stays on screen, no button.
-            ui.update(gp(S.RESULTS_FINISHING), false)
+            ui.update(gp(S.RESULTS_FINISHING, 1, TourState.PLACE to 2), false)
+            val hud = (0 until ui.root.childCount).map(ui.root::getChildAt).filterIsInstance<RaceHudView>().single()
+            assertEquals(View.VISIBLE, hud.visibility)
+            assertEquals(4, hud.lap)
+            assertEquals(2, hud.place)
             assertEquals(View.GONE, resultsView(ui.root)!!.visibility)
             assertTrue(labels().toString(), "NEXT RACE" !in labels())
             // The points count: the results, still no button, nothing sent.

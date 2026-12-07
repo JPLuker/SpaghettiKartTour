@@ -22,8 +22,8 @@ import java.io.FileOutputStream
 internal class SceneStore private constructor(context: Context) {
     /**
      * Versioned: captures from before the HUD hide also covered the game's own
-     * course intro (letterbox, cup name) are never shown; their folder is
-     * removed once and the scenes are taken again, clean.
+     * course intro (letterbox, cup name) are never shown. The scenic camera uses a new cache so earlier grid
+     * screenshots do not reappear; the existing files are left intact.
      */
     private val dir = File(context.filesDir, DIR).apply {
         runCatching { File(context.filesDir, "scenes").deleteRecursively() }
@@ -138,7 +138,7 @@ internal class SceneStore private constructor(context: Context) {
         /** Real captures are full-screen; anything smaller is a broken file. */
         const val MIN_SIDE = 240
         /** Scene folder, versioned (see [dir]). */
-        const val DIR = "scenes2"
+        const val DIR = "scenes3"
         private val worker by lazy { Handler(HandlerThread("tour-scenes").apply { start() }.looper) }
         @Volatile private var shared: SceneStore? = null
         fun get(context: Context): SceneStore = shared ?: synchronized(this) {

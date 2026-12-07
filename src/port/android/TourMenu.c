@@ -59,6 +59,7 @@ extern int gTourDrivingGuide; // TourGuide.c
 // Course art (SceneryPass.kt): a muted Time Trials run to the starting grid
 // that saves nothing and is quit as soon as the app has its picture.
 int gTourScenery = 0;
+extern int gTourPractice;
 // Set by the app for the whole of setup's course-art step (MainActivity): the
 // title and menus between the runs make no sound either, which matters when
 // it carries on in the background or with the phone locked.
@@ -77,7 +78,9 @@ float gTourMinimap[2] = { -1.0f, -1.0f };
 // While the app copies the course for the menus, or during a course-art run,
 // the race's own on-screen text (the intro's names, ghost notices) stays off.
 int tour_menu_item_hidden(int type) {
-    (void) type;
+    // Keep the stock scoreboard ticking, but never draw it behind the native results.
+    if (gGamestate == RACING && gModeSelection == GRAND_PRIX && !gTourPractice &&
+        (type == MENU_ITEM_TYPE_0AA || type == MENU_ITEM_TYPE_0AB || type == MENU_ITEM_TYPE_0AC)) return 1;
     return (gTourHideHudFrames > 0 || gTourScenery) && gGamestate == RACING;
 }
 
