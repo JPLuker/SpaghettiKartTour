@@ -23,6 +23,11 @@ See `tools/tester-feed/PRIVATE_BUILD.md`.
   settings it ships with, tests that very file, and uploads nothing.
 - **Testers' copies are built privately.** Use `tools/tester-feed/build_tester_apk.sh`, or the
   template for the private repository's Actions.
+- **Device tests run only on a disposable emulator.** The instrumentation suite, the installed-file
+  check and the update check uninstall and overwrite the app. They refuse every target except a
+  single opted-in emulator (`TOUR_DISPOSABLE_EMULATOR=yes-erase-app-data`,
+  `android/tests/require_disposable_emulator.sh`) before any adb change. Never point them at a
+  phone with saves on it.
 - **Every Gradle call in a job uses the same settings.** Version code, commit and feed are written
   to `$GITHUB_ENV` once, the APK is copied (not moved) so Gradle's output stays in place, and the
   tests check it:

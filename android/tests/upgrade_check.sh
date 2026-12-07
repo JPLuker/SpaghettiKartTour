@@ -18,7 +18,13 @@
 #  5. writes the exact source, versions, hashes, certificates and results to
 #     <out-dir>/upgrade-audit.json and upgrade-results.txt.
 # Fails (non-zero) on the first check that doesn't hold.
+#
+# It uninstalls and overwrites the app, so it runs only on a disposable
+# emulator the caller opted in (TOUR_DISPOSABLE_EMULATOR=yes-erase-app-data);
+# anything else is refused before a single adb change (require_disposable_emulator.sh).
 set -euo pipefail
+SERIAL="$(bash "$(dirname "$0")/require_disposable_emulator.sh")" || exit 3
+export ANDROID_SERIAL="$SERIAL"
 A="$1"; B="$2"; TEST_APK="$3"; SOURCE="$4"; OUT="$5"
 PKG=com.izzy.kart.tour.debug
 RUNNER=com.izzy.kart.tour.debug.test/androidx.test.runner.AndroidJUnitRunner
@@ -41,7 +47,7 @@ sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 step() {
   local name="$1"; shift
   local log="$WORK/$name.log"
-  adb shell am instrument -w -r -e class "com.izzy.kart.UpgradeDataTest#$name" -e upgradeStep "$name" "$@" "$RUNNER" > "$log" 2>&1 || true
+  adb -s "$SERIAL" shell am instrument -w -r -e class "com.izzy.kart.UpgradeDataTest#$name" -e upgradeStep "$name" "$@" "$RUNNER" > "$log" 2>&1 || true
   if grep -q "AssumptionViolatedException" "$log" || ! grep -q "OK (1 test)" "$log"; then
     cat "$log"
     fail "UpgradeDataTest#$name ($*) did not run and pass"
@@ -52,7 +58,7 @@ step() {
 # Install, expecting success or a given Android refusal.
 install_expect() {
   local apk="$1" want="$2" label="$3" got all
-  all="$(adb install -r "$apk" 2>&1 | tr -d '\r' || true)"
+  all="$(adb -s "$SERIAL" install -r "$apk" 2>&1 | tr -d '\r' || true)"
   # adb prints "Success", or "... Failure [INSTALL_FAILED_...]", among other lines.
   got="$(printf '%s\n' "$all" | grep -E 'Success|Failure|INSTALL_' | tail -1 || true)"
   [ -n "$got" ] || { printf '%s\n' "$all"; fail "$label: no result from adb install"; }
@@ -72,9 +78,9 @@ say "A: versionCode $VA, SHA-256 $(sha_of "$A"), signer $SA"
 say "B: versionCode $VB, SHA-256 $(sha_of "$B"), signer $SB"
 
 # 1. A, clean, with synthetic data.
-adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb -s "$SERIAL" uninstall "$PKG" >/dev/null 2>&1 || true
 install_expect "$A" Success "install A"
-adb install -r "$TEST_APK" >/dev/null
+adb -s "$SERIAL" install -r "$TEST_APK" >/dev/null
 step seed -e expectVersionCode "$VA"
 
 # 2. In-place update to B.
@@ -105,7 +111,7 @@ step verify -e expectVersionCode "$VB" -e expectSigner "$FIXTURE_SIGNER"
 say "after rotation the installed signer is the fixture key $FIXTURE_SIGNER (was $SA)"
 
 step clean
-adb uninstall "$PKG" >/dev/null 2>&1 || true
+adb -s "$SERIAL" uninstall "$PKG" >/dev/null 2>&1 || true
 
 python3 - "$OUT/upgrade-audit.json" <<PY
 import json, sys

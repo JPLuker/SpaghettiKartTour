@@ -17,6 +17,9 @@ Actions artifacts and releases. So:
   Actions with `tools/tester-feed/private-tester-build.yml` (see below).
   - It uses no token and no key: the feed URL and public key are in
     `android/tester-feed.properties`.
+  - On a private machine it only builds and checks the APK unless you opt in to device tests on
+    a disposable emulator: `TOUR_DISPOSABLE_EMULATOR=yes-erase-app-data`, with that emulator the
+    only attached target. They erase the app's data, so never on a phone.
   - Its artifact is private there.
   - Publishing it means uploading it as a release asset of the private repository and signing
     `feed.json` (`make_feed.py sign`) with the feed's private key. That stays a separate step
@@ -51,14 +54,19 @@ versionCode higher than the last tester build.
 **It checks the APK:** present, signed (`apksigner verify`), feed-enabled, and the right package
 and versionCode.
 
-**On an emulator, it runs:**
+**On its own disposable emulator only.** The emulator step sets
+`TOUR_DISPOSABLE_EMULATOR=yes-erase-app-data`, runs `require_disposable_emulator.sh` first, and
+wraps every device line in `on_disposable_emulator.sh`. Any other target (a phone, two devices,
+an offline or unknown one) is refused before a single adb change.
+
+**There, it runs:**
 - the full instrumentation suite on that file (`BuildUnderTestTest` ties the results to the
   build);
 - the build-output and installed-file SHA-256 checks;
 - the two-version update check (`android/tests/upgrade_check.sh`).
 
 **It fails unless:**
-- the suite ran (40 or more tests, none failed);
+- the suite ran (40 or more tests passed, none failed; skipped tests don't count);
 - `BuildUnderTestTest` passed rather than being skipped;
 - the evidence shows Gradle's output and the installed file were that APK's exact SHA-256
   (`check_instrumentation_results.py`).

@@ -187,6 +187,10 @@ jobs:
 
     - name: Instrumentation tests on this file, then the two-version update check
       uses: reactivecircus/android-emulator-runner@v2
+      # The emulator this action just started is disposable: its app data may be
+      # erased. Every device step below refuses any other target (require_disposable_emulator.sh).
+      env:
+        TOUR_DISPOSABLE_EMULATOR: yes-erase-app-data
       with:
         api-level: 34
         target: google_apis
@@ -195,10 +199,11 @@ jobs:
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
         script: |
+          bash android/tests/require_disposable_emulator.sh
           bash android/tests/verify_build_output.sh $TESTER_APK
-          cd android && ./gradlew -Parm64Only connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.expectTesterFeed=$TOUR_TESTER_FEED -Pandroid.testInstrumentationRunnerArguments.expectVersionCode=$TOUR_VERSION_CODE -Pandroid.testInstrumentationRunnerArguments.expectGitSha=$TOUR_GIT_SHA
+          cd android && bash tests/on_disposable_emulator.sh ./gradlew -Parm64Only connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.expectTesterFeed=$TOUR_TESTER_FEED -Pandroid.testInstrumentationRunnerArguments.expectVersionCode=$TOUR_VERSION_CODE -Pandroid.testInstrumentationRunnerArguments.expectGitSha=$TOUR_GIT_SHA
           bash android/tests/verify_build_output.sh $TESTER_APK
-          cd android && ./gradlew -Parm64Only installDebug
+          cd android && bash tests/on_disposable_emulator.sh ./gradlew -Parm64Only installDebug
           bash android/tests/verify_installed_apk.sh $TESTER_APK com.izzy.kart.tour.debug
           cd android && TOUR_VERSION_CODE=$((TOUR_VERSION_CODE + 1)) ./gradlew -Parm64Only assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk $RUNNER_TEMP/upgrade-B.apk
           bash android/tests/upgrade_check.sh $TESTER_APK $RUNNER_TEMP/upgrade-B.apk android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk $TOUR_GIT_SHA $RUNNER_TEMP/out

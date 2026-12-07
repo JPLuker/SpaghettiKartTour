@@ -56,12 +56,50 @@ mutations = {
     "another commit checked out": ("ref: ${{ inputs.source_sha }}\n        submodules: true\n        persist-credentials: false\n\n    - name: Check the exact source commit\n      env:\n        SOURCE_SHA: ${{ inputs.source_sha }}\n      run: '[ \"$(git rev-parse HEAD)\" = \"$SOURCE_SHA\" ] || { echo \"::error::checked out $(git rev-parse HEAD), not $SOURCE_SHA\"; exit 1; }'\n\n    # One set",
                                    "ref: main\n        submodules: true\n        persist-credentials: false\n\n    - name: Check the exact source commit\n      env:\n        SOURCE_SHA: ${{ inputs.source_sha }}\n      run: '[ \"$(git rev-parse HEAD)\" = \"$SOURCE_SHA\" ] || { echo \"::error::checked out $(git rev-parse HEAD), not $SOURCE_SHA\"; exit 1; }'\n\n    # One set"),
     "O2R built differently": ("-DBUILD_NAUDIO=ON", "-DBUILD_NAUDIO=OFF"),
+    "emulator not opted in": ("        TOUR_DISPOSABLE_EMULATOR: yes-erase-app-data\n", ""),
+    "no target gate first": ("          bash android/tests/require_disposable_emulator.sh\n", ""),
+    "connected tests unwrapped": ("cd android && bash tests/on_disposable_emulator.sh ./gradlew -Parm64Only connectedDebugAndroidTest",
+                                  "cd android && ./gradlew -Parm64Only connectedDebugAndroidTest"),
+    "install unwrapped": ("cd android && bash tests/on_disposable_emulator.sh ./gradlew -Parm64Only installDebug",
+                          "cd android && ./gradlew -Parm64Only installDebug"),
+    "a raw adb uninstall": ("          bash android/tests/verify_installed_apk.sh $TESTER_APK",
+                            "          adb uninstall com.izzy.kart.tour.debug\n          bash android/tests/verify_installed_apk.sh $TESTER_APK"),
+    "a refusal ignored": ("cd android && bash tests/on_disposable_emulator.sh ./gradlew -Parm64Only installDebug",
+                          "cd android && bash tests/on_disposable_emulator.sh ./gradlew -Parm64Only installDebug || true"),
+    "adb in another step": ("    # Private: this repository's artifacts", "    - run: adb install -r \"$TESTER_APK\"\n    # Private: this repository's artifacts"),
 }
 for label, (old, new) in mutations.items():
     if old not in original:
         failures.append(f"mutation {label!r} no longer applies; update the test")
         continue
     expect(False, f"refuses: {label}", private_check(original.replace(old, new, 1)))
+
+# The public workflow: both emulator steps gated the same way.
+def public_check(text):
+    with tempfile.NamedTemporaryFile("w", suffix=".yml", delete=False) as f:
+        f.write(text)
+    try:
+        return run(f"{HERE}/check_tester_job_private.py", f.name)
+    finally:
+        os.unlink(f.name)
+
+
+public_text = open(PUBLIC).read()
+expect(True, "the public workflow as committed", public_check(public_text))
+for label, (old, new) in {
+    "public: an emulator step not opted in": ("        TOUR_DISPOSABLE_EMULATOR: yes-erase-app-data\n", ""),
+    "public: no target gate first": ("          bash android/tests/require_disposable_emulator.sh\n", ""),
+    "public: connected tests unwrapped": ("cd android && bash tests/on_disposable_emulator.sh ./gradlew -Parm64Only connectedDebugAndroidTest",
+                                          "cd android && ./gradlew -Parm64Only connectedDebugAndroidTest"),
+    "public: screenshot adb unwrapped": ("cd android && bash tests/on_disposable_emulator.sh sh -c 'adb shell am instrument",
+                                         "cd android && sh -c 'adb shell am instrument"),
+    "public: the old screenshot line": ("cd android && bash tests/on_disposable_emulator.sh ./gradlew -Parm64Only installDebug installDebugAndroidTest\n",
+                                        "cd android && ./gradlew -Parm64Only installDebug installDebugAndroidTest && adb shell true || true\n"),
+}.items():
+    if old not in public_text:
+        failures.append(f"mutation {label!r} no longer applies; update the test")
+        continue
+    expect(False, f"refuses: {label}", public_check(public_text.replace(old, new, 1)))
 
 # The guard itself, run as the workflow would run it.
 import yaml
@@ -111,6 +149,15 @@ with tempfile.TemporaryDirectory() as tmp:
     expect(False, "results: a failure", run(check, results(good_cases + [("X", "y", "<failure/>")]), evidence(good_evidence), apk))
     expect(False, "results: the build check skipped",
            run(check, results([("BuildUnderTestTest", "theInstalledAppIsTheBuildCiPackaged", "<skipped/>")] + good_cases[1:]),
+               evidence(good_evidence), apk))
+    # Enough cases in the XML, but mostly skipped: 46 cases, 10 passed.
+    mostly_skipped = good_cases[:10] + [(c, n, "<skipped/>") for c, n, _ in good_cases[10:]]
+    expect(False, "results: a mostly skipped suite", run(check, results(mostly_skipped), evidence(good_evidence), apk))
+    # The threshold exactly: MIN_TESTS (40) passed, the rest skipped.
+    at_threshold = good_cases[:40] + [(c, n, "<skipped/>") for c, n, _ in good_cases[40:]]
+    expect(True, "results: 40 passed, 6 skipped", run(check, results(at_threshold), evidence(good_evidence), apk))
+    expect(False, "results: 39 passed, 7 skipped",
+           run(check, results(good_cases[:39] + [(c, n, "<skipped/>") for c, n, _ in good_cases[39:]]),
                evidence(good_evidence), apk))
     expect(False, "results: too few tests", run(check, results(good_cases[:5]), evidence(good_evidence), apk))
     expect(False, "results: none", run(check, os.path.join(tmp, "empty"), evidence(good_evidence), apk))

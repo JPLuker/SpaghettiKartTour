@@ -11,6 +11,8 @@ Fails (non-zero, with the reason) unless the workflow:
   credentials, and verifies the checked-out commit;
 - builds the feed-enabled APK, checks it is present, signed, feed-enabled and
   the right package and versionCode;
+- touches a device only on its own disposable emulator: opted in, gated
+  first, every device line wrapped (device_steps.py);
 - runs connectedDebugAndroidTest with the build expectations, the build-output
   and installed-file checks, and the two-version update check on an emulator;
 - checks the instrumentation results against the exact file before it
@@ -18,9 +20,13 @@ Fails (non-zero, with the reason) unless the workflow:
   publishes a release or calls out;
 - builds spaghetti.o2r the same way the public workflow does.
 """
+import os
 import re
 import sys
 import yaml
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from device_steps import device_step_problems  # noqa: E402
 
 PRIVATE = "JPLuker/SpaghettiKartTour-TesterFeed"
 SOURCE = "JPLuker/SpaghettiKartTour"
@@ -119,6 +125,8 @@ def main(path, public_path):
         if found < 0:
             fail(f"the emulator script must run {needle!r} in order")
         pos = found + len(needle)
+    for problem in device_step_problems(wf):
+        fail(problem)
     checked = index("check_instrumentation_results.py")
     if "$TESTER_APK" not in whole[checked] or "$EVIDENCE" not in whole[checked]:
         fail("the instrumentation check must be against the exact APK and its evidence")

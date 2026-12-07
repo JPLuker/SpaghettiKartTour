@@ -3,6 +3,34 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Device safety gate on `0d07cf4` (2026-12-06, after midnight)
+
+- **What was wrong:** `upgrade_check.sh` uninstalled `com.izzy.kart.tour.debug` on whatever
+  `adb` reached, and `build_tester_apk.sh` ran it (and the connected tests) whenever any device
+  answered `adb get-state`. A plugged-in Pixel would have lost its real saves.
+- **The gate:** `android/tests/require_disposable_emulator.sh` passes only when:
+  - `TOUR_DISPOSABLE_EMULATOR=yes-erase-app-data` is set (an explicit opt-in);
+  - exactly one target is attached, in the `device` state (none, two, offline or
+    unauthorized are refused; an `ANDROID_SERIAL` must match it);
+  - that target is an emulator: serial `emulator-<port>`, `ro.kernel.qemu` or `ro.boot.qemu` = 1,
+    and `ro.hardware` ranchu or goldfish.
+  It prints the serial; it runs only `adb devices` and `getprop`.
+- **Who uses it:**
+  - `upgrade_check.sh` and `verify_installed_apk.sh` call it first and pin every adb call to the
+    serial;
+  - `on_disposable_emulator.sh <cmd>` runs a command (Gradle connected/install tasks, adb) with
+    `ANDROID_SERIAL` pinned, or refuses;
+  - `build_tester_apk.sh` builds only, by default; with the opt-in, it checks the target before
+    building and again right before the first device step.
+  - All three emulator steps (public `build-android` with its screenshot line, `tester-feed-check`,
+    the private workflow) set the opt-in for the emulator they start, run the gate first, and
+    wrap every device line. `device_steps.py` enforces this in both workflow checkers.
+- **Regressions:** `test_device_guard.py` runs each device-changing script against a fake adb:
+  13 unsafe targets, zero adb changes and no Gradle start in every case; a real emulator passes
+  and is pinned. `test_workflow_checks.py` gained 12 workflow mutations.
+- **Results threshold:** `check_instrumentation_results.py` now needs 40 tests *passed*; skipped
+  ones don't count. A mostly skipped suite (10 of 46 passed) used to pass and now fails.
+
 ## Private tester build, update check and signer audit (2026-12-06, late night)
 
 - **Private workflow:** `tools/tester-feed/private-tester-build.yml` is the complete private-only

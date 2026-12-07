@@ -2,8 +2,9 @@
 
   check_instrumentation_results.py <connected-results-dir> <evidence-file> <apk>
 
-- results: at least MIN_TESTS test cases in the JUnit XML that
-  connectedDebugAndroidTest wrote, none failed or errored, and
+- results: at least MIN_TESTS test cases PASSED in the JUnit XML that
+  connectedDebugAndroidTest wrote (skipped ones don't count toward it),
+  none failed or errored, and
   BuildUnderTestTest (the installed app is the build CI made: feed state,
   versionCode, commit) passed rather than being skipped;
 - evidence (lines appended by verify_build_output.sh and
@@ -35,8 +36,9 @@ def main(results_dir, evidence_path, apk):
     passed = sum(1 for v in cases.values() if v == "passed")
     if failed:
         sys.exit("FAIL: instrumentation failures: " + ", ".join(failed))
-    if len(cases) < MIN_TESTS:
-        sys.exit(f"FAIL: only {len(cases)} instrumentation tests ran (expected at least {MIN_TESTS})")
+    if passed < MIN_TESTS:
+        sys.exit(f"FAIL: only {passed} instrumentation tests passed of {len(cases)} "
+                 f"(the rest skipped; expected at least {MIN_TESTS} passed)")
     if cases.get(REQUIRED) != "passed":
         sys.exit(f"FAIL: {REQUIRED} is {cases.get(REQUIRED, 'missing')}: the run is not tied to this build")
     evidence = open(evidence_path).read().splitlines() if evidence_path else []
