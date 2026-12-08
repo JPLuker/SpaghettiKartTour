@@ -212,7 +212,7 @@ internal object GameSettings {
             Credit("Engine and tools", "libultraship by Kenix3 and contributors. Torch by HarbourMasters and contributors."),
             Credit("Type and interface", "Barlow by the Barlow Project Authors, under the SIL Open Font License 1.1. The project supplied the Tour wordmark. The Android interface draws its own buttons, icons and course cards."),
             Credit("Fan project", "Unofficial and unaffiliated with Nintendo. Mario Kart 64 is a trademark of Nintendo."),
-            Link("License notices", "Read the full notices for fonts, engine libraries and other components.") { activity ->
+            Link("License notices", null) { activity ->
                 val files = activity.assets.list("licenses").orEmpty().sorted().map { "licenses/$it" }
                 android.app.AlertDialog.Builder(activity, R.style.TourDialog)
                     .setTitle("License notices").setItems(files.map { it.substringAfterLast('/') }.toTypedArray()) { _, at ->
