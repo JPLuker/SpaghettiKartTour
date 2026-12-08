@@ -144,6 +144,7 @@ class MainActivity : SDLActivity() {
     private val prompts by lazy { StartupPrompts(PrefsPromptStore(getSharedPreferences("com.izzy.kart.prefs", MODE_PRIVATE))) }
     /** A verified newer tester build the startup check found, waiting for a calm moment. */
     @Volatile private var updateOffer: TesterUpdates.Check.Available? = null
+    private val alphaNotice by lazy { AlphaNotice(this) }
     private var promptUp = false
     private var promptScreen = -1
     private var promptScreenSince = 0L
@@ -175,6 +176,11 @@ class MainActivity : SDLActivity() {
 
     /** Every on-screen refresh: brings up a due prompt once the screen has settled. */
     private fun showPrompts() {
+        if (BuildConfig.PUBLIC_ALPHA && state.screen == S.TITLE && !promptUp && alphaNotice.due()) {
+            promptUp = true
+            alphaNotice.dialog(this) { promptUp = false }.show()
+            return
+        }
         val now = android.os.SystemClock.uptimeMillis()
         if (state.screen != promptScreen) {
             promptScreen = state.screen

@@ -1,0 +1,8 @@
+<resources>
+    <!-- Bump this ID once per public alpha. Add one reviewed, non-blocking issue per item. -->
+    <string name="alpha_notice_version" translatable="false">alpha-1</string>
+    <string name="alpha_notice_title">Known Issues</string>
+    <string name="alpha_notice_empty">No confirmed issues are listed for this alpha.</string>
+    <string name="alpha_notice_continue">Continue</string>
+    <string-array name="alpha_known_issues"></string-array>
+</resources>

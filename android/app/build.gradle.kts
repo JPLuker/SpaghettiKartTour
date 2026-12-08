@@ -68,8 +68,12 @@ android {
         // public key its manifests are signed with, from tester-feed.properties,
         // only in a tester build (-PtesterFeed=true). Every other build leaves
         // them empty, and Settings > Check for updates says updates aren't set up.
+        val publicAlpha = tourSetting("publicAlpha", "TOUR_PUBLIC_ALPHA") == "true"
+        val privateTester = tourSetting("testerFeed", "TOUR_TESTER_FEED") == "true"
+        require(!(publicAlpha && privateTester)) { "Choose a public alpha or a private tester build." }
+        buildConfigField("boolean", "PUBLIC_ALPHA", publicAlpha.toString())
         val testerFeed = Properties().apply {
-            if (tourSetting("testerFeed", "TOUR_TESTER_FEED") == "true") {
+            if (privateTester) {
                 rootProject.file("tester-feed.properties").inputStream().use { load(it) }
             }
         }
