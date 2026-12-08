@@ -220,6 +220,23 @@ class ScreenshotTest {
         assertTrue(dir.list().orEmpty().any { it.startsWith("19_settings_") })
     }
 
+    @Test fun capturePublicAlphaNotice() {
+        androidx.test.core.app.ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            for ((label, orientation) in listOf("portrait" to android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+                    "landscape" to android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)) {
+                scenario.onActivity { it.requestedOrientation = orientation }
+                android.os.SystemClock.sleep(2500)
+                lateinit var notice: android.app.AlertDialog
+                scenario.onActivity { notice = AlphaNotice(it, "screenshot").dialog(it) {}.apply { show() } }
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                scenario.onActivity {
+                    grab(notice.window!!.decorView, "20_public_alpha_notice_$label")
+                    notice.dismiss()
+                }
+            }
+        }
+    }
+
     private fun findScroll(v: View): android.widget.ScrollView? = when (v) {
         is android.widget.ScrollView -> v
         is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { findScroll(v.getChildAt(it)) }

@@ -176,7 +176,7 @@ class MainActivity : SDLActivity() {
 
     /** Every on-screen refresh: brings up a due prompt once the screen has settled. */
     private fun showPrompts() {
-        if (BuildConfig.PUBLIC_ALPHA && state.screen == S.TITLE && !promptUp && alphaNotice.due()) {
+        if (!promptUp && alphaNotice.due(state.screen)) {
             promptUp = true
             alphaNotice.dialog(this) { promptUp = false }.show()
             return

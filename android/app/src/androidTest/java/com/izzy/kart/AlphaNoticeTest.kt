@@ -26,12 +26,18 @@ class AlphaNoticeTest {
                 val version = "$id-$expected"
                 ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
                     scenario.onActivity { it.requestedOrientation = requested }
+                    val deadline = android.os.SystemClock.uptimeMillis() + 5000
+                    while (context.resources.configuration.orientation != expected && android.os.SystemClock.uptimeMillis() < deadline) {
+                        android.os.SystemClock.sleep(50)
+                    }
                     instrumentation.waitForIdleSync()
                     lateinit var dialog: AlertDialog
                     scenario.onActivity {
                         assertEquals(expected, it.resources.configuration.orientation)
                         val notice = AlphaNotice(it, version)
-                        assertTrue(notice.due())
+                        assertFalse(notice.due(TourState.MODE_MENU, true))
+                        assertFalse(notice.due(TourState.TITLE, false))
+                        assertTrue(notice.due(TourState.TITLE, true))
                         dialog = notice.dialog(it) {}.apply { show() }
                     }
                     instrumentation.waitForIdleSync()
@@ -43,12 +49,12 @@ class AlphaNoticeTest {
                         assertTrue(message.getGlobalVisibleRect(messageBounds))
                         assertTrue(button.getGlobalVisibleRect(buttonBounds))
                         assertFalse(Rect.intersects(messageBounds, buttonBounds))
-                        assertTrue(AlphaNotice(it, version).due())
+                        assertTrue(AlphaNotice(it, version).due(TourState.TITLE, true))
                         button.performClick()
                     }
                 }
                 ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
-                    scenario.onActivity { assertFalse(AlphaNotice(it, version).due()) }
+                    scenario.onActivity { assertFalse(AlphaNotice(it, version).due(TourState.TITLE, true)) }
                 }
             }
         } finally {

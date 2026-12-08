@@ -50,13 +50,20 @@ class SettingsCatalogTest {
 
     @Test fun everyLegacySettingIsMigratedWithItsGameDefault() {
         for ((key, default) in legacy) {
-            val option = options.firstOrNull { it.key == key }
+            val option = (options + GameSettings.deferred).firstOrNull { it.key == key }
             assertTrue("$key is missing from Settings", option != null)
             assertEquals("$key default", default, option!!.default, 0.0001f)
             assertTrue("$key must drive the game's own value", option.native)
         }
         assertTrue(legacy.keys.none { it in notMigrated })
         assertTrue("controller-only options must not be offered", options.none { it.key in notMigrated })
+    }
+
+    @Test fun baselineHidesDeferredRulesAndOnlyNonDefaultSavedRulesAreRecoverable() {
+        assertTrue(GameSettings.modifiedRules { it.default }.isEmpty())
+        assertTrue(options.none { it.key in GameSettings.deferred.map { rule -> rule.key } })
+        assertEquals(listOf("gHarderCPU"), GameSettings.modifiedRules { if (it.key == "gHarderCPU") 1f else it.default }.map { it.key })
+        assertTrue(GameSettings.deferred.any { it.key == "gShellsShootStraight" })
     }
 
     @Test fun entriesAreUniqueAndInRange() {

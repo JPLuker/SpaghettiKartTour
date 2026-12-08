@@ -57,7 +57,12 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
     fun show() {
         val dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         this.dialog = dialog
-        val root = LinearLayout(activity).apply {
+        val root = object : LinearLayout(activity) {
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                if (width > 0 && height > 0) Brand.menuFallback(canvas, width, height)
+            }
+        }.apply {
+            setWillNotDraw(false)
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(BACKGROUND)
             // Its colours are its own: Android's automatic dark mode must not repaint them.
@@ -71,13 +76,19 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
         done.setOnClickListener { dialog.dismiss() }
         header.addView(done)
         header.addView(TextView(activity).apply {
-            text = "Settings"
-            textSize = 30f
+            text = "SETTINGS"
+            textSize = 34f
             typeface = kit.display
             setTextColor(LABEL)
             setPadding(dp(16), 0, 0, 0)
         })
         root.addView(header, LinearLayout.LayoutParams(-1, -2))
+
+        root.addView(object : View(activity) {
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                if (width > 0 && height > 0) Brand.checkerBand(canvas, 0f, height.toFloat(), width)
+            }
+        }, LinearLayout.LayoutParams(-1, dp(5)).apply { topMargin = dp(5) })
 
         // Tabs wrap onto rows, so none is cut off at the edge.
         tabs = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -142,8 +153,10 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
         tabs.removeAllViews()
         val flow = FlowRow(activity, dp(8), dp(8))
         GameSettings.sections.forEachIndexed { index, s ->
-            val tab = chip(s.title, selected = index == section)
-            tab.contentDescription = "${s.title} settings" + if (index == section) ", selected" else ""
+            val title = if (s.title == "Advanced" && gameRunning && GameSettings.modifiedRules(::read).isNotEmpty())
+                "Advanced · saved rules" else s.title
+            val tab = chip(title, selected = index == section)
+            tab.contentDescription = "$title settings" + if (index == section) ", selected" else ""
             tab.setOnClickListener { showSection(index) }
             flow.addView(tab)
         }
@@ -163,12 +176,32 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
         for (entry in GameSettings.sections[section].entries) {
             when (entry) {
                 is GameSettings.Option -> if (entry.shownIf?.invoke(reader) != false) list.addView(row(entry))
+                is GameSettings.Credit -> list.addView(card().apply {
+                    addView(text(entry.name, 22f, HEADING).apply { typeface = kit.display })
+                    addView(text(entry.detail, 17f, HELP).apply { setPadding(0, dp(6), 0, 0) })
+                })
                 is GameSettings.Link -> list.addView(link(entry))
                 is GameSettings.Header -> list.addView(text(entry.label.uppercase(), 17f, HEADING).apply {
                     typeface = kit.display
                     letterSpacing = 0.06f
                     setPadding(dp(4), dp(20), 0, dp(8))
                 })
+            }
+        }
+        if (GameSettings.sections[section].title == "Advanced" && gameRunning) {
+            val active = GameSettings.modifiedRules(::read)
+            if (active.isNotEmpty()) {
+                list.addView(text("Saved race modifiers", 22f, HEADING).apply { typeface = kit.display }, 0)
+                active.forEachIndexed { index, option ->
+                    val value = read(option)
+                    val label = if (option.kind == Kind.TOGGLE) (if (value != 0f) "On" else "Off") else format(option, value)
+                    list.addView(link(GameSettings.Link("${option.label} · $label",
+                        "Restore this saved modifier to its original value.") {
+                        write(option, option.default)
+                        buildSection()
+                        false
+                    }), index + 1)
+                }
             }
         }
     }
@@ -326,9 +359,27 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
     }
 
     private fun rounded(fill: Int, radius: Int, stroke: Int?, strokeDp: Int = 1) = GradientDrawable().apply {
-        cornerRadius = dp(radius).toFloat()
+        val cut = dp(minOf(radius, 10)).toFloat()
+        cornerRadii = floatArrayOf(cut, cut, 0f, 0f, cut, cut, 0f, 0f)
         setColor(fill)
         if (stroke != null) setStroke(dp(strokeDp), stroke)
+    }
+
+    // Preserve native Button text layout, focus and semantics over Game Select's actual angled artwork.
+    private fun raceButton(selected: Boolean) = object : GradientDrawable() {
+        init { setColor(if (selected) SELECTED else CARD) }
+        override fun draw(canvas: android.graphics.Canvas) {
+            val box = android.graphics.RectF(bounds)
+            box.inset(dp(2).toFloat(), dp(2).toFloat())
+            box.bottom -= dp(4)
+            kit.angledButton(canvas, box, "", if (selected) UiKit.Style.SELECTED else UiKit.Style.GLASS,
+                android.R.attr.state_pressed in state)
+        }
+        override fun isStateful() = true
+        override fun onStateChange(stateSet: IntArray): Boolean {
+            invalidateSelf()
+            return true
+        }
     }
 
     /** A tab or choice: picked is solid gold with a tick; the rest are outlined. 48 dp tall at least. */
@@ -336,14 +387,14 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
         text = if (selected) "✓  $label" else label
         isAllCaps = false
         textSize = 17f
-        typeface = kit.textBold
+        typeface = kit.display
         minHeight = dp(48)
         minimumHeight = dp(48)
         minWidth = dp(48)
         minimumWidth = dp(48)
         setPadding(dp(16), dp(8), dp(16), dp(8))
         setTextColor(if (selected) SELECTED_INK else LABEL)
-        background = rounded(if (selected) SELECTED else Color.TRANSPARENT, 24, if (selected) SELECTED else OUTLINE, 2)
+        background = raceButton(selected)
         stateListAnimator = null
         isSelected = selected
     }
@@ -358,7 +409,7 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
         val HEADING = Color.rgb(0xff, 0xe2, 0x7a)
         val VALUE = Color.rgb(0xff, 0xe2, 0x7a)
         val NOTE = Color.rgb(0xff, 0xd2, 0x7a)
-        val SELECTED = Color.rgb(0xff, 0xd8, 0x4d)
+        val SELECTED = Brand.GOLD
         val SELECTED_INK = Color.rgb(0x0b, 0x15, 0x30)
         val OUTLINE = Color.rgb(0xb4, 0xc4, 0xe4)
         /** Widest the content column gets (landscape, tablets). */
@@ -399,7 +450,7 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
             on = value
             text = if (value) "ON" else "OFF"
             setTextColor(if (value) SELECTED_INK else LABEL)
-            background = rounded(if (value) SELECTED else Color.TRANSPARENT, 24, if (value) SELECTED else OUTLINE, 2)
+            background = raceButton(value)
             isSelected = value
         }
     }

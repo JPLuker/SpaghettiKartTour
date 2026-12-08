@@ -67,3 +67,7 @@ Support friends in different households as part of SpaghettiKartTour. The target
 4. Prove a true ninth driver and per-driver alternate outfits. After both the roster and cup paths work, pilot Sonic Prix with one guest and one track before expanding the set.
 5. Prototype nearby two-phone VS on stock tracks; expand the player count only after device tests pass.
 6. Test a private two-player relay across separate networks, then validate larger rooms and simplify joining.
+
+## Race modifiers
+
+The [Android modifier inventory](ANDROID_RACE_MODIFIERS.md) records the current CPU, engine-class, track and item behaviours, handling of saved settings, and possible future modes.

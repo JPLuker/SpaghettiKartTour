@@ -29,7 +29,7 @@ any more (the course-art capture step was removed). No AI-generated art.
 |---|---|---|
 | Title picture | `files/title/cover.png` in the app's private storage, copied from the player's pick (Settings › Display › Title picture) | The title's full-bleed cover, before any bundled scene or the branded default. Removed by Default title picture. Never uploaded. |
 
-The Barlow notice is also shown in Settings › Data › Licenses.
+The Barlow notice is also shown in Settings › Credits › License notices.
 
 Considered as references, not shipped: [Pixel Racing UI](https://opengameart.org/content/pixel-racing-ui),
 [Kenney Racing Pack](https://kenney.nl/assets/racing-pack) and
@@ -50,3 +50,9 @@ interface falls back to the project's own colours and type.
 
 The game's own 128x78 course previews (`gTextureCoursePreview*`) are no
 longer shown anywhere: the course cards replaced them.
+
+## Public alpha review
+
+Public alpha builds opt in with `-PpublicAlpha=true`. Review the issue list and version in `android/app/src/main/res/values/alpha_notice.xml` before distributing an alpha. The list is currently empty pending review. The private tester configuration rejects this flag.
+
+The Credits section reads packaged license texts offline. Before public distribution, review the complete native dependency and bundled course-asset inventory and corresponding source obligations. In particular, Torch at `2d474ddb` calls Chocobo1/Hash in `src/Companion.cpp`; the bundled SHA-1 header carries GPL-3.0-or-later. Its notice and license text are included. The root checkout has no top-level license file.

@@ -16,6 +16,8 @@ Game options keep their console-variable names and defaults, so values set
 before this change carry over. `SettingsCatalogTest` fails if a migrated entry
 goes missing or its default drifts from the game code.
 
+For 1106, the Gameplay rows below describe the earlier catalogue. See [Android race modifiers](ANDROID_RACE_MODIFIERS.md) for the disposition of each rule and how upgraded players can inspect and restore saved modifiers under Advanced. Settings also contains a persistent Credits section.
+
 ## Migrated
 
 | Old menu | Old entry | New place |

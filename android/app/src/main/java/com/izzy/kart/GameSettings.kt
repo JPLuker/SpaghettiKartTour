@@ -60,6 +60,39 @@ internal object GameSettings {
     private fun volume(key: String, label: String) =
         Option(key, label, Store.CVAR_FLOAT, Kind.SLIDER, 1f, min = 0f, max = 1f, step = .01f, percent = true)
 
+    // Existing native values stay intact. Advanced offers an explicit reset for each
+    // non-default entry so an upgraded player can see and undo earlier race rules.
+    val deferred = listOf(
+            toggle("gShellsShootStraight", "Shells shoot straight", false,
+                help = "Waits for a triple shell to aim forwards before firing."),
+            toggle("gDisableRubberbanding", "Disable rubber-banding", false, note = NEXT_RACE),
+            toggle("gHarderCPU", "Harder CPU racers", false, note = NEXT_RACE),
+            toggle("gEnableCustomCC", "Custom engine class", false, note = NEXT_RACE),
+            Option("gCustomCC", "Custom CC", Store.CVAR_FLOAT, Kind.SLIDER, 150f, note = NEXT_RACE,
+                min = 0f, max = 1000f, step = 10f, shownIf = { it.get("gEnableCustomCC") != 0f }),
+            toggle("gDisableItemboxes", "No item boxes", false, note = TRACK_LOAD),
+            toggle("gAllThwompsAreMarty", "All Thwomps are Marty", false, note = TRACK_LOAD),
+            toggle("gAllBombKartsChase", "Bomb karts chase you", false, note = TRACK_LOAD),
+            toggle("gGoFish", "Get the trophies!", false, note = TRACK_LOAD,
+                help = "Collect trophies; the racer with the most wins."),
+            count("gNumTrains", "Trains", 2, 19),
+            count("gNumCarriages", "Carriages", 5, 74),
+            toggle("gHasTender", "Train has a tender", true, note = TRACK_LOAD,
+                shownIf = { it.get("gNumCarriages") == 0f }),
+            count("gNumTrucks", "Trucks", 7, 50),
+            count("gNumBuses", "Buses", 7, 50),
+            count("gNumTankerTrucks", "Tanker trucks", 7, 50),
+            count("gNumCars", "Cars", 7, 50),
+            toggle("gEnableMoonJump", "Moon jump", false),
+            toggle("gNoWallColision", "Disable wall collision", false),
+            Option("gMinHeight", "Minimum height", Store.CVAR_FLOAT, Kind.SLIDER, 0f, min = -50f, max = 50f, step = 1f,
+                shownIf = { it.get("gNoWallColision") != 0f }),
+    )
+
+    fun modifiedRules(read: (Option) -> Float) = deferred.filter { read(it) != it.default }
+
+    class Credit(val name: String, val detail: String)
+
     val sections: List<Section> = listOf(
         Section("Controls", listOf(
             Option("steeringSensitivity", "Steering sensitivity", Store.PREF_INT, Kind.SLIDER, 100f,
@@ -109,34 +142,6 @@ internal object GameSettings {
                 help = "The game's own option, saved with your game data.",
                 choices = listOf(0 to "Stereo", 1 to "Headphones", 2 to "Surround", 3 to "Mono")),
         )),
-        Section("Gameplay", listOf(
-            toggle("gDisableRubberbanding", "Disable rubber-banding", false, note = NEXT_RACE),
-            toggle("gHarderCPU", "Harder CPU racers", false, note = NEXT_RACE),
-            toggle("gEnableCustomCC", "Custom engine class", false, note = NEXT_RACE),
-            Option("gCustomCC", "Custom CC", Store.CVAR_FLOAT, Kind.SLIDER, 150f, note = NEXT_RACE,
-                min = 0f, max = 1000f, step = 10f, shownIf = { it.get("gEnableCustomCC") != 0f }),
-            toggle("gShellsShootStraight", "Shells shoot straight", false,
-                help = "Fixes a logic bug in the original code."),
-            Header("Track rules"),
-            toggle("gDisableItemboxes", "No item boxes", false, note = TRACK_LOAD),
-            toggle("gAllThwompsAreMarty", "All Thwomps are Marty", false, note = TRACK_LOAD),
-            toggle("gAllBombKartsChase", "Bomb karts chase you", false, note = TRACK_LOAD),
-            toggle("gGoFish", "Get the trophies!", false, note = TRACK_LOAD,
-                help = "Collect trophies; the racer with the most wins."),
-            count("gNumTrains", "Trains", 2, 19),
-            count("gNumCarriages", "Carriages", 5, 74),
-            toggle("gHasTender", "Train has a tender", true, note = TRACK_LOAD,
-                shownIf = { it.get("gNumCarriages") == 0f }),
-            count("gNumTrucks", "Trucks", 7, 50),
-            count("gNumBuses", "Buses", 7, 50),
-            count("gNumTankerTrucks", "Tanker trucks", 7, 50),
-            count("gNumCars", "Cars", 7, 50),
-            Header("Cheats"),
-            toggle("gEnableMoonJump", "Moon jump", false),
-            toggle("gNoWallColision", "Disable wall collision", false),
-            Option("gMinHeight", "Minimum height", Store.CVAR_FLOAT, Kind.SLIDER, 0f, min = -50f, max = 50f, step = 1f,
-                shownIf = { it.get("gNoWallColision") != 0f }),
-        )),
         Section("Data", listOf(
             Header("Bug reports"),
             toggle("raceDiagnostics", "Race diagnostics", false, store = Store.PREF_BOOL,
@@ -167,19 +172,6 @@ internal object GameSettings {
             },
             Link("Saves", "Back up, import or remove save files.") {
                 it.startActivity(android.content.Intent(it, SavesActivity::class.java))
-                false
-            },
-            Link("Licenses", "Fonts the app ships, and where its art comes from.") {
-                val ofl = runCatching { it.assets.open("licenses/Barlow-OFL.txt").bufferedReader().readText() }.getOrDefault("")
-                android.app.AlertDialog.Builder(it).setTitle("Licenses").setMessage(
-                    "Driver faces, cup symbols and other Mario Kart 64 art are read from your own game data on " +
-                        "this phone; none of it ships with the app. The course cards, icons and " +
-                        "buttons are the app's own. A title picture you choose stays on this phone.\n\n" +
-                        "Title photograph: Kart racing (2006) by KimonBerlin. Converted to WebP and cropped for display.\n" +
-                        "https://www.flickr.com/photos/kimon/256584601/\n" +
-                        "CC BY-SA 2.0: https://creativecommons.org/licenses/by-sa/2.0/\n\n" +
-                        "Barlow fonts: SIL Open Font License 1.1.\n\n$ofl"
-                ).setPositiveButton("OK", null).show()
                 false
             },
         )),
@@ -216,6 +208,23 @@ internal object GameSettings {
             toggle("gDrawObjects", "Draw objects", true),
             toggle("gDrawParticles", "Draw particles", true),
             toggle("gDrawHUD", "Draw HUD", true),
+        )),
+        Section("Credits", listOf(
+            Credit("Spaghetti Kart Tour", "Joseph Luker and the SpaghettiKartTour contributors. An unofficial fan project unaffiliated with Nintendo. Mario Kart 64 is a trademark of Nintendo."),
+            Credit("Android port", "Built on izzy2lost’s SpaghettiKart Android port and HarbourMasters’ SpaghettiKart. Thanks to the upstream maintainers and contributors, including MegaMech, Coco and Kirito."),
+            Credit("Engine and tools", "libultraship by Kenix3 and contributors. Torch by HarbourMasters and contributors."),
+            Credit("Title photograph", "Kart racing (2006) by KimonBerlin. Converted to WebP and cropped for display. Licensed under Creative Commons Attribution-ShareAlike 2.0 Generic."),
+            Credit("Type and interface", "Barlow by the Barlow Project Authors, under the SIL Open Font License 1.1. The project supplied the Tour wordmark. The Android interface draws its own buttons, icons and course cards."),
+            Link("License notices", "Read the bundled notices and photograph source.") { activity ->
+                val files = activity.assets.list("licenses").orEmpty().sorted().map { "licenses/$it" } + TitleArt.PROVENANCE
+                android.app.AlertDialog.Builder(activity, R.style.TourDialog)
+                    .setTitle("License notices").setItems(files.map { it.substringAfterLast('/') }.toTypedArray()) { _, at ->
+                        val notice = activity.assets.open(files[at]).bufferedReader().use { it.readText() }
+                        android.app.AlertDialog.Builder(activity, R.style.TourDialog).setTitle(files[at].substringAfterLast('/'))
+                            .setMessage(notice).setPositiveButton("Done", null).show()
+                    }.setNegativeButton("Back", null).show()
+                false
+            },
         )),
     )
 

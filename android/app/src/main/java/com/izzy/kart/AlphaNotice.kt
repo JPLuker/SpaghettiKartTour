@@ -8,7 +8,8 @@ internal class AlphaNotice(context: Context, version: String = context.getString
     private val prefs = context.getSharedPreferences("public_alpha_notices", Context.MODE_PRIVATE)
     private val key = "acknowledged.$version"
 
-    fun due() = !prefs.getBoolean(key, false)
+    fun due(screen: Int, publicAlpha: Boolean = BuildConfig.PUBLIC_ALPHA) =
+        publicAlpha && screen == TourState.TITLE && !prefs.getBoolean(key, false)
 
     fun dialog(activity: Activity, closed: () -> Unit): AlertDialog {
         val issues = activity.resources.getStringArray(R.array.alpha_known_issues)
