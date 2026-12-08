@@ -50,7 +50,7 @@ class ScreenshotTest {
     private fun state(vararg slots: Pair<Int, Int>) =
         TourState(IntArray(TourState.SLOT_COUNT).apply { slots.forEach { (k, v) -> this[k] = v } })
 
-    private fun save(name: String, view: View, w: Int, h: Int, background: Int = Color.BLACK) {
+    private fun save(name: String, view: View, w: Int, h: Int, background: Int = Color.BLACK, verifyOpaque: Boolean = false) {
         view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
         view.layout(0, 0, w, h)
@@ -58,6 +58,12 @@ class ScreenshotTest {
         val canvas = Canvas(bitmap)
         canvas.drawColor(background)
         view.draw(canvas)
+        if (verifyOpaque) {
+            for (y in listOf(2, h - 3)) {
+                val pixel = bitmap.getPixel(w / 2, y)
+                assertTrue("Placement backdrop did not cover the native frame", Color.red(pixel) < 70 && Color.blue(pixel) > 25)
+            }
+        }
         FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
     }
@@ -137,6 +143,7 @@ class ScreenshotTest {
                     state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.CUP_RACE to 1,
                         TourState.RESULTS_PHASE to phase, TourState.PLACE to place, *standings(place), *more)
                 ui.update(results(S.RESULTS_FINISHING, 2), false)
+                save("07b_final_placement_$label", ui.root, w, h, Color.MAGENTA, verifyOpaque = true)
                 ui.update(results(S.RESULTS_COUNTING, 2), false)
                 save("08_results_counting_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
                 ui.update(results(S.RESULTS_READY, 2), false)

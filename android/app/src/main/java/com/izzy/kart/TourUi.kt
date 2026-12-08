@@ -101,7 +101,6 @@ internal class TourUi(context: Context, private val host: Host) {
     /** Grand Prix results in the app's own layout, over the stock split screens (ResultsView). */
     private val resultsView = ResultsView(context)
     private var resultsNamed = false
-    private var resultsShowing = false
     /** Results only, and only with Race diagnostics on: top-right, clear of Back and Next Race. */
     private val resultsShare = chip(context, "Share Race Log")
     private val resultsOptions = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -372,8 +371,8 @@ internal class TourUi(context: Context, private val host: Host) {
         // until the first countdown light: LAP and TIME wait; Pause stays.
         val stockIntro = race && next.mode == S.GRAND_PRIX && !next.practice && !next.started && next.lights == 0
         val finishing = grandPrixResults && phase == S.RESULTS_FINISHING
-        hud.visibility = visible(race && !stockIntro || finishing)
-        if (race || finishing) hud.set(if (finishing) 4 else next.lap, next.time, next.lapTime,
+        hud.visibility = visible(race && !stockIntro)
+        if (race) hud.set(next.lap, next.time, next.lapTime,
             if (next.mode == S.GRAND_PRIX && !next.practice) next.place else 0)
         updateBanner(next, race)
         unlockToast.allowed = screen != S.RACE && screen != S.PAUSED
@@ -429,15 +428,10 @@ internal class TourUi(context: Context, private val host: Host) {
         // still waiting on the same results (the tap never reached it).
         if (!ready || SystemClock.uptimeMillis() - nextTappedAt > NEXT_REOFFER_MS) nextTappedAt = 0L
 
-        // The app's own results once the game's scoreboard is up; during the
-        // finish camera the race itself stays on screen.
-        val showResults = grandPrixResults && phase in S.RESULTS_COUNTING..S.RESULTS_LOST
-        if (showResults != resultsShowing) {
-            resultsShowing = showResults
-            resultsView.animate().cancel()
-            resultsView.alpha = if (showResults) 0f else 1f
-            if (showResults) resultsView.animate().alpha(1f).setDuration(220L).start()
-        }
+        // One opaque placement screen from the finish through the standings.
+        // The stock scoreboard still runs underneath, but its transitions
+        // must never show through, and Next Race stays behind its ready gate.
+        val showResults = grandPrixResults && phase in S.RESULTS_FINISHING..S.RESULTS_LOST
         if (!grandPrixResults) resultsNamed = false
         if (showResults && !resultsNamed) {
             resultsNamed = true
@@ -475,7 +469,7 @@ internal class TourUi(context: Context, private val host: Host) {
             banner.title = if (next.practice) "Practice Drive" else CourseNames.display(names.getOrElse(0) { "" })
             banner.subtitle = when {
                 next.practice -> "Time Trials · nothing counts"
-                next.mode == S.GRAND_PRIX -> "${names.getOrElse(1) { "" }} · Race ${next.cupRace + 1}".trim(' ', '·')
+                next.mode == S.GRAND_PRIX -> names.getOrElse(1) { "" }
                 next.mode == S.TIME_TRIALS -> "Time Trials"
                 else -> ""
             }

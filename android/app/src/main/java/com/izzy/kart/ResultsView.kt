@@ -29,6 +29,7 @@ internal class ResultsView(context: Context) : View(context) {
     private var standings: List<TourState.Standing> = emptyList()
     private var place = 0
     private var lost = false
+    private var finishing = false
     private var cupRace = 0
     var cup = ""
     var course = ""
@@ -37,11 +38,13 @@ internal class ResultsView(context: Context) : View(context) {
     var actionsHeight = 0
 
     fun show(state: TourState) {
-        val next = state.standings()
+        val nextFinishing = state.resultsPhase == TourState.RESULTS_FINISHING
+        val next = if (nextFinishing) emptyList() else state.standings()
         val nextLost = state.resultsPhase == TourState.RESULTS_LOST
-        if (next.map { it.cupPoints to it.character } != standings.map { it.cupPoints to it.character } ||
+        if (next != standings || nextFinishing != finishing ||
             nextLost != lost || state.place != place || state.cupRace != cupRace) {
             standings = next
+            finishing = nextFinishing
             lost = nextLost
             place = state.place
             cupRace = state.cupRace
@@ -77,6 +80,11 @@ internal class ResultsView(context: Context) : View(context) {
             .filter { !it.isNullOrBlank() }.joinToString("  ·  ")
         kit.label(canvas, where, headLeft, top + kit.dp(16f), kit.dp(if (portrait) 16f else 14f), 0xd9ffffff.toInt())
         top += kit.dp(24f)
+        if (finishing) {
+            kit.label(canvas, "Preparing standings…", headLeft, top + kit.dp(17f),
+                kit.dp(if (portrait) 17f else 15f), Brand.GOLD, kit.textBold)
+            return
+        }
         if (lost) {
             kit.label(canvas, "Finish 4th or better to go on in the cup. No points this race.", headLeft,
                 top + kit.dp(16f), kit.dp(15f), Brand.GOLD, kit.textBold)
