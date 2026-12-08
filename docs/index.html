@@ -173,6 +173,19 @@ header nav{flex:none}
  .road-card{padding:.8rem .9rem .92rem}
  .road-card h3{font-size:1.2rem}
 }
+.social-head{display:flex;gap:.85rem;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:0 0 1.05rem}
+.social-head h2{margin:0;text-align:left}
+.social-feed{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;list-style:none;margin:0;padding:0;text-align:left}
+.social-feed[hidden]{display:none}
+.social-feed li{min-width:0;display:flex}
+.social-post{display:flex;flex:1;min-width:0;flex-direction:column;align-items:stretch;gap:.7rem;border:1px solid #bacdeb;border-top:4px solid #0755bf;border-radius:.65rem;padding:.9rem;background:#fff;box-shadow:0 .25rem 0 #e0e7f4}
+.social-post-meta{display:flex;justify-content:space-between;gap:.3rem .6rem;flex-wrap:wrap;color:#354d70;font-size:.78rem}
+.social-post-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#172a47;line-height:1.45}
+.social-post-images{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.5rem,1fr));gap:.36rem}
+.social-post-images img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#e8effa;border-radius:.3rem}
+.social-post-open{margin-top:auto;align-self:start;padding:.42rem 0;color:#0755bf;font-weight:800}
+.social-message{margin:0;color:#354d70;text-align:left}
+@media(max-width:49rem){.social-feed{grid-template-columns:1fr}.social-head{align-items:flex-start}}
 </style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
@@ -267,6 +280,17 @@ header nav{flex:none}
   <p class="road-note">No public build or release date yet.</p>
  </div>
 </section>
+<section class="social-strip" id="news" aria-labelledby="social-title">
+ <div class="wrap">
+  <div class="social-head">
+   <h2 id="social-title">Latest from Bluesky</h2>
+   <a class="social-link" href="https://bsky.app/profile/spaghettikarttour.bsky.social">View on Bluesky</a>
+  </div>
+  <p class="social-message" id="social-status" role="status" hidden></p>
+  <noscript><p>Open Bluesky to see the latest project posts.</p></noscript>
+  <ol class="social-feed" id="social-posts" aria-label="Latest Spaghetti Kart Tour posts" hidden></ol>
+ </div>
+</section>
 <section id="faq" aria-labelledby="faq-title"><div class="wrap columns"><div class="faq-heading"><h2 id="faq-title">FAQ</h2><img class="faq-racer" src="assets/courses/toad-cutout.webp" alt="" loading="lazy" decoding="async"></div><div class="faq-list"><details><summary>Where can I download it?</summary><p>The first public Android alpha isn’t out yet. The download will be posted here after private playtesting.</p></details>
 <details><summary>Is Spaghetti Kart Tour free?</summary><p>Yes. Spaghetti Kart Tour is completely free to download and play when it launches. You’ll still need a compatible ROM dump from your own legally acquired copy of Mario Kart 64.</p></details>
 <details><summary>What do I need to play?</summary><p>An Android phone and a compatible ROM dump from your own legally acquired copy of Mario Kart 64. The current build supports the USA <code>.z64</code> dump. No ROM is included.</p></details>
@@ -278,11 +302,6 @@ header nav{flex:none}
 <details><summary>Is it Mario Kart Tour?</summary><p>No. It’s a separate, unofficial fan project based on Mario Kart 64. Mario Kart Tour is an inspiration for the touch controls.</p></details>
 <details><summary>Can I race friends online?</summary><p>Not at launch. The first release focuses on single-player racing.</p></details>
 <details><summary>Is there an iPhone version?</summary><p>There’s no iPhone version announced. The project is focused on Android.</p></details></div></div></section>
-<section class="social-strip" aria-labelledby="social-title">
- <div class="wrap"><h2 id="social-title">Follow Spaghetti Kart Tour</h2>
-  <a class="social-link" href="https://bsky.app/profile/spaghettikarttour.bsky.social">Follow on Bluesky</a>
- </div>
-</section>
 </main>
 <footer class="site-footer"><div class="wrap"><p>Unofficial fan project. Not affiliated with Nintendo. Scene and course artwork: Nintendo, via the <a class="art-credit" href="https://www.mariowiki.com/Gallery:Mario_Kart_64#Scenes">Super Mario Wiki gallery</a>.</p></div></footer>
 <script>
@@ -325,6 +344,100 @@ header nav{flex:none}
  addEventListener("pageshow", queue);
  addEventListener("load", queue);
  sync();
+})();
+</script>
+<script>
+(() => {
+ const section = document.getElementById("news");
+ const list = document.getElementById("social-posts");
+ const status = document.getElementById("social-status");
+ const account = "spaghettikarttour.bsky.social";
+ const base = "https://bsky.app/profile/" + account;
+ const endpoint = new URL("https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed");
+ endpoint.search = new URLSearchParams({actor: account, filter: "posts_no_replies", limit: "10"});
+ const label = (message) => { status.hidden = false; status.textContent = message; };
+ const node = (tag, className, text) => {
+   const el = document.createElement(tag);
+   if (className) el.className = className;
+   if (text) el.textContent = text;
+   return el;
+ };
+ const dateFormat = new Intl.DateTimeFormat("en", {year:"numeric", month:"short", day:"numeric"});
+ async function loadPosts() {
+   label("Loading the latest Bluesky posts…");
+   const timeout = new AbortController();
+   const timer = window.setTimeout(() => timeout.abort(), 6500);
+   try {
+     const response = await fetch(endpoint, {signal:timeout.signal, credentials:"omit", referrerPolicy:"no-referrer"});
+     if (!response.ok) throw Error("Feed unavailable");
+     const data = await response.json();
+     if (!Array.isArray(data.feed)) throw Error("Invalid feed");
+     const seen = new Set();
+     for (const entry of data.feed) {
+       const post = entry?.post;
+       const record = post?.record;
+       if (String(post?.author?.handle).toLowerCase() !== account || record?.reply ||
+           typeof record?.text !== "string" || typeof post?.uri !== "string") continue;
+       const match = /^at:\/\/[^/]+\/app\.bsky\.feed\.post\/([A-Za-z0-9_.~:-]+)$/.exec(post.uri);
+       if (!match || seen.has(match[1])) continue;
+       seen.add(match[1]);
+       const item = node("li");
+       const card = node("article","social-post");
+       const meta = node("div","social-post-meta");
+       meta.append(node("strong",null,"Spaghetti Kart Tour"));
+       const date = new Date(record.createdAt);
+       if (Number.isFinite(date.getTime())) {
+         const time = node("time",null,dateFormat.format(date));
+         time.dateTime = date.toISOString();
+         meta.append(time);
+       }
+       card.append(meta, node("p","social-post-body",record.text));
+       const embed = post.embed?.media ?? post.embed;
+       if (Array.isArray(embed?.images)) {
+         const gallery = node("div","social-post-images");
+         for (const image of embed.images.slice(0,4)) {
+           if (typeof image.thumb !== "string" || !image.thumb.startsWith("https://cdn.bsky.app/")) continue;
+           const preview = node("img");
+           preview.src = image.thumb;
+           preview.alt = typeof image.alt === "string" ? image.alt : "";
+           preview.loading = "lazy";
+           preview.referrerPolicy = "no-referrer";
+           gallery.append(preview);
+         }
+         if (gallery.childElementCount) card.append(gallery);
+       }
+       const link = node("a","social-post-open","Open post");
+       link.href = base + "/post/" + encodeURIComponent(match[1]);
+       link.setAttribute("aria-label", Number.isFinite(date.getTime()) ?
+         "Open Bluesky post from " + dateFormat.format(date) : "Open post on Bluesky");
+       card.append(link);
+       item.append(card);
+       list.append(item);
+       if (list.childElementCount === 3) break;
+     }
+     if (!list.childElementCount) {
+       label("No recent project posts to show yet.");
+       return;
+     }
+     list.hidden = false;
+     status.hidden = true;
+   } catch {
+     label("The feed couldn’t load. You can still open the project profile on Bluesky.");
+   } finally {
+     window.clearTimeout(timer);
+   }
+ }
+ if ("IntersectionObserver" in window) {
+   const observer = new IntersectionObserver((entries) => {
+     if (entries.some(entry => entry.isIntersecting)) {
+       observer.disconnect();
+       void loadPosts();
+     }
+   }, {rootMargin:"350px"});
+   observer.observe(section);
+ } else {
+   void loadPosts();
+ }
 })();
 </script>
 </body>
