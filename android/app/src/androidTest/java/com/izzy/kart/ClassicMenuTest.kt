@@ -215,7 +215,7 @@ class ClassicMenuTest {
             assertTrue(MenuPictures.HOLD_MS in 2000L..3000L)
             for ((w, h) in listOf(540 to 1200, 1200 to 540)) {
                 var time = 1000L
-                val view = ClassicMenuView(context, host) { time }
+                val view = ClassicMenuView(context, host, now = { time })
                 fun show(cup: Int, names: Array<String>) {
                     view.show(state(TourState.SCREEN to S.COURSE_MENU,
                         TourState.MODE to S.GRAND_PRIX, TourState.CUP_COUNT to 2,
