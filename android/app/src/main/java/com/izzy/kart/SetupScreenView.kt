@@ -156,7 +156,7 @@ internal class SetupScreenView(context: Context) : LinearLayout(context) {
     /** The wordmark over the website's gold wash and blue checkered band. */
     private inner class BrandHeader : View(context) {
         override fun onDraw(canvas: Canvas) {
-            Brand.backdrop(canvas, width, height)
+            Brand.menuFallback(canvas, width, height)
             val markW = minOf(width * 0.72f, dp(320).toFloat())
             val band = dp(16).toFloat()
             val markTop = ((height - band * 2.5f - Brand.wordmarkHeight(markW)) / 2f).coerceAtLeast(dp(12).toFloat())

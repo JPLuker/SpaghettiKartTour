@@ -29,7 +29,8 @@ internal class ResultsView(context: Context) : View(context) {
     private var standings: List<TourState.Standing> = emptyList()
     private var place = 0
     private var lost = false
-    private var finishing = false
+    private var settled = false
+    private var revealedAt = 0L
     private var cupRace = 0
     var cup = ""
     var course = ""
@@ -38,23 +39,30 @@ internal class ResultsView(context: Context) : View(context) {
     var actionsHeight = 0
 
     fun show(state: TourState) {
-        val nextFinishing = state.resultsPhase == TourState.RESULTS_FINISHING
-        val next = if (nextFinishing) emptyList() else state.standings()
-        val nextLost = state.resultsPhase == TourState.RESULTS_LOST
-        if (next != standings || nextFinishing != finishing ||
-            nextLost != lost || state.place != place || state.cupRace != cupRace) {
-            standings = next
-            finishing = nextFinishing
-            lost = nextLost
-            place = state.place
-            cupRace = state.cupRace
-            invalidate()
+        if (place == 0 && state.place in 1..8) place = state.place
+        cupRace = state.cupRace
+        lost = state.resultsPhase == TourState.RESULTS_LOST
+        val rows = state.standings()
+        val valid = rows.count { it.human } == 1 && rows.map { it.character }.distinct().size == 8
+        if (valid && !settled) {
+            standings = rows
+            if (state.resultsPhase in listOf(TourState.RESULTS_READY, TourState.RESULTS_ADVANCING) && rows.any { it.cupPoints > 0 }) {
+                settled = true
+                revealedAt = android.os.SystemClock.uptimeMillis()
+            }
         }
+        invalidate()
+    }
+
+    fun leave() {
+        place = 0
+        standings = emptyList()
+        settled = false
     }
 
     /** The cup standings' order: most points first; ties keep this race's order. */
     internal fun cupOrder(): List<TourState.Standing> =
-        standings.withIndex().sortedWith(compareByDescending<IndexedValue<TourState.Standing>> { it.value.cupPoints }
+        if (!settled) emptyList() else standings.withIndex().sortedWith(compareByDescending<IndexedValue<TourState.Standing>> { it.value.cupPoints }
             .thenBy { it.index }).map { it.value }
 
     internal val placementTitle: String
@@ -79,11 +87,6 @@ internal class ResultsView(context: Context) : View(context) {
             .filter { !it.isNullOrBlank() }.joinToString("  ·  ")
         kit.label(canvas, where, headLeft, top + kit.dp(16f), kit.dp(if (portrait) 16f else 14f), 0xd9ffffff.toInt())
         top += kit.dp(24f)
-        if (finishing) {
-            kit.label(canvas, "Preparing standings…", headLeft, top + kit.dp(17f),
-                kit.dp(if (portrait) 17f else 15f), Brand.GOLD, kit.textBold)
-            return
-        }
         if (lost) {
             kit.label(canvas, "Finish 4th or better to go on in the cup. No points this race.", headLeft,
                 top + kit.dp(16f), kit.dp(15f), Brand.GOLD, kit.textBold)
@@ -99,12 +102,22 @@ internal class ResultsView(context: Context) : View(context) {
         } else if (portrait) {
             val mid = top + (bottom - top) / 2
             list(canvas, RectF(left, top, right, mid - gap / 2), "This race", standings, race = true)
-            list(canvas, RectF(left, mid + gap / 2, right, bottom), "Cup standings", cupOrder(), race = false)
+            cupList(canvas, RectF(left, mid + gap / 2, right, bottom))
         } else {
             val mid = left + (right - left) / 2
             list(canvas, RectF(left, top, mid - gap / 2, bottom), "This race", standings, race = true)
-            list(canvas, RectF(mid + gap / 2, top, right, bottom), "Cup standings", cupOrder(), race = false)
+            cupList(canvas, RectF(mid + gap / 2, top, right, bottom))
         }
+    }
+
+    private fun cupList(canvas: Canvas, box: RectF) {
+        if (!settled) return
+        val elapsed = android.os.SystemClock.uptimeMillis() - revealedAt
+        val alpha = (255 * elapsed / 220).coerceIn(0L, 255L).toInt()
+        val layer = canvas.saveLayerAlpha(box, alpha)
+        list(canvas, box, "Cup standings", cupOrder(), race = false)
+        canvas.restoreToCount(layer)
+        if (alpha < 255) postInvalidateOnAnimation()
     }
 
     /** One glass panel: a title, then eight rows, the player's row picked out in gold. */

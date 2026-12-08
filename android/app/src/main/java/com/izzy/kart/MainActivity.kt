@@ -113,32 +113,6 @@ class MainActivity : SDLActivity() {
         showPrompts()
     }
 
-    // ---- The title's cover picture (TitleArt) -------------------------------------
-
-    /** Settings › Display › Title picture: Android's own picker, images only. */
-    internal fun chooseTitlePicture() {
-        val pick = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
-            .addCategory(android.content.Intent.CATEGORY_OPENABLE)
-            .setType("image/*")
-        runCatching { startActivityForResult(pick, PICK_TITLE_PICTURE) }
-    }
-
-    // SDLActivity is a plain Activity: no activity-result API, so the classic callback.
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: android.content.Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != PICK_TITLE_PICTURE || resultCode != RESULT_OK) return
-        val uri = data?.data ?: return
-        val app = applicationContext
-        kotlin.concurrent.thread(name = "title-picture") {
-            val ok = runCatching { contentResolver.openInputStream(uri)?.let { TitleArt.save(app, it) } ?: false }
-                .getOrDefault(false)
-            runOnUiThread {
-                android.widget.Toast.makeText(this, if (ok) "Title picture set" else "That picture couldn't be used",
-                    android.widget.Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
     // ---- After setup: the tutorial offer and tester updates (StartupPrompts) ----
 
     private val prompts by lazy { StartupPrompts(PrefsPromptStore(getSharedPreferences("com.izzy.kart.prefs", MODE_PRIVATE))) }
@@ -405,7 +379,6 @@ class MainActivity : SDLActivity() {
     }
 
     companion object {
-        private const val PICK_TITLE_PICTURE = 0x7171
         /** A screen is still this long before a prompt may come up on it. */
         const val PROMPT_SETTLE_MS = 700L
     }

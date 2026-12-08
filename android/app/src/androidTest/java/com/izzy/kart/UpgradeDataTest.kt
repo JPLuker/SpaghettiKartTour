@@ -159,9 +159,9 @@ class UpgradeDataTest {
                 view.draw(android.graphics.Canvas(bitmap))
                 bitmap.recycle()
                 if (s.screen == TourState.TITLE) {
-                    assertTrue("the title draws the player's own picture", view.shownTitlePicture)
-                    assertEquals("and it is that picture, not an old still", titleColor,
-                        TitleArt.cover(context)!!.getPixel(320, 240))
+                    assertEquals(BuildConfig.PRIVATE_TITLE, view.shownTitlePicture)
+                    assertTrue("legacy copy retained", titlePicture.exists())
+                    assertTrue("legacy copy no longer drives the title", TitleArt.cover(context)?.getPixel(320, 240) != titleColor)
                 }
                 if (s.screen == TourState.COURSE_MENU) {
                     assertEquals("the cup picker draws the course card", "Luigi Raceway", view.shownPreview)

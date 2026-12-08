@@ -71,3 +71,7 @@ Support friends in different households as part of SpaghettiKartTour. The target
 ## Race modifiers
 
 The [Android modifier inventory](ANDROID_RACE_MODIFIERS.md) records the current CPU, engine-class, track and item behaviours, handling of saved settings, and possible future modes.
+
+### Post-alpha 200cc investigation
+
+The existing custom-CC calculation interpolates player kart parameters in `src/spawn_players.c` and CPU targets in `src/code_80005FD0.c`. A 200cc prototype would need touch braking and steering tests, CPU pacing and a sweep of the stock tracks. Design separate record and achievement eligibility before offering it. Stock classes and Mirror retain their current rules and unlocks.

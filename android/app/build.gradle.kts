@@ -1,5 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
+import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
@@ -41,6 +42,17 @@ tasks.named("preBuild") { dependsOn(stageTorchAssets) }
 fun tourSetting(property: String, env: String): String =
     (providers.gradleProperty(property).orNull ?: System.getenv(env) ?: "").trim()
 
+// The asset is provided only to the private build job, outside the checkout.
+val privateTitleDirectory = System.getenv("TOUR_PRIVATE_TITLE_DIR")?.takeIf { it.isNotBlank() }?.let { file(it) }
+privateTitleDirectory?.let { dir ->
+    require(tourSetting("testerFeed", "TOUR_TESTER_FEED") == "true" && tourSetting("publicAlpha", "TOUR_PUBLIC_ALPHA") != "true")
+    require(System.getenv("GITHUB_ACTIONS") != "true" || System.getenv("GITHUB_REPOSITORY") == "JPLuker/SpaghettiKartTour-TesterFeed")
+    val cover = dir.resolve("tester-title/cover.jpg")
+    require(dir.walkTopDown().filter { it.isFile }.toList() == listOf(cover))
+    val digest = MessageDigest.getInstance("SHA-256").digest(cover.readBytes()).joinToString("") { "%02x".format(it) }
+    require(digest == "4065ef3268c938777a7c14ae17fbb36c5685fb5f6bb826b2ad9a42ea2f73c6fc") { "Unexpected private cover" }
+}
+
 android {
     namespace = "com.izzy.kart"
     compileSdk = 36
@@ -69,6 +81,7 @@ android {
         // only in a tester build (-PtesterFeed=true). Every other build leaves
         // them empty, and Settings > Check for updates says updates aren't set up.
         val publicAlpha = tourSetting("publicAlpha", "TOUR_PUBLIC_ALPHA") == "true"
+        buildConfigField("boolean", "PRIVATE_TITLE", (privateTitleDirectory != null).toString())
         val privateTester = tourSetting("testerFeed", "TOUR_TESTER_FEED") == "true"
         require(!(publicAlpha && privateTester)) { "Choose a public alpha or a private tester build." }
         buildConfigField("boolean", "PUBLIC_ALPHA", publicAlpha.toString())
@@ -161,6 +174,7 @@ android {
 
     sourceSets.named("main") {
         assets.srcDir(stagedTorchAssets)
+        privateTitleDirectory?.let { assets.srcDir(it) }
     }
 
     compileOptions {

@@ -35,10 +35,9 @@ internal object CourseCards {
     private val path = Path()
 
     /**
-     * Draws [course]'s card filling [box] at [alpha] (0..255), named with
-     * [cupName] (the game's own cup name; empty to leave the cup line out).
+     * Draws [course]'s card filling [box] at [alpha] (0..255), with the course title.
      */
-    fun draw(canvas: Canvas, kit: UiKit, box: RectF, course: String, cupName: String,
+    fun draw(canvas: Canvas, kit: UiKit, box: RectF, course: String,
              alpha: Int = 255, preview: Bitmap? = null) {
         if (box.width() < 2f || box.height() < 2f) return
         val (cup, race) = place(course)
@@ -96,14 +95,6 @@ internal object CourseCards {
         val nameSize = fitSize(kit, CourseNames.display(course), box.width() - pad * 2, box.height() * 0.2f)
         val nameBase = box.bottom - band * 1.6f - box.height() * 0.08f
         kit.label(canvas, CourseNames.display(course), box.left + pad, nameBase, nameSize, Color.WHITE, kit.display)
-        val line = when {
-            cupName.isNotEmpty() && race >= 0 -> "${cupName.uppercase()}  ·  RACE ${race + 1}"
-            cupName.isNotEmpty() -> cupName.uppercase()
-            else -> ""
-        }
-        if (line.isNotEmpty()) {
-            kit.label(canvas, line, box.left + pad, nameBase - nameSize * 1.05f, nameSize * 0.42f, Brand.GOLD, kit.textBold)
-        }
         canvas.restoreToCount(layer)
     }
 

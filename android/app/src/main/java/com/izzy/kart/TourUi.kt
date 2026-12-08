@@ -432,7 +432,10 @@ internal class TourUi(context: Context, private val host: Host) {
         // The stock scoreboard still runs underneath, but its transitions
         // must never show through, and Next Race stays behind its ready gate.
         val showResults = grandPrixResults && phase in S.RESULTS_FINISHING..S.RESULTS_LOST
-        if (!grandPrixResults) resultsNamed = false
+        if (!grandPrixResults && resultsNamed) {
+            resultsNamed = false
+            resultsView.leave()
+        }
         if (showResults && !resultsNamed) {
             resultsNamed = true
             val names = runCatching { host.names(2) }.getOrDefault(emptyArray())
@@ -547,12 +550,10 @@ internal class TourUi(context: Context, private val host: Host) {
     }
 
     private fun confirmLostQuit() {
-        AlertDialog.Builder(root.context).setTitle("Quit this cup?")
-            .setMessage("You'll go back to Game Select and this cup's points are lost. Trophies, records and ghosts " +
-                "already saved stay saved.")
-            .setPositiveButton("Quit Cup") { _, _ -> host.goal(S.GOAL_RESULT_OPTION, S.RESULT_QUIT) }
-            .setNegativeButton("Keep playing", null)
-            .show()
+        quitDialog("Quit this cup?",
+            "You'll go back to Game Select and lose this cup's points. Saved trophies, records and ghosts stay saved.", "Quit Cup") {
+            host.goal(S.GOAL_RESULT_OPTION, S.RESULT_QUIT)
+        }
     }
 
     /**
@@ -577,10 +578,36 @@ internal class TourUi(context: Context, private val host: Host) {
     }
 
     private fun confirmQuit(title: String, message: String) {
-        AlertDialog.Builder(root.context).setTitle(title).setMessage(message)
-            .setPositiveButton(if (state.mode == S.GRAND_PRIX) "Quit Cup" else "Quit") { _, _ -> host.goal(S.GOAL_QUIT, 0) }
+        quitDialog(title, message, if (state.mode == S.GRAND_PRIX) "Quit Cup" else "Quit") { host.goal(S.GOAL_QUIT, 0) }
+    }
+
+    private var quitPrompt: AlertDialog? = null
+    private fun quitDialog(title: String, message: String, action: String, confirm: () -> Unit) {
+        if (quitPrompt?.isShowing == true) return
+        val dialog = AlertDialog.Builder(root.context, R.style.TourDialog).setTitle(title).setMessage(message)
             .setNegativeButton("Keep playing", null)
-            .show()
+            .setPositiveButton(action, null).create()
+        quitPrompt = dialog
+        dialog.setOnDismissListener { quitPrompt = null }
+        dialog.show()
+        dialog.findViewById<android.widget.TextView>(android.R.id.message)?.apply {
+            typeface = kit.text
+            textSize = 18f
+            setTextColor(android.graphics.Color.WHITE)
+        }
+        for (which in listOf(AlertDialog.BUTTON_NEGATIVE, AlertDialog.BUTTON_POSITIVE)) {
+            dialog.getButton(which).apply {
+                typeface = kit.display
+                textSize = 18f
+                setTextColor(Brand.GOLD)
+                minHeight = dp(48)
+            }
+        }
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            it.isEnabled = false
+            dialog.dismiss()
+            confirm()
+        }
     }
 
     private fun chip(context: Context, label: String) = Button(context).apply {
@@ -591,7 +618,7 @@ internal class TourUi(context: Context, private val host: Host) {
         minHeight = dp(48)
         minimumHeight = dp(48)
         setPadding(dp(18), 0, dp(18), 0)
-        setTextColor(Color.WHITE)
+        setTextColor(android.graphics.Color.WHITE)
         background = GradientDrawable().apply {
             cornerRadius = dp(24).toFloat()
             setColor(0xd9111b3a.toInt())

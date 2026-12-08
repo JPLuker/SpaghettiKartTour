@@ -111,7 +111,6 @@ class MenuFallbackTest {
             return f
         }
         try {
-            assertNull("no title picture chosen here", TitleArt.load(context))
             val before = listOf(stale("scenes3", "luigiraceway_l.webp"), stale("scenes4", "bowserscastle_l.webp"))
                 .associateWith { it.readBytes().contentHashCode() }
             InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -123,8 +122,8 @@ class MenuFallbackTest {
                     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     view.show(state(TourState.SCREEN to S.TITLE), emptyArray(), emptyArray(), Rect())
                     view.draw(Canvas(bitmap))
-                    assertTrue("the packaged racing photograph", view.shownTitlePicture)
-                    assertTrue("full-bleed photograph", view.shownCoverPlan!!.dst.contentEquals(
+                    assertEquals(BuildConfig.PRIVATE_TITLE, view.shownTitlePicture)
+                    if (BuildConfig.PRIVATE_TITLE) assertTrue("full-bleed private title", view.shownCoverPlan!!.dst.contentEquals(
                         floatArrayOf(0f, 0f, width.toFloat(), height.toFloat())))
                     for ((cup, tracks) in listOf(0 to arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach",
                             "Kalimari Desert"), 3 to arrayOf("D.K.'s Jungle Parkway", "Yoshi Valley", "Banshee Boardwalk",

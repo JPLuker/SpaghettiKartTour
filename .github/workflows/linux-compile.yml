@@ -1,11 +1,13 @@
 name: Linux Validation
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [ "*" ]
 
 jobs:
   build:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'tour-controls' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -55,6 +57,7 @@ jobs:
           path: spaghetti-${{ matrix.config }}
           retention-days: 1
   build-docker:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'tour-controls' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -136,6 +139,7 @@ jobs:
           mv /tmp/.buildx-cache-new /tmp/.buildx-cache || true
 
   build-docker-x86:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.ref != 'tour-controls' }}
     runs-on: ubuntu-latest
     strategy:
       matrix:

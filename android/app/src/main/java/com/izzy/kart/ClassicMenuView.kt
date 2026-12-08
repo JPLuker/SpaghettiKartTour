@@ -263,13 +263,13 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
 
     /** The opening's branded screen with what is loading under the mark; takes no taps. */
     private fun loadingCover(canvas: Canvas, what: String) {
-        Brand.backdrop(canvas, width, height)
+        Brand.menuFallback(canvas, width, height)
         val markW = minOf(width * 0.82f, height * 1.1f)
         val markTop = height * 0.36f - Brand.wordmarkHeight(markW) / 2f
         val markH = Brand.wordmark(resources, canvas, width / 2f, markTop, markW)
         Brand.checkerBand(canvas, markTop + markH + markW * 0.06f, markW * 0.07f, width)
-        kit.label(canvas, what, width / 2f, markTop + markH + markW * 0.2f, dp(22f), Brand.INK, kit.display, Paint.Align.CENTER)
-        kit.label(canvas, "Loading…", width / 2f, markTop + markH + markW * 0.2f + dp(30f), dp(16f), 0xcc15294a.toInt(),
+        kit.label(canvas, what, width / 2f, markTop + markH + markW * 0.2f, dp(22f), Color.WHITE, kit.display, Paint.Align.CENTER)
+        kit.label(canvas, "Loading…", width / 2f, markTop + markH + markW * 0.2f + dp(30f), dp(16f), Brand.GOLD,
             kit.textBold, Paint.Align.CENTER)
     }
 
@@ -279,13 +279,13 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
 
     /** Our opening mark in place of the startup logos, with credits kept apart from it. */
     private fun intro(canvas: Canvas) {
-        Brand.backdrop(canvas, width, height)
+        Brand.menuFallback(canvas, width, height)
         val markW = minOf(width * 0.82f, height * 1.1f)
         val markTop = height * 0.36f - Brand.wordmarkHeight(markW) / 2f
         val markH = Brand.wordmark(resources, canvas, width / 2f, markTop, markW)
         Brand.checkerBand(canvas, markTop + markH + markW * 0.06f, markW * 0.07f, width)
         val credit = minOf(width, height) / 38f
-        Brand.credits(canvas, width / 2f, height - insets.bottom - credit * 4.6f, credit)
+        Brand.credits(canvas, width / 2f, height - insets.bottom - credit * 4.6f, credit, Color.WHITE)
         if (loading) {
             kit.label(canvas, "Loading…", width / 2f, markTop + markH + markW * 0.2f, dp(16f), 0xccffffff.toInt(),
                 kit.textBold, Paint.Align.CENTER)
@@ -431,7 +431,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         // The menus' own background, never course scenery: after a race (won,
         // lost or quit) this is the first screen, and a scene here read as
         // the race left on screen.
-        Brand.menuFallback(canvas, width, height)
+        if (pickedMode == S.GRAND_PRIX) racingFlag(canvas) else Brand.menuFallback(canvas, width, height)
         val area = controlArea()
         chrome(canvas, settings = pickedMode >= 0) {
             if (pickedMode >= 0) { pickedMode = -1; invalidate() } else host.press(S.B)
@@ -501,9 +501,48 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
                     // list for a frame or two before driver select.
                     host.goal(S.GOAL_START, mode * 16 + index)
                 }
+                if (mode == S.GRAND_PRIX) {
+                    val r = minOf(rowH * .29f, area.width() * .075f)
+                    val cx = area.left + rowH * .22f + r * 1.25f
+                    val cy = y + rowH * .5f
+                    shade.color = Brand.NAVY
+                    canvas.drawCircle(cx, cy, r, shade)
+                    kit.label(canvas, if (name == "MIRROR") "↔" else name.removeSuffix("CC"), cx,
+                        cy + r * .32f, r * .90f, Brand.GOLD, kit.display, Paint.Align.CENTER, shadow = false)
+                }
                 y += rowH + rowGap
             }
         }
+    }
+
+    private fun racingFlag(canvas: Canvas) {
+        canvas.drawColor(Brand.NAVY)
+        val animated = android.provider.Settings.Global.getFloat(context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        val phase = if (animated) (now() % 12000L) * (2.0 * Math.PI / 12000.0) else 0.0
+        val cell = minOf(width, height) / 7f
+        if (cell <= 0f) return
+        val path = android.graphics.Path()
+        val paint = shade
+        paint.shader = null
+        paint.style = Paint.Style.FILL
+        paint.color = 0xff203458.toInt()
+        fun offset(x: Float) = (kotlin.math.sin(x / (cell * 2.4) + phase) * cell * .25).toFloat()
+        for (row in -1..(height / cell).toInt() + 1) for (col in 0..(width / cell).toInt()) {
+            if (((row + col) and 1) != 0) continue
+            val x = col * cell
+            val y = row * cell
+            val a = offset(x)
+            val b = offset(x + cell)
+            path.reset()
+            path.moveTo(x, y + a)
+            path.lineTo(x + cell, y + b)
+            path.lineTo(x + cell, y + cell + b)
+            path.lineTo(x, y + cell + a)
+            path.close()
+            canvas.drawPath(path, paint)
+        }
+        if (animated) postInvalidateDelayed(48L)
     }
 
     /** A greyed mode button with a gold COMING SOON tag on its top edge, and no tap target. */
@@ -527,7 +566,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
 
     /** Driver select: the eight drivers from the player's game, then Go. */
     private fun driverSelect(canvas: Canvas) {
-        Brand.menuFallback(canvas, width, height)
+        racingFlag(canvas)
         chrome(canvas) { host.press(S.B) }
         val area = controlArea()
         val chosen = state.gridCursor
@@ -732,9 +771,9 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         canvas.save()
         canvas.clipPath(clip)
         if (course != null) {
-            CourseCards.draw(canvas, kit, band, course, cupName, preview = coursePreview(course))
+            CourseCards.draw(canvas, kit, band, course, preview = coursePreview(course))
             if (next != null && fade > 0f) {
-                CourseCards.draw(canvas, kit, band, next, cupName, (fade * 255).toInt(), coursePreview(next))
+                CourseCards.draw(canvas, kit, band, next, (fade * 255).toInt(), coursePreview(next))
             }
         } else {
             canvas.translate(band.left, band.top)

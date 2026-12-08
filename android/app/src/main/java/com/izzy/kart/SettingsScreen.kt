@@ -153,8 +153,8 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
         tabs.removeAllViews()
         val flow = FlowRow(activity, dp(8), dp(8))
         GameSettings.sections.forEachIndexed { index, s ->
-            val title = if (s.title == "Advanced" && gameRunning && GameSettings.modifiedRules(::read).isNotEmpty())
-                "Advanced · saved rules" else s.title
+            val title = if (s.title == "Data" && gameRunning && GameSettings.modifiedRules(::read).isNotEmpty())
+                "Data · saved settings" else s.title
             val tab = chip(title, selected = index == section)
             tab.contentDescription = "$title settings" + if (index == section) ", selected" else ""
             tab.setOnClickListener { showSection(index) }
@@ -173,30 +173,40 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
 
     private fun buildSection() {
         list.removeAllViews()
+        if (GameSettings.sections[section].title == "Credits") {
+            list.addView(object : View(activity) {
+                override fun onDraw(canvas: android.graphics.Canvas) {
+                    val w = minOf(width * .82f, dp(270).toFloat())
+                    Brand.wordmark(resources, canvas, width / 2f, (height - Brand.wordmarkHeight(w)) / 2f, w)
+                }
+            }.apply { contentDescription = "Spaghetti Kart Tour" }, LinearLayout.LayoutParams(-1, dp(90)))
+        }
         for (entry in GameSettings.sections[section].entries) {
             when (entry) {
                 is GameSettings.Option -> if (entry.shownIf?.invoke(reader) != false) list.addView(row(entry))
-                is GameSettings.Credit -> list.addView(card().apply {
+                is GameSettings.Credit -> list.addView(LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(10), dp(12), dp(10), dp(8))
                     addView(text(entry.name, 22f, HEADING).apply { typeface = kit.display })
                     addView(text(entry.detail, 17f, HELP).apply { setPadding(0, dp(6), 0, 0) })
                 })
-                is GameSettings.Link -> list.addView(link(entry))
-                is GameSettings.Header -> list.addView(text(entry.label.uppercase(), 17f, HEADING).apply {
+                is GameSettings.Link -> if (entry.label !in setOf("Tester access", "Check for updates") || BuildConfig.TESTER_FEED_URL.isNotBlank()) list.addView(link(entry))
+                is GameSettings.Header -> if (entry.label != "Tester updates" || BuildConfig.TESTER_FEED_URL.isNotBlank()) list.addView(text(entry.label.uppercase(), 17f, HEADING).apply {
                     typeface = kit.display
                     letterSpacing = 0.06f
                     setPadding(dp(4), dp(20), 0, dp(8))
                 })
             }
         }
-        if (GameSettings.sections[section].title == "Advanced" && gameRunning) {
+        if (GameSettings.sections[section].title == "Data" && gameRunning) {
             val active = GameSettings.modifiedRules(::read)
             if (active.isNotEmpty()) {
-                list.addView(text("Saved race modifiers", 22f, HEADING).apply { typeface = kit.display }, 0)
+                list.addView(text("Saved port settings", 22f, HEADING).apply { typeface = kit.display }, 0)
                 active.forEachIndexed { index, option ->
                     val value = read(option)
                     val label = if (option.kind == Kind.TOGGLE) (if (value != 0f) "On" else "Off") else format(option, value)
                     list.addView(link(GameSettings.Link("${option.label} · $label",
-                        "Restore this saved modifier to its original value.") {
+                        "Restore this saved setting to its original value.") {
                         write(option, option.default)
                         buildSection()
                         false
@@ -306,7 +316,8 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
                 texts(card, option, null)
                 val current = read(option).toInt()
                 val choices = if (option.choices.any { it.first == current }) option.choices
-                    else option.choices + (current to "Current ($current)")
+                    else option.choices + (current to if (option.key == "soundMode" && current == 2)
+                        "Legacy Surround (stereo-encoded)" else "Current ($current)")
                 // The choices wrap onto as many rows as they need: none runs off the edge.
                 val chips = FlowRow(activity, dp(8), dp(8))
                 choices.forEach { (value, label) ->

@@ -388,8 +388,8 @@ class ScreenshotTest {
             val framed = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
             val fallback = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
             val kit = UiKit.get(context)
-            CourseCards.draw(android.graphics.Canvas(framed), kit, box, "moo moo farm", "Mushroom Cup", preview = preview)
-            CourseCards.draw(android.graphics.Canvas(fallback), kit, box, "moo moo farm", "Mushroom Cup")
+            CourseCards.draw(android.graphics.Canvas(framed), kit, box, "moo moo farm", preview = preview)
+            CourseCards.draw(android.graphics.Canvas(fallback), kit, box, "moo moo farm")
             assertEquals(Color.GREEN, framed.getPixel(160, 12))
             assertTrue(fallback.getPixel(160, 12) != Color.GREEN)
         }

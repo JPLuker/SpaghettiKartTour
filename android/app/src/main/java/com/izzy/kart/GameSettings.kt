@@ -89,7 +89,42 @@ internal object GameSettings {
                 shownIf = { it.get("gNoWallColision") != 0f }),
     )
 
-    fun modifiedRules(read: (Option) -> Float) = deferred.filter { read(it) != it.default }
+    // These unsupported port switches are read only to surface an existing override for recovery.
+    val retired = listOf(
+            toggle("gVsyncEnabled", "V-Sync", true),
+            Option("gTextureFilter", "Texture filter", Store.CVAR_INT, Kind.CHOICE, 0f, note = RESTART,
+                choices = listOf(0 to "Three-point", 1 to "Linear", 2 to "None")),
+            toggle("gDisableLod", "No level of detail (LOD)", false, help = "Always draw full-detail models."),
+            toggle("gNoCulling", "Disable culling", false, help = "Draws everything, even off-screen. Costs performance."),
+            Option("gFarFrustrum", "Far draw distance", Store.CVAR_FLOAT, Kind.SLIDER, 10000f,
+                min = 0f, max = 10000f, step = 100f, shownIf = { it.get("gNoCulling") != 0f }),
+            toggle("gFixVisuals", "Fix visuals", false, help = "Fixes the second-to-last lamp glow in Banshee Boardwalk."),
+            toggle("gBetterResultPortraits", "Wide result portraits", false,
+                help = "Spaces the results-screen portraits for wide screens."),
+            toggle("inputTrace", "Log race input", false, store = Store.PREF_BOOL,
+                help = "Writes what the game receives from touch (accelerate, brake, drift, stick) to logcat, " +
+                    "tag TourInput, for bug reports."),
+            toggle("gEnableDebugMode", "Debug mode", false),
+            toggle("gRenderCollisionMesh", "Show collision mesh", false),
+            toggle("gModifyInterpolationTargetFPS", "Override interpolation target", false),
+            Option("gInterpolationTargetFPS", "Interpolation target", Store.CVAR_INT, Kind.SLIDER, 60f,
+                min = 15f, max = 120f, shownIf = { it.get("gModifyInterpolationTargetFPS") != 0f }),
+            toggle("gDrawSky", "Draw sky", true),
+            toggle("gDrawSkyActors", "Draw sky actors", true),
+            toggle("gDrawTrackGeometry", "Draw track", true),
+            toggle("gDrawTransparentTrack", "Draw transparent track", true),
+            toggle("gDrawPlayers", "Draw players", true),
+            toggle("gDrawItemBoxes", "Draw item boxes", true),
+            toggle("gDrawCActors", "Draw original actors", true),
+            toggle("gDrawCPPActors", "Draw rewrite actors", true),
+            toggle("gDrawStaticMeshActors", "Draw static meshes", true),
+            toggle("gDrawObjects", "Draw objects", true),
+            toggle("gDrawParticles", "Draw particles", true),
+            toggle("gDrawHUD", "Draw HUD", true),
+            toggle("gEnableDigitalSpeedometer", "Digital speedometer", false),
+    )
+
+    fun modifiedRules(read: (Option) -> Float) = (deferred + retired).filter { it.key != "gEnableDigitalSpeedometer" && read(it) != it.default }
 
     class Credit(val name: String, val detail: String)
 
@@ -111,16 +146,6 @@ internal object GameSettings {
                 choices = listOf(2 to "Follow device", 0 to "Landscape", 1 to "Portrait")),
             toggle("drivingGuide", "Road guide", true, store = Store.PREF_BOOL,
                 help = "A faint arrow on the road ahead of your kart."),
-            Link("Title picture", "Use a picture from this phone as the title screen's cover. It is copied into " +
-                "the app and stays on this phone; nothing is uploaded or shared.") {
-                (it as? MainActivity)?.chooseTitlePicture()
-                false
-            },
-            Link("Default title picture", "Back to Spaghetti Kart Tour's own cover (removes the copy of your picture).") {
-                TitleArt.clear(it)
-                android.widget.Toast.makeText(it, "Title picture reset", android.widget.Toast.LENGTH_SHORT).show()
-                false
-            },
             Option("gInternalResolution", "Internal resolution", Store.CVAR_FLOAT, Kind.SLIDER, 1f,
                 help = "Higher is sharper and uses more power.",
                 min = .5f, max = 2f, step = .25f, percent = true),
@@ -131,7 +156,6 @@ internal object GameSettings {
                 choices = listOf(30 to "Original (30)", 60 to "60", 90 to "90", 120 to "120"),
                 shownIf = { it.get("gMatchRefreshRate") == 0f }),
             toggle("gMatchRefreshRate", "Match screen refresh rate", false),
-            toggle("gEnableDigitalSpeedometer", "Digital speedometer", false),
         )),
         Section("Audio", listOf(
             volume("gGameMasterVolume", "Master volume"),
@@ -140,7 +164,7 @@ internal object GameSettings {
             volume("gEnvironmentVolume", "Environment"),
             Option("soundMode", "Sound mode", Store.SOUND_MODE, Kind.CHOICE, 0f,
                 help = "The game's own option, saved with your game data.",
-                choices = listOf(0 to "Stereo", 1 to "Headphones", 2 to "Surround", 3 to "Mono")),
+                choices = listOf(0 to "Stereo", 1 to "Headphones", 3 to "Mono")),
         )),
         Section("Data", listOf(
             Header("Bug reports"),
@@ -175,48 +199,21 @@ internal object GameSettings {
                 false
             },
         )),
-        Section("Advanced", listOf(
-            Header("Rendering"),
-            toggle("gVsyncEnabled", "V-Sync", true),
-            Option("gTextureFilter", "Texture filter", Store.CVAR_INT, Kind.CHOICE, 0f, note = RESTART,
-                choices = listOf(0 to "Three-point", 1 to "Linear", 2 to "None")),
-            toggle("gDisableLod", "No level of detail (LOD)", false, help = "Always draw full-detail models."),
-            toggle("gNoCulling", "Disable culling", false, help = "Draws everything, even off-screen. Costs performance."),
-            Option("gFarFrustrum", "Far draw distance", Store.CVAR_FLOAT, Kind.SLIDER, 10000f,
-                min = 0f, max = 10000f, step = 100f, shownIf = { it.get("gNoCulling") != 0f }),
-            toggle("gFixVisuals", "Fix visuals", false, help = "Fixes the second-to-last lamp glow in Banshee Boardwalk."),
-            toggle("gBetterResultPortraits", "Wide result portraits", false,
-                help = "Spaces the results-screen portraits for wide screens."),
-            Header("Developer"),
-            toggle("inputTrace", "Log race input", false, store = Store.PREF_BOOL,
-                help = "Writes what the game receives from touch (accelerate, brake, drift, stick) to logcat, " +
-                    "tag TourInput, for bug reports."),
-            toggle("gEnableDebugMode", "Debug mode", false),
-            toggle("gRenderCollisionMesh", "Show collision mesh", false),
-            toggle("gModifyInterpolationTargetFPS", "Override interpolation target", false),
-            Option("gInterpolationTargetFPS", "Interpolation target", Store.CVAR_INT, Kind.SLIDER, 60f,
-                min = 15f, max = 120f, shownIf = { it.get("gModifyInterpolationTargetFPS") != 0f }),
-            toggle("gDrawSky", "Draw sky", true),
-            toggle("gDrawSkyActors", "Draw sky actors", true),
-            toggle("gDrawTrackGeometry", "Draw track", true),
-            toggle("gDrawTransparentTrack", "Draw transparent track", true),
-            toggle("gDrawPlayers", "Draw players", true),
-            toggle("gDrawItemBoxes", "Draw item boxes", true),
-            toggle("gDrawCActors", "Draw original actors", true),
-            toggle("gDrawCPPActors", "Draw rewrite actors", true),
-            toggle("gDrawStaticMeshActors", "Draw static meshes", true),
-            toggle("gDrawObjects", "Draw objects", true),
-            toggle("gDrawParticles", "Draw particles", true),
-            toggle("gDrawHUD", "Draw HUD", true),
-        )),
         Section("Credits", listOf(
-            Credit("Spaghetti Kart Tour", "Joseph Luker and the SpaghettiKartTour contributors. An unofficial fan project unaffiliated with Nintendo. Mario Kart 64 is a trademark of Nintendo."),
-            Credit("Android port", "Built on izzy2lost’s SpaghettiKart Android port and HarbourMasters’ SpaghettiKart. Thanks to the upstream maintainers and contributors, including MegaMech, Coco and Kirito."),
+            Credit("Tour", "Joseph Luker and the SpaghettiKartTour contributors."),
+            Credit("Original game · Mario Kart 64", "Nintendo · Director Hideki Konno · Producer Shigeru Miyamoto · Music Kenta Nagata."),
+            Link("Original game credits", "Read the original English end credits.") { activity ->
+                val names = activity.assets.open("credits/mario-kart-64.txt").bufferedReader().use { it.readText() }
+                android.app.AlertDialog.Builder(activity, R.style.TourDialog).setTitle("Mario Kart 64 · Nintendo")
+                    .setMessage(names).setPositiveButton("Back", null).show()
+                false
+            },
+            Credit("Android port and upstream", "izzy2lost · HarbourMasters’ SpaghettiKart · MegaMech, Coco, Kirito and the upstream contributors."),
             Credit("Engine and tools", "libultraship by Kenix3 and contributors. Torch by HarbourMasters and contributors."),
-            Credit("Title photograph", "Kart racing (2006) by KimonBerlin. Converted to WebP and cropped for display. Licensed under Creative Commons Attribution-ShareAlike 2.0 Generic."),
             Credit("Type and interface", "Barlow by the Barlow Project Authors, under the SIL Open Font License 1.1. The project supplied the Tour wordmark. The Android interface draws its own buttons, icons and course cards."),
-            Link("License notices", "Read the bundled notices and photograph source.") { activity ->
-                val files = activity.assets.list("licenses").orEmpty().sorted().map { "licenses/$it" } + TitleArt.PROVENANCE
+            Credit("Fan project", "Unofficial and unaffiliated with Nintendo. Mario Kart 64 is a trademark of Nintendo."),
+            Link("License notices", "Read the full notices for fonts, engine libraries and other components.") { activity ->
+                val files = activity.assets.list("licenses").orEmpty().sorted().map { "licenses/$it" }
                 android.app.AlertDialog.Builder(activity, R.style.TourDialog)
                     .setTitle("License notices").setItems(files.map { it.substringAfterLast('/') }.toTypedArray()) { _, at ->
                         val notice = activity.assets.open(files[at]).bufferedReader().use { it.readText() }

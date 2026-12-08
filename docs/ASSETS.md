@@ -15,19 +15,13 @@ ships and every asset it borrows from the player's game data.
 | Angled buttons, panels, checker accents | drawn in code, `UiKit.kt`, `Brand.kt` | original, styled after the [project website](../docs/index.html) | same as the project |
 | Spaghetti Kart Tour wordmark | `android/app/src/main/res/drawable-nodpi/tour_wordmark.webp` | the project's own logo, supplied and approved by the project owner (commit 0315f78, PR #2) | the project's own |
 | Course cards (cup and course previews) | drawn in code, `CourseCards.kt` | original: cup colour over the brand navy, the brand stripes and checker band, Barlow type; no game art | same as the project |
-| Default title photograph | `android/app/src/main/assets/title/cover.webp` | KimonBerlin, *Kart racing* (2006), converted to WebP. [Source and adaptation details](../android/app/src/main/assets/title/PROVENANCE.md) | CC BY-SA 2.0 Generic |
+| Title cover in public builds | Project brand backdrop and wordmark | Project artwork | Project owned |
 
-The app loads the photograph offline from the APK. A local picture takes precedence.
+Private build 1107 injects the supplied 640×480 JPEG from the private tester repository. SHA-256: `4065ef3268c938777a7c14ae17fbb36c5685fb5f6bb826b2ad9a42ea2f73c6fc`. Public redistribution is uncleared. The private input is excluded from public source, APKs, screenshots and CI artifacts. Old local title copies remain on disk and are ignored. The 1106 racing photograph is absent.
 
 **Not shipped, by design:** no course stills, screenshots, captures or other
 game imagery are in the APK or this repository, and none are made on the phone
 any more (the course-art capture step was removed). No AI-generated art.
-
-## Chosen by the player (never shipped)
-
-| Asset | Where | Used for |
-|---|---|---|
-| Title picture | `files/title/cover.png` in the app's private storage, copied from the player's pick (Settings › Display › Title picture) | The title's full-bleed cover, before any bundled scene or the branded default. Removed by Default title picture. Never uploaded. |
 
 The Barlow notice is also shown in Settings › Credits › License notices.
 

@@ -60,7 +60,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+        android:theme="@style/KartGameWindow">
 
         <meta-data
             android:name="SDL_ENV.SDL_ANDROID_TRAP_BACK_BUTTON"
@@ -73,7 +73,7 @@
             android:exported="true"
             android:label="@string/app_name"
             android:screenOrientation="fullUser"
-            android:theme="@android:style/Theme.Material.NoActionBar">
+            android:theme="@style/KartWindow">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -96,14 +96,14 @@
             android:exported="false"
             android:label="@string/mods_button"
             android:screenOrientation="fullUser"
-            android:theme="@android:style/Theme.Material.NoActionBar" />
+            android:theme="@style/KartWindow" />
 
         <activity
             android:name=".SavesActivity"
             android:exported="false"
             android:label="@string/saves_title"
             android:screenOrientation="fullUser"
-            android:theme="@android:style/Theme.Material.NoActionBar" />
+            android:theme="@style/KartWindow" />
 
         <receiver
             android:name=".TesterInstallReceiver"
