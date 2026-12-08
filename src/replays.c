@@ -564,6 +564,14 @@ void func_80005E6C(void) {
 }
 
 void replays_loop(void) {
+#ifdef __ANDROID__
+    // Paused: the race doesn't tick, so neither does the recording or any
+    // ghost. Each recorded frame stays matched to one race frame (see the
+    // pause branch of func_8028F970).
+    if (gIsGamePaused != 0) {
+        return;
+    }
+#endif
     if (D_8015F890 == 1) {
         func_80005E6C();
         return;

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+: nothing from the tester token's preferences (TesterToken.kt)
+    leaves the phone, in a cloud backup or a device-to-device transfer. The
+    ciphertext is useless without this phone's Keystore key anyway; it is left
+    out so a transferred app never carries a dead token. (allowBackup="false"
+    already keeps everything out of cloud backups.)
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="com.izzy.kart.tester.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="com.izzy.kart.tester.xml" />
+    </device-transfer>
+</data-extraction-rules>

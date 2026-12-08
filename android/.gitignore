@@ -26,6 +26,8 @@ render.experimental.xml
 # Keystore files
 *.jks
 *.keystore
+# Public debug-only signing key, so CI debug APKs update in place.
+!app/tour-debug.keystore
 
 # Google Services (e.g. APIs or Firebase)
 google-services.json

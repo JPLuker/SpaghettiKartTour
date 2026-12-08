@@ -310,6 +310,91 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         mHasFocus = true;
         mNextNativeState = NativeState.INIT;
         mCurrentNativeState = NativeState.INIT;
+        sDetached = false;
+        sDetachedPaused = false;
+        sOffscreenSurface = null;
+    }
+
+    // ---- SpaghettiKartTour: running the game off screen ------------------------
+    //
+    // Setup's course-art step (MainActivity, CourseArt) has the game render real
+    // frames while the app is in the background or the phone is locked. While
+    // "detached", SDL's window is an off-screen Surface (an ImageReader's) that
+    // never goes away, so the game keeps running and drawing whatever the
+    // activity does; the SurfaceView's own surface comes and goes unseen by
+    // the game, and the activity's pause/resume/focus never reach it. attach()
+    // moves the game onto the SurfaceView with the same steps SDL takes for a
+    // lost and recreated surface (pause, release, recreate, resume).
+
+    /** True while the game draws to [sOffscreenSurface] instead of the SurfaceView. */
+    static volatile boolean sDetached = false;
+    /** Detached and paused (the game thread waits in SDL's event pump). */
+    static boolean sDetachedPaused = false;
+    static Surface sOffscreenSurface = null;
+
+    public static boolean isDetached() { return sDetached; }
+
+    /**
+     * From now until attach(), the game is never started, paused or resumed by
+     * the activity's lifecycle. Call before the game thread starts.
+     */
+    public static void prepareDetached(Surface offscreen) {
+        sOffscreenSurface = offscreen;
+        sDetached = true;
+        sDetachedPaused = false;
+    }
+
+    /** Starts the game drawing off screen at [width] x [height]; once. */
+    public static void startDetached(int width, int height) {
+        if (!sDetached || mSDLThread != null || mSingleton == null || mBrokenLibraries) return;
+        float rate = 60f;
+        try {
+            rate = ((WindowManager) mSingleton.getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay().getRefreshRate();
+        } catch (Exception ignored) {
+        }
+        nativeSetScreenResolution(width, height, width, height, rate);
+        onNativeResize();
+        mSDLThread = new Thread(new SDLMain(), "SDLThread");
+        mSDLThread.start();
+        mCurrentNativeState = NativeState.RESUMED;
+    }
+
+    /** Detached: lets the game thread wait (true) or run again (false). */
+    public static void setDetachedPaused(boolean paused) {
+        if (!sDetached || mSDLThread == null || paused == sDetachedPaused) return;
+        sDetachedPaused = paused;
+        if (paused) nativePause(); else nativeResume();
+    }
+
+    /**
+     * Moves the game onto the SurfaceView. Without its surface yet, SDL's own
+     * surfaceCreated/surfaceChanged path finishes the move when it comes.
+     */
+    public static void attach() {
+        if (!sDetached) return;
+        if (mSDLThread == null) {
+            // Never started: the ordinary start takes over.
+            sDetached = false;
+            sOffscreenSurface = null;
+            mNextNativeState = NativeState.RESUMED;
+            handleNativeState();
+            return;
+        }
+        if (!sDetachedPaused) nativePause();
+        // Waits (inside SDL) until the game thread has let go of the GL context.
+        onNativeSurfaceDestroyed();
+        sDetached = false;
+        sDetachedPaused = false;
+        sOffscreenSurface = null;
+        mCurrentNativeState = NativeState.PAUSED;
+        if (mSurface != null && mSurface.mIsSurfaceReady) {
+            onNativeSurfaceCreated();
+            mSurface.sendSizeToNative();
+            onNativeSurfaceChanged();
+        }
+        mNextNativeState = NativeState.RESUMED;
+        handleNativeState();
+        if (mSingleton != null && mHasFocus) nativeFocusChanged(true);
     }
     
     protected SDLSurface createSDLSurface(Context context) {
@@ -536,6 +621,10 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
         }
 
         mHasFocus = hasFocus;
+        if (sDetached) {
+           mNextNativeState = hasFocus ? NativeState.RESUMED : mNextNativeState;
+           return;
+        }
         if (hasFocus) {
            mNextNativeState = NativeState.RESUMED;
            SDLActivity.getMotionListener().reclaimRelativeMouseModeIfNeeded();
@@ -676,6 +765,11 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
     /* Transition to next state */
     public static void handleNativeState() {
+
+        // Detached (see prepareDetached): the activity doesn't drive the game.
+        if (sDetached) {
+            return;
+        }
 
         if (mNextNativeState == mCurrentNativeState) {
             // Already in same state, discard.
@@ -1384,6 +1478,9 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
      * This method is called by SDL using JNI.
      */
     public static Surface getNativeSurface() {
+        if (sDetached) {
+            return sOffscreenSurface;
+        }
         if (SDLActivity.mSurface == null) {
             return null;
         }

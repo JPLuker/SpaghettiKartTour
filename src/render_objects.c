@@ -2395,15 +2395,128 @@ UNUSED void func_8004E604(s32 arg0, s32 arg1, u8* tlut, u8* texture) {
     func_8004E240(arg0, arg1, tlut, texture, SCREEN_WIDTH, SCREEN_HEIGHT, 6);
 }
 
+#ifdef __ANDROID__
+/**
+ * Android, one player: the held-item window (frame and icon together, one
+ * 40x32 texture) drawn TOUR_ITEM_SCALE times its stock size. It keeps the
+ * stock window's top edge and centre, so it grows down and out, away from
+ * the lap/time row above it, and slides in from the top exactly as before.
+ * Same texture rectangle path as the stock window (only the step per screen
+ * pixel changes), so the Android HUD layout moves it the same way.
+ */
+#define TOUR_ITEM_W 40
+#define TOUR_ITEM_H 32
+#define TOUR_ITEM_SCALE_NUM 3
+#define TOUR_ITEM_SCALE_DEN 2
+extern float gTourItemBox[4]; // TourMenu.c: the app's item box, fractions of the window
+int tour_usable_item(int* count); // TourMenu.c
+int tour_item_rolling(void);      // TourMenu.c
+int tour_practice_holds_items(void); // TourMenu.c
+float OTRGetAspectRatio(void);
+
+// The item window drawn into the box the app placed at the right safe edge:
+// the whole window (frame and item together) fitted into the box, centred.
+// Outside the portrait-fitted groups, the 320x240 canvas keeps the window's
+// height and is centred, so a window fraction maps straight onto the canvas.
+static int tour_draw_item_window_placed(u8* tlut, u8* texture) {
+    const float aspect = OTRGetAspectRatio();
+    if (gTourItemBox[0] < 0.0f || !(aspect > 0.1f)) return 0;
+    const float left = 160.0f + (gTourItemBox[0] - 0.5f) * 240.0f * aspect;
+    const float right = 160.0f + (gTourItemBox[2] - 0.5f) * 240.0f * aspect;
+    const float top = gTourItemBox[1] * 240.0f;
+    const float bottom = gTourItemBox[3] * 240.0f;
+    if (right <= left || bottom <= top || left < 0.0f) return 0;
+    float scale = (right - left) / TOUR_ITEM_W;
+    if ((bottom - top) / TOUR_ITEM_H < scale) scale = (bottom - top) / TOUR_ITEM_H;
+    const float w = TOUR_ITEM_W * scale, h = TOUR_ITEM_H * scale;
+    const float x = (left + right - w) * 0.5f, y = (top + bottom - h) * 0.5f;
+    gSPDisplayList(gDisplayListHead++, D_0D007CB8);
+    func_8004B05C(tlut);
+    rsp_load_texture(texture, TOUR_ITEM_W, TOUR_ITEM_H);
+    // Corners in 10.2, texture step per screen pixel in s5.10 (1 / scale).
+    gSPTextureRectangle(gDisplayListHead++, (s32) (x * 4.0f + 0.5f), (s32) (y * 4.0f + 0.5f),
+                        (s32) ((x + w) * 4.0f + 0.5f), (s32) ((y + h) * 4.0f + 0.5f), G_TX_RENDERTILE, 0, 0,
+                        (s32) (1024.0f / scale + 0.5f), (s32) (1024.0f / scale + 0.5f));
+    return 1;
+}
+
+static void tour_draw_item_window_large(s32 x, s32 y, u8* tlut, u8* texture) {
+    const s32 w = TOUR_ITEM_W * TOUR_ITEM_SCALE_NUM / TOUR_ITEM_SCALE_DEN;
+    const s32 h = TOUR_ITEM_H * TOUR_ITEM_SCALE_NUM / TOUR_ITEM_SCALE_DEN;
+    s32 left = x - w / 2;
+    s32 top = y - TOUR_ITEM_H / 2; // the stock window's top edge
+    s32 s = 0;
+    s32 t = 0;
+    // Texture step per screen pixel, s5.10: 1/scale.
+    const s32 step = (1 << 10) * TOUR_ITEM_SCALE_DEN / TOUR_ITEM_SCALE_NUM;
+
+    if (tour_draw_item_window_placed(tlut, texture)) {
+        return;
+    }
+    if (top + h <= 0 || left + w <= 0) {
+        return;
+    }
+    // Sliding in from above the screen: start the texture part-way down (s10.5).
+    if (top < 0) {
+        t = (-top * 32 * TOUR_ITEM_SCALE_DEN) / TOUR_ITEM_SCALE_NUM;
+        top = 0;
+    }
+    if (left < 0) {
+        s = (-left * 32 * TOUR_ITEM_SCALE_DEN) / TOUR_ITEM_SCALE_NUM;
+        left = 0;
+    }
+    gSPDisplayList(gDisplayListHead++, D_0D007CB8);
+    func_8004B05C(tlut);
+    rsp_load_texture(texture, TOUR_ITEM_W, TOUR_ITEM_H);
+    gSPTextureRectangle(gDisplayListHead++, left << 2, top << 2, (x - w / 2 + w) << 2, ((y - TOUR_ITEM_H / 2) + h) << 2,
+                        G_TX_RENDERTILE, s, t, step, step);
+}
+#endif
+
 void draw_item_window(s32 playerId) {
+#ifdef __ANDROID__
+    // The post-race camera can still render the native HUD after the touch
+    // controls are gone. Hide the icon there, not the player's held item state.
+    if (gRaceState >= RACE_CALCULATE_RANKS) return;
+#endif
     s32 objectIndex;
     Object* object;
     hud_player* temp_v0;
 
     objectIndex = gItemWindowObjectByPlayerId[playerId];
     object = &gObjectList[objectIndex];
+#ifdef __ANDROID__
+    // Android, one player, with the app's item box (TourUi): the box shows
+    // what can still be used. The roulette and a held item are the game's own
+    // window; once triple shells or a banana bunch are out (the held item is
+    // already cleared) it keeps showing their window until the last is gone;
+    // and with nothing usable nothing is drawn, never an empty frame.
+    if (gActiveScreenMode == SCREEN_MODE_1P && playerId == PLAYER_ONE && gTourItemBox[0] >= 0.0f) {
+        // Practice Drive before its item lesson: no item window at all.
+        if (tour_practice_holds_items()) return;
+        int count;
+        const int usable = tour_usable_item(&count);
+        temp_v0 = &playerHUD[playerId];
+        if (object->state >= 2 && (gPlayerOne->currentItemCopy != ITEM_NONE || tour_item_rolling())) {
+            tour_draw_item_window_large(temp_v0->slideItemBoxX + temp_v0->itemBoxX,
+                                        temp_v0->slideItemBoxY + temp_v0->itemBoxY, (u8*) object->activeTLUT,
+                                        (u8*) object->activeTexture);
+        } else if (usable > ITEM_NONE && usable <= ITEM_SUPER_MUSHROOM) {
+            tour_draw_item_window_placed((u8*) gItemWindowTLUTs[usable], gItemWindowTextures[usable]);
+        }
+        return;
+    }
+#endif
     if (object->state >= 2) {
         temp_v0 = &playerHUD[playerId];
+#ifdef __ANDROID__
+        if (gActiveScreenMode == SCREEN_MODE_1P) {
+            tour_draw_item_window_large(temp_v0->slideItemBoxX + temp_v0->itemBoxX,
+                                        temp_v0->slideItemBoxY + temp_v0->itemBoxY, (u8*) object->activeTLUT,
+                                        (u8*) object->activeTexture);
+            return;
+        }
+#endif
         func_8004E4CC(temp_v0->slideItemBoxX + temp_v0->itemBoxX, temp_v0->slideItemBoxY + temp_v0->itemBoxY,
                       (u8*) object->activeTLUT, object->activeTexture);
     }

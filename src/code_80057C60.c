@@ -41,6 +41,14 @@
 #include "engine/Matrix.h"
 #include "engine/editor/Editor.h"
 #include "port/interpolation/FrameInterpolation.h"
+#include "port/android/TourHudScope.h"
+#ifdef __ANDROID__
+#include "port/android/TourMinimap.h"
+#include "port/Engine.h"
+extern float gTourHudSafeTop, gTourHudSafeBottom; // TourMenu.c
+extern float gTourItemBox[4];                      // TourMenu.c
+extern float gTourMinimap[2];                      // TourMenu.c
+#endif
 
 //! @warning this macro is undef'd at the end of this file
 #define MAKE_RGB(r, g, b) (((r) << 0x10) | ((g) << 0x08) | (b << 0x00))
@@ -730,17 +738,38 @@ void func_80058F78(void) {
 
         set_matrix_hud_screen();
         if ((!gDemoMode) && (gIsHUDVisible != 0) && (D_801657D8 == 0)) {
-            draw_item_window(PLAYER_ONE);
+            // Android portrait: the item window, timer and laps move together to
+            // the safe top edge; the speedometer to the safe bottom edge.
+#ifdef __ANDROID__
+            // The app's item box at the right safe edge (TourUi.kt) is placed
+            // in screen terms, outside the portrait-fitted top group.
+            if (gTourItemBox[0] >= 0.0f) {
+                draw_item_window(PLAYER_ONE);
+            }
+#endif
+            TOUR_HUD_BEGIN(TOUR_HUD_TOP);
+#ifdef __ANDROID__
+            if (gTourItemBox[0] < 0.0f)
+#endif
+                draw_item_window(PLAYER_ONE);
             if (gHUDModes != 2) {
+#ifndef __ANDROID__
                 render_hud_timer(PLAYER_ONE);
                 draw_simplified_lap_count(PLAYER_ONE);
                 func_8004EB38(0);
+#endif
+                // Android draws lap and time itself, in one row with Pause (TourUi).
+                TOUR_HUD_END();
                 if (D_801657E6 != false) {
+                    TOUR_HUD_BEGIN(TOUR_HUD_BOTTOM);
                     if (CVarGetInteger("gEnableDigitalSpeedometer", false) == true) {
                         render_digital_speedometer(PLAYER_ONE);
                     }
                     render_speedometer(PLAYER_ONE);
+                    TOUR_HUD_END();
                 }
+            } else {
+                TOUR_HUD_END();
             }
         }
 
@@ -813,7 +842,40 @@ void func_800591B4(void) {
         gSPClearGeometryMode(gDisplayListHead++, G_ZBUFFER);
 
         if (gIsHUDVisible != 0) {
+#ifdef __ANDROID__
+            // Android: the minimap at the left, under Pause and LAP, where the
+            // app reserves it (gTourMinimap, TourMinimap.h); hidden on the
+            // results. Its centre is moved for this draw only, so map, finish
+            // line and dots move together, and restored after.
+            const s32 tourMinimapStockY = CM_GetProps()->Minimap.Pos[0].Y;
+            const s32 tourMinimapStockX = CM_GetProps()->Minimap.Pos[0].X;
+            s32 tourMinimapY = tour_minimap_y(tourMinimapStockY, CM_GetProps()->Minimap.Height, gTourHudSafeTop,
+                                              gTourHudSafeBottom,
+                                              OTRGetDimensionFromRightEdge(SCREEN_WIDTH) > SCREEN_WIDTH + 1,
+                                              gRaceState >= RACE_CALCULATE_RANKS);
+            s32 tourMinimapX = tourMinimapStockX;
+            s32 placedX, placedY;
+            const int tourMinimapPlaced =
+                tourMinimapY != TOUR_MINIMAP_HIDDEN &&
+                tour_minimap_place(CM_GetProps()->Minimap.Width, CM_GetProps()->Minimap.Height, gTourMinimap[0],
+                                   gTourMinimap[1], OTRGetAspectRatio(), gTourHudSafeTop, &placedX, &placedY);
+            if (tourMinimapPlaced) {
+                tourMinimapX = placedX;
+                tourMinimapY = placedY;
+            }
+            if ((D_801657D8 == 0) && (tourMinimapY != TOUR_MINIMAP_HIDDEN)) {
+                CM_GetProps()->Minimap.Pos[0].Y = tourMinimapY;
+                CM_GetProps()->Minimap.Pos[0].X = tourMinimapX;
+#else
             if (D_801657D8 == 0) {
+#endif
+                // Android portrait: the minimap, its finish line and every racer
+                // dot share one anchor, so they always move together.
+#ifdef __ANDROID__
+                TOUR_HUD_BEGIN(tourMinimapPlaced ? TOUR_HUD_TOP : TOUR_HUD_FOR_Y(CM_GetProps()->Minimap.Pos[0].Y));
+#else
+                TOUR_HUD_BEGIN(TOUR_HUD_FOR_Y(CM_GetProps()->Minimap.Pos[0].Y));
+#endif
                 if (D_801657F0 != false) {
                     func_800514BC();
                 }
@@ -833,11 +895,28 @@ void func_800591B4(void) {
                         func_8004F3E4(1);
                     }
                 }
+                TOUR_HUD_END();
+#ifdef __ANDROID__
+                CM_GetProps()->Minimap.Pos[0].Y = tourMinimapStockY;
+                CM_GetProps()->Minimap.Pos[0].X = tourMinimapStockX;
+#endif
             }
+#ifndef __ANDROID__
             if ((gHUDModes != 2) && (gModeSelection == GRAND_PRIX) && (D_8018D2BC != 0)) {
                 func_80050320();
             }
+#else
+            // Android races show only the player's own place; the live ranking
+            // portrait stack is left out (full standings stay on the results).
+#endif
+#ifndef __ANDROID__
+            TOUR_HUD_BEGIN(TOUR_HUD_BOTTOM);
             func_800590D4();
+            TOUR_HUD_END();
+#else
+            // Android shows the place itself, compact at the top centre
+            // (TourUi, TOUR_SLOT_PLACE): the stock big place is left out.
+#endif
         }
         func_8005902C();
         func_80057DD0();
@@ -1017,9 +1096,24 @@ void func_8005994C(void) {
     D_8018D214 = true;
 }
 
+#ifdef __ANDROID__
+int tour_practice_holds_items(void); // TourMenu.c
+#endif
+
 void func_8005995C(void) {
     s32 i;
     Player* player = gPlayerOne;
+#ifdef __ANDROID__
+    // Practice Drive, before its item lesson: no Time Trials mushrooms, now or
+    // as refills, so no item shows before the lesson gives the first one.
+    if (tour_practice_holds_items()) {
+        for (i = 0; i < 4; i++) {
+            playerHUD[i].unk_75 = 0;
+        }
+        D_80165890 = 0;
+        return;
+    }
+#endif
     for (i = 0; i < 4; i++) {
         if ((D_80165890 != 0) && (player->type & PLAYER_INVISIBLE_OR_BOMB)) {
             player->currentItemCopy = ITEM_MUSHROOM;

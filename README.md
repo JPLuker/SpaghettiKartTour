@@ -12,10 +12,10 @@ This is a native port, not an emulator or a recreation of Mario Kart Tour. Tour 
 
 ## What the touch-first update is built around
 
-- **Steering:** Drag horizontally to steer. The on-track guide shows your heading, and auto-acceleration starts at GO.
-- **Drifting and items:** Drift is a deliberate touch action, separate from steering. Tap to use an item or flick vertically to aim a compatible item.
-- **Touch menus:** Direct-tap selection and contextual pause, resume and back actions. The Android release is touch-only by design, with no physical gamepad racing. Older test APKs may still accept gamepad input until the launch requirement is implemented and verified.
-- **Orientation:** The touch-first update defaults to Follow device and keeps explicit portrait and landscape overrides.
+- **Steering:** Drag horizontally to steer, with an adjustable steering sensitivity. The on-track guide shows your heading, and auto-acceleration starts at GO.
+- **Drifting and items:** Hold the Drift button, or swipe down on the arrow beside it for a drift that ends when you straighten out. Steering never hops. Tap to use an item or flick vertically to aim a compatible item; a second finger can use items while you steer.
+- **Touch menus:** The game opens straight on the SpaghettiKartTour title (no boot movies or demo races); tap **Play**. Menus use direct-tap selection with contextual pause, resume and back. The Android release is touch-only by design, with no physical gamepad racing.
+- **Orientation:** Defaults to Follow device and keeps explicit portrait and landscape overrides.
 - **First-run setup:** Pick your own ROM and watch extraction progress. The app reaches 100% after it saves the game archive on-device.
 - **Compatibility:** The project keeps SpaghettiKart's saves and mod support. Save reload, mod loading, and upgrades are part of release testing.
 
@@ -40,3 +40,13 @@ If Android won't install a newer test APK over an older one, don't uninstall to 
 ## Credits
 
 Built on the [SpaghettiKart Android port](https://github.com/izzy2lost/SpaghettiKart), [HarbourMasters' SpaghettiKart](https://github.com/HarbourMasters/SpaghettiKart), and [libultraship](https://github.com/Kenix3/libultraship). Thanks to the upstream maintainers and contributors, including MegaMech, Coco, and Kirito. This is an unofficial fan project and is not affiliated with Nintendo.
+
+## Tour build details
+
+**Controls.** The Android build is touch-only; gamepads and keyboards are ignored. Drag horizontally anywhere during a race to steer. Dragging only steers, however sharply you turn. To drift, hold the **Drift** button, or swipe down in the area to its left: that drift holds itself and ends when the kart straightens out. Letting go of the Drift button ends a drift at once. Either or both drift controls can be switched on under Settings › Controls; the swipe area draws nothing during races (Practice Drive shows where it is). While drifting, small thumb moves trim the line smoothly, and a brief pass through the middle doesn't end a swiped drift. Stuck against a wall? Hold **Reverse** (always in the bottom-right corner, under Drift) to back out while steering; let go to drive on. Swipes that start in the drift area only drift. Tap to use an item, or flick up or down to throw it forward or back, even with the finger that's steering. **Practice Drive** on Game Select walks through it on a real track. The kart starts accelerating on its own at GO. The menus are touch screens: tap a mode, driver, cup or course, then continue. The pause control sits in the top row with LAP and TIME and works from the start of the race intro, countdown included. It pauses a race, and the pause menu has Resume, Restart where the mode allows it, and Quit. Switching apps or locking the phone mid-race pauses it too; tap Resume when you're back. The gear opens **Settings** for touch, display, audio, gameplay, mods and saves. [docs/ANDROID_SETTINGS.md](docs/ANDROID_SETTINGS.md) lists where each option from the old port menu went.
+
+**Getting the APK.** Open the latest successful [Android Build](https://github.com/JPLuker/SpaghettiKartTour/actions/workflows/android-compile.yml) run for `tour-controls` and download the `spaghetti-kart-debug-apk` artifact. The run summary lists the commit and SHA-256 of the APK. Unzip it and open `spaghettikart-debug.apk` on the phone; no `adb` flags are needed.
+
+**Installing beside the old port.** The Tour build's package is `com.izzy.kart.tour.debug`, so it installs next to the original port (`com.izzy.kart`) and older debug builds (`com.izzy.kart.debug`) instead of replacing them. Nothing is deleted from those apps, and nothing is shared with them. To bring progress across, open **Saves** in the old app and choose **Back up all**, then use **Settings → Saves → Import** in the Tour build with that file. Export mods from **Mods** in the old app and bring them in with **Import mod** or **Import folder**. The ROM is chosen once per app.
+
+**Updating.** CI debug APKs from this point on are all signed with the same public, debug-only key (`android/app/tour-debug.keystore`), so a newer build installs over an older one and keeps the imported ROM, saves and mods. That key must never sign a release.

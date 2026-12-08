@@ -62,35 +62,33 @@ class ModsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TourSettings(this).orient()
         buildUi()
         refresh()
     }
 
     private fun buildUi() {
-        val pad = dp(16)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
-            setBackgroundColor(BACKGROUND)
+            setBackgroundColor(SettingsScreen.BACKGROUND)
         }
 
         root.addView(TextView(this).apply {
             text = "Mods"
             setTextColor(Color.WHITE)
-            textSize = 22f
-            setTypeface(typeface, Typeface.BOLD)
+            textSize = 32f
+            typeface = UiKit.get(context).display
         })
 
         root.addView(TextView(this).apply {
             text = "Loaded top to bottom. A mod lower in the list overrides the ones above it."
             setTextColor(SUBTLE)
-            textSize = 12f
+            textSize = 17f
             setPadding(0, dp(4), 0, dp(8))
         })
 
         emptyLabel = TextView(this).apply {
-            text = "No mods yet.\n\nImport an .o2r or .zip, or a mod folder — or copy files straight into\n" +
-                "${GameAssets.modsDir(this@ModsActivity)}"
+            text = "No mods yet. Import an .o2r, a .zip, or a mod folder."
             setTextColor(SUBTLE)
             gravity = Gravity.CENTER
             setPadding(0, dp(24), 0, dp(24))
@@ -98,24 +96,29 @@ class ModsActivity : ComponentActivity() {
         root.addView(emptyLabel)
 
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(
-            ScrollView(this).apply { addView(listContainer) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        )
-
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(8), 0, 0)
-        }
+        root.addView(listContainer)
+        val actions = FlowRow(this, dp(8), dp(6)).apply { setPadding(0, dp(12), 0, 0) }
         actions.addView(button("Import mod") { importArchives.launch(arrayOf("*/*")) })
         actions.addView(button("Import folder") { importFolder.launch(null) })
         actions.addView(button("Saves") { startActivity(Intent(this, SavesActivity::class.java)) })
-        actions.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         actions.addView(button("Restart game") { restartGame() })
         actions.addView(button("Done") { finish() })
         root.addView(actions)
 
-        setContentView(root)
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(SettingsScreen.BACKGROUND)
+            isFillViewport = true
+            addView(root)
+        }
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            val pad = dp(16)
+            view.setPadding(pad + bars.left, pad + bars.top, pad + bars.right, pad + bars.bottom)
+            insets
+        }
+        setContentView(scroll)
     }
 
     private fun refresh() {
@@ -128,36 +131,38 @@ class ModsActivity : ComponentActivity() {
 
     private fun row(mod: ModStore.Mod, index: Int): View {
         val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(6), dp(8), dp(6))
             setBackgroundColor(if (index % 2 == 0) ROW_EVEN else ROW_ODD)
         }
 
-        row.addView(button("▲") { move(index, index - 1) }.apply { isEnabled = index > 0 })
-        row.addView(button("▼") { move(index, index + 1) }.apply { isEnabled = index < mods.size - 1 })
+        val actions = FlowRow(this, dp(6), dp(4))
+        actions.addView(button("▲") { move(index, index - 1) }.apply { isEnabled = index > 0 })
+        actions.addView(button("▼") { move(index, index + 1) }.apply { isEnabled = index < mods.size - 1 })
 
         val label = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         label.addView(TextView(this).apply {
             text = mod.name
             setTextColor(if (mod.enabled) Color.WHITE else SUBTLE)
-            textSize = 15f
+            textSize = 19f
         })
         label.addView(TextView(this).apply {
             text = if (mod.enabled) mod.kind else "${mod.kind} · disabled"
             setTextColor(SUBTLE)
-            textSize = 11f
+            textSize = 15f
         })
-        row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(label, 0)
+        row.addView(actions)
 
-        row.addView(button(if (mod.enabled) "Disable" else "Enable") {
+        actions.addView(button(if (mod.enabled) "Disable" else "Enable") {
             apply(ModStore.setEnabled(mod, !mod.enabled))
         })
-        row.addView(button("Export") {
+        actions.addView(button("Export") {
             pendingExport = mod
             exportMod.launch(ModStore.exportName(mod))
         })
-        row.addView(button("Delete") { confirmDelete(mod) })
+        actions.addView(button("Delete") { confirmDelete(mod) })
 
         return row
     }
@@ -233,10 +238,14 @@ class ModsActivity : ComponentActivity() {
 
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
-        textSize = 12f
+        textSize = 17f
         isAllCaps = false
-        minWidth = 0
-        minimumWidth = 0
+        minWidth = dp(48)
+        minimumWidth = dp(48)
+        minimumHeight = dp(48)
+        typeface = UiKit.get(context).textBold
+        setTextColor(Brand.NAVY)
+        backgroundTintList = android.content.res.ColorStateList.valueOf(Brand.GOLD)
         setPadding(dp(10), dp(4), dp(10), dp(4))
         setOnClickListener { onClick() }
     }
@@ -244,8 +253,7 @@ class ModsActivity : ComponentActivity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
-        val BACKGROUND = Color.rgb(8, 16, 28)
-        val SUBTLE = Color.rgb(150, 160, 175)
+        val SUBTLE = SettingsScreen.HELP
         val ROW_EVEN = Color.argb(24, 255, 255, 255)
         val ROW_ODD = Color.TRANSPARENT
     }
