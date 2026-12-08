@@ -103,6 +103,39 @@ class ScreenshotTest {
         assertTrue(dir.list().orEmpty().isNotEmpty())
     }
 
+    /** A real window rendering an ordered engine-state fixture. The runner records its surface. */
+    @Test fun finishMotion() {
+        androidx.test.core.app.ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            for (orientation in listOf(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)) {
+                scenario.onActivity { it.requestedOrientation = orientation }
+                android.os.SystemClock.sleep(900)
+                lateinit var ui: TourUi
+                scenario.onActivity { activity ->
+                    ui = TourUi(activity, host)
+                    ui.attach(GestureSurface(activity, TourGesture(), { true }, {}, {}))
+                    activity.setContentView(ui.root)
+                    ui.update(state(TourState.SCREEN to S.RACE, TourState.STARTED to 1,
+                        TourState.MODE to S.GRAND_PRIX, TourState.RACE_STATE to S.RACE_IN_PROGRESS,
+                        TourState.LAP to 3, TourState.PLACE to 2), true)
+                }
+                android.os.SystemClock.sleep(500)
+                for (phase in listOf(S.RESULTS_FINISHING, S.RESULTS_COUNTING, S.RESULTS_READY, S.RESULTS_ADVANCING)) {
+                    scenario.onActivity {
+                        val rows = standings(2).map { (slot, value) ->
+                            val total = (slot - TourState.STANDINGS) % TourState.STANDING_FIELDS == 3
+                            slot to if (total && phase < S.RESULTS_READY) 0 else value
+                        }.toTypedArray()
+                        ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX,
+                            TourState.CUP_RACE to 1, TourState.RESULTS_PHASE to phase,
+                            TourState.PLACE to 2, *rows), false)
+                    }
+                    android.os.SystemClock.sleep(650)
+                }
+            }
+        }
+    }
+
     @Test fun captureRaceHud() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             for ((label, size) in sizes) {
@@ -406,7 +439,6 @@ class ScreenshotTest {
      * transparent padding, to show each is centred in both orientations.
      */
     @Test fun captureMenusWithTheirArt() {
-        val chosen = syntheticScene(640, 480, Color.rgb(0x1d, 0x3f, 0xb8), Color.rgb(0x6a, 0x6a, 0x70), "chosen title picture")
         val modes = arrayOf(TourState.SCREEN to S.MODE_MENU, TourState.MODE_COUNT to 2,
             TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS)
         val cupTracks = mapOf(
@@ -427,7 +459,6 @@ class ScreenshotTest {
                     save("${name}_$label", view, w, h)
                 }
                 shot("11_title_cover_default", state(TourState.SCREEN to S.TITLE))
-                shot("11b_title_cover_picture", state(TourState.SCREEN to S.TITLE), picture = chosen)
                 shot("12_game_select", state(*modes))
                 for ((cup, name) in listOf(0 to "14_cup_mushroom_cards", 1 to "15_cup_flower_cards", 3 to "16_cup_special_cards")) {
                     shot(name, state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.GRAND_PRIX,
