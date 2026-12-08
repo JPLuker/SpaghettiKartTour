@@ -104,35 +104,48 @@ class ScreenshotTest {
     }
 
     /** A real window rendering an ordered engine-state fixture. The runner records its surface. */
-    @Test fun finishMotion() {
+    @Test fun finishMotionPortrait() = finishMotion(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
+
+    @Test fun finishMotionLandscape() = finishMotion(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
+
+    private fun finishMotion(orientation: Int) {
         androidx.test.core.app.ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
-            for (orientation in listOf(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
-                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)) {
-                scenario.onActivity { it.requestedOrientation = orientation }
-                android.os.SystemClock.sleep(900)
-                lateinit var ui: TourUi
-                scenario.onActivity { activity ->
-                    ui = TourUi(activity, host)
-                    ui.attach(GestureSurface(activity, TourGesture(), { true }, {}, {}))
-                    activity.setContentView(ui.root)
-                    ui.update(state(TourState.SCREEN to S.RACE, TourState.STARTED to 1,
-                        TourState.MODE to S.GRAND_PRIX, TourState.RACE_STATE to S.RACE_IN_PROGRESS,
-                        TourState.LAP to 3, TourState.PLACE to 2), true)
-                }
-                android.os.SystemClock.sleep(500)
-                for (phase in listOf(S.RESULTS_FINISHING, S.RESULTS_COUNTING, S.RESULTS_READY, S.RESULTS_ADVANCING)) {
-                    scenario.onActivity {
-                        val rows = standings(2).map { (slot, value) ->
-                            val total = (slot - TourState.STANDINGS) % TourState.STANDING_FIELDS == 3
-                            slot to if (total && phase < S.RESULTS_READY) 0 else value
-                        }.toTypedArray()
-                        ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX,
-                            TourState.CUP_RACE to 1, TourState.RESULTS_PHASE to phase,
-                            TourState.PLACE to 2, *rows), false)
-                    }
-                    android.os.SystemClock.sleep(650)
-                }
+            scenario.onActivity { it.requestedOrientation = orientation }
+            val expected = if (orientation == android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            else android.content.res.Configuration.ORIENTATION_PORTRAIT
+            val deadline = android.os.SystemClock.elapsedRealtime() + 5000L
+            var settled = false
+            do {
+                scenario.onActivity { settled = it.resources.configuration.orientation == expected }
+                if (!settled) android.os.SystemClock.sleep(100)
+            } while (!settled && android.os.SystemClock.elapsedRealtime() < deadline)
+            check(settled) { "Fixture orientation did not settle" }
+            lateinit var ui: TourUi
+            scenario.onActivity { activity ->
+                ui = TourUi(activity, host)
+                ui.attach(GestureSurface(activity, TourGesture(), { true }, {}, {}))
+                activity.setContentView(ui.root)
+                ui.update(state(TourState.SCREEN to S.RACE, TourState.STARTED to 1,
+                    TourState.MODE to S.GRAND_PRIX, TourState.RACE_STATE to S.RACE_IN_PROGRESS,
+                    TourState.LAP to 3, TourState.PLACE to 2), true)
             }
+            val recording = InstrumentationRegistry.getArguments().getString("recordFinishMotion") == "true"
+            if (recording) android.util.Log.i("KartFinishMotion", "Ready to record")
+            android.os.SystemClock.sleep(if (recording) 2500L else 500L)
+            for (phase in listOf(S.RESULTS_FINISHING, S.RESULTS_COUNTING, S.RESULTS_READY, S.RESULTS_ADVANCING)) {
+                scenario.onActivity {
+                    val rows = standings(2).map { (slot, value) ->
+                        val total = (slot - TourState.STANDINGS) % TourState.STANDING_FIELDS == 3
+                        slot to if (total && phase < S.RESULTS_READY) 0 else value
+                    }.toTypedArray()
+                    ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX,
+                        TourState.CUP_RACE to 1, TourState.RESULTS_PHASE to phase,
+                        TourState.PLACE to 2, *rows), false)
+                }
+                android.os.SystemClock.sleep(650)
+            }
+            if (recording) android.os.SystemClock.sleep(5000L)
         }
     }
 
