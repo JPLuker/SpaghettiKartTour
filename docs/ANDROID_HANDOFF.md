@@ -3,6 +3,61 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Revision after released 1104 (2026-12-07, night)
+
+Joseph's 1104 Pixel reports (`playtests/1104-pixel-2026-12-07.md`, and the later title note at
+d03347d in the private feed repository; summaries relayed, not read from here).
+
+- **Setup is one flow:** Checking ROM, then Preparing, then Ready, then the title. The course-art
+  capture step is gone from first run, from updates and from startup:
+  - removed: the setup job's ART phase, its notifications ("Preparing course art", "Course art
+    incomplete"), the launcher's hand-off to the game mid-extraction, the setup cover over the
+    game, the off-screen game, the capture pass (SceneryPass, CourseArt, SceneStore,
+    OffscreenSurface) and the art's prefs and keys;
+  - CI step "Check setup has no course-art step" fails if any of it comes back;
+  - left dormant, with no caller: the vendored SDL glue's detached mode (`org/libsdl`) and the
+    engine's capture hooks (TourCapture.cpp, `start_scenery`, the showcase camera);
+  - an install updated from 1104 keeps its old still caches (`scenes`..`scenes4`) and art prefs
+    untouched; nothing reads them.
+- **Course and cup previews:** each course is a card the app draws itself (`CourseCards`): the
+  cup's colour over the brand navy, stripes, checker band, course and cup in Barlow. They ship in
+  every build and work offline from the first launch. Rotation is unchanged (2.5 s, 0.3 s fade),
+  and so is the Game Select and cup picker layout. The cup symbols still come from the player's
+  own game data.
+- **Not in the build:** no course stills, captures or game imagery (docs/ASSETS.md). No cleared
+  course stills exist, so cards stand in.
+- **Title (Joseph's confirmed layout):** one cover, edge to edge.
+  - The logo and an understated TAP TO START are grouped low: on the left in landscape, centred
+    in portrait. A subtle scrim sits under them.
+  - A tap anywhere starts and goes to Game Select. Settings and Achievements stay at the top
+    right.
+  - TalkBack: one "tap to start" button, with Settings and Achievements as its actions.
+  - The default cover is the project's own (brand navy, stripes, checker band, wordmark).
+  - **Settings › Display › Title picture** lets Joseph pick his 640x480 still on the phone. It is
+    copied into the app's private files, never shipped or uploaded; **Default title picture**
+    removes the copy.
+  - Landscape crops top and bottom only (more sky than road). Portrait keeps the whole width (no
+    racer cut), with the picture's sky colour carried up and road colour carried down.
+- **Tutorial (Practice Drive), two fixes; everything else unchanged:**
+  - From Game Select or the tutorial offer (the same game action), only the loading cover shows
+    until the race is running. The game's course screen is never seen (`TOUR_SLOT_PRACTICE_LOADING`).
+  - Time Trials' three mushrooms are held back in Practice Drive until the item lesson gives its
+    green shell (`tour_practice_holds_items` in the game's own grant `func_8005995C`). No item box
+    or item window shows before the lesson. Other Time Trials races and Grand Prix are unchanged
+    (`tour_practice_items_test.c`, both builds).
+- **Tests:**
+  - StartupFlowTest at LauncherActivity: an 1104-updated install opens the game directly (no job,
+    no art, nothing new in the shade); setup goes Preparing, Ready, game; no notification
+    mentions course art; the tutorial offer's Start is Practice Drive's action.
+  - MenuFallbackTest: built-in art with no cache, and old caches untouched and never shown.
+  - ClassicMenuTest: the title cover (tap anywhere, icons, low group, crops, accessibility), the
+    loading cover, and the full Practice Drive transition through TourUi.
+  - TitleArtTest; UpgradeDataTest (menus started before checking data).
+- **Needs the Pixel:**
+  - Joseph's own still on the title (only a synthetic stand-in in CI);
+  - the real Practice Drive transition and item lesson with game data;
+  - the real cup symbols.
+
 ## Tester candidate after private build 1103 (2026-12-07, evening)
 
 Baseline: private build 1103 from `ffea5b1`, on top of which this adds one commit. The Pixel report

@@ -30,11 +30,11 @@ import kotlin.concurrent.thread
  */
 internal object SetupJob {
     /**
-     * ART: setup's last step, course art for the title, done by the game
-     * itself (MainActivity, SceneryPass) while this job keeps the app running
-     * in the foreground, the phone awake and the one notification up to date.
+     * Setup is one flow: check the ROM, extract the game, ready. Nothing else
+     * runs after extraction (there is no course-art step: the menus' course
+     * pictures are drawn by the app, CourseCards).
      */
-    enum class Phase { IDLE, CHECKING, EXTRACTING, ART, READY, FAILED }
+    enum class Phase { IDLE, CHECKING, EXTRACTING, READY, FAILED }
 
     /** [percent] is -1 until the extractor reports real progress. */
     data class State(val phase: Phase, val percent: Int = -1, val message: String? = null,
@@ -47,23 +47,11 @@ internal object SetupJob {
     private val main = Handler(Looper.getMainLooper())
 
     val running get() = state.phase == Phase.CHECKING || state.phase == Phase.EXTRACTING
-    /** Any step of setup still going, course art included. */
-    val busy get() = running || state.phase == Phase.ART
+    /** Any step of setup still going. */
+    val busy get() = running
 
-    /** The game screen (MainActivity) exists / is in front: course art needs the first. */
-    @Volatile var hostAlive = false
+    /** The game screen (MainActivity) is in front: a finished setup then leaves nothing in the shade. */
     @Volatile var hostVisible = false
-
-    /** Course art's place on setup's bar (MainActivity reports it). */
-    fun artProgress(percent: Int) {
-        val now = state
-        if (now.phase == Phase.ART && now.percent != percent) update(State(Phase.ART, percent))
-    }
-
-    /** Course art is over; [problem]: why some pictures are missing, or null. */
-    fun artDone(problem: String?) {
-        if (state.phase == Phase.ART) update(State(Phase.READY, 100, message = problem))
-    }
 
     /** Calls [listener] on the main thread now and on every change; returns the way to stop. */
     fun observe(listener: (State) -> Unit): () -> Unit {
@@ -112,12 +100,7 @@ class SetupService : Service() {
         // screen and a tap): that run was the answer, even if it has already
         // ended by the time this arrives. Never a second run from one ask.
         val asked = intent?.getIntExtra(EXTRA_ASKED_AT_RUN, -1) ?: -1
-        val artOnly = intent?.getBooleanExtra(EXTRA_ART_ONLY, false) == true
-        val first = when {
-            artOnly -> SetupJob.Phase.ART
-            rom != null -> SetupJob.Phase.CHECKING
-            else -> SetupJob.Phase.EXTRACTING
-        }
+        val first = if (rom != null) SetupJob.Phase.CHECKING else SetupJob.Phase.EXTRACTING
         val answered = asked >= 0 && asked != SetupJob.runs
         // Already running (a second tap, the screen reopened): keep the one job.
         channel()
@@ -133,7 +116,6 @@ class SetupService : Service() {
             }
             return START_NOT_STICKY
         }
-        if (artOnly) SetupJob.update(SetupJob.State(SetupJob.Phase.ART, 0))
         val starting = notification(SetupJob.state)
         runCatching { ServiceCompat.startForeground(this, NOTIFICATION_ID, starting, foregroundType()) }
         val wake = (getSystemService(POWER_SERVICE) as PowerManager)
@@ -144,7 +126,7 @@ class SetupService : Service() {
         val runId = SetupJob.runs
         thread(name = "mk64-setup") {
             try {
-                if (artOnly) awaitArt() else run(rom)
+                run(rom)
             } finally {
                 if (wake.isHeld) wake.release()
                 // Serialize the final notification with MainActivity.onResume.
@@ -152,8 +134,7 @@ class SetupService : Service() {
                 main.post {
                     if (runId != SetupJob.runs) return@post
                     val final = SetupJob.state
-                    // Course art on its own (an update) leaves nothing in the shade either way.
-                    if (ArtPolicy.removeNotification(final.phase == SetupJob.Phase.READY, SetupJob.hostVisible, artOnly)) {
+                    if (final.phase == SetupJob.Phase.READY && SetupJob.hostVisible) {
                         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                         clearNotification(this)
                     } else {
@@ -199,48 +180,8 @@ class SetupService : Service() {
         }.getOrElse { it.message ?: "Extraction failed." }
         if (error != null) {
             SetupJob.update(SetupJob.State(SetupJob.Phase.FAILED, message = error))
-        } else if (CourseArt.follows) {
-            // The game takes over on the same bar (MainActivity) and this job
-            // keeps it going in the background until the art is done.
-            SetupJob.update(SetupJob.State(SetupJob.Phase.ART, CourseArt.ART_START))
-            awaitArt()
         } else {
             SetupJob.update(SetupJob.State(SetupJob.Phase.READY, 100))
-        }
-    }
-
-    /**
-     * Setup's course-art step: the game does the work (MainActivity draws it
-     * off screen, so it carries on with the app in the background or the phone
-     * locked); this keeps the app in the foreground, the phone awake and the
-     * notification showing the real progress until the game says it is done.
-     */
-    private fun awaitArt() {
-        val started = SystemClock.uptimeMillis()
-        var shown = Int.MIN_VALUE
-        var hostLostAt = 0L
-        var everHosted = false
-        while (SetupJob.state.phase == SetupJob.Phase.ART) {
-            val now = SystemClock.uptimeMillis()
-            val state = SetupJob.state
-            if (state.percent != shown) {
-                shown = state.percent
-                post(state)
-            }
-            if (SetupJob.hostAlive) {
-                hostLostAt = 0L
-                everHosted = true
-            } else if (hostLostAt == 0L) {
-                hostLostAt = now
-            } else if (now - hostLostAt > HOST_GONE_MS) {
-                SetupJob.artDone(artDeferredMessage(everHosted))
-                break
-            }
-            if (now - started > ART_LIMIT_MS) {
-                SetupJob.artDone("Course art took too long.")
-                break
-            }
-            Thread.sleep(250)
         }
     }
 
@@ -304,25 +245,6 @@ class SetupService : Service() {
 
     companion object {
         const val EXTRA_ROM = "rom"
-        private const val EXTRA_ART_ONLY = "artOnly"
-        /** Longest the course-art step may keep the phone awake. */
-        private const val ART_LIMIT_MS = 6 * 60 * 1000L
-        /** Without the game screen this long, the course-art step ends. */
-        internal const val HOST_GONE_MS = 10_000L
-
-        /**
-         * Why the art waits. It needs the game screen, which Android only lets
-         * the app open while it is in front: if the player left during the first
-         * moments of extraction (before LauncherActivity handed over), the game
-         * screen was never opened and the art can't start until they come back.
-         * Either way nothing is lost: the next time the game opens it makes only
-         * the missing pictures (CourseArt.needed), before the title.
-         */
-        internal fun artDeferredMessage(everHosted: Boolean) = if (everHosted) {
-            "Course art stopped when the game was closed. Open the game and it finishes the pictures first."
-        } else {
-            "Course art waits for you: open the game and it makes the course pictures before the title."
-        }
         private const val EXTRA_ASKED_AT_RUN = "askedAtRun"
         private const val CHANNEL = "setup"
         private const val NOTIFICATION_ID = 64
@@ -343,18 +265,6 @@ class SetupService : Service() {
                 intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
-        }
-
-        /**
-         * Course art on its own (an install that already has the game): from
-         * the game screen while it is in front, as Android requires.
-         */
-        fun startArt(context: Context) {
-            if (SetupJob.busy) return
-            val intent = Intent(context, SetupService::class.java).putExtra(EXTRA_ART_ONLY, true)
-            runCatching {
-                if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(intent) else context.startService(intent)
-            }
         }
 
         /** Clear only setup's own shade entry, including any left by an older build. */
@@ -378,28 +288,14 @@ class SetupService : Service() {
                     .setContentText("Making sure it's a supported Mario Kart 64 dump")
                     .setProgress(0, 0, true).setOngoing(true)
                 SetupJob.Phase.EXTRACTING -> {
-                    // One bar for all of setup: with course art to follow, extraction is its first 85%.
-                    val whole = CourseArt.overall(state.percent)
+                    val whole = state.percent
                     builder
                         .setSmallIcon(android.R.drawable.stat_sys_download)
                         .setContentTitle(if (whole >= 0) "Preparing your game · $whole%" else "Preparing your game")
                         .setContentText("Getting the game ready from your ROM")
                         .setProgress(100, whole.coerceAtLeast(0), whole < 0).setOngoing(true)
                 }
-                SetupJob.Phase.ART -> {
-                    val whole = state.percent.coerceIn(0, 100)
-                    builder
-                        .setSmallIcon(android.R.drawable.stat_sys_download)
-                        .setContentTitle("Preparing course art · $whole%")
-                        .setContentText("Getting course pictures from your game for the title")
-                        .setProgress(100, whole, false).setOngoing(true)
-                }
-                SetupJob.Phase.READY -> if (state.message != null) builder
-                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
-                    .setContentTitle("Course art incomplete")
-                    .setContentText(state.message)
-                    .setAutoCancel(true)
-                else builder
+                SetupJob.Phase.READY -> builder
                     .setSmallIcon(android.R.drawable.stat_sys_download_done)
                     .setContentTitle("Ready")
                     .setContentText("Tap to start racing")

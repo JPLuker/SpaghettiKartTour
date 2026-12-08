@@ -176,6 +176,18 @@ jobs:
         g++ -std=c++17 -Wall -Wextra -I"$RUNNER_TEMP" android/tests/tour_showcase_camera_test.cpp \
           -o "$RUNNER_TEMP/tour-showcase-camera-test"
         "$RUNNER_TEMP/tour-showcase-camera-test"
+        # Practice Drive items: no Time Trials mushrooms before the item lesson; the lesson's shell works.
+        grep -Pzq 'gTourPractice = 1;\n\s*gTourPracticeItemsLocked = 1;' src/port/android/TourMenu.c
+        grep -Pzq 'case TOUR_GOAL_PRACTICE_ITEM:\n\s*practice_item_goal\(value\);' src/port/android/TourMenu.c
+        grep -qF 's[TOUR_SLOT_PRACTICE_LOADING] = (gTourPractice && gGamestate != RACING) ? 1 : 0;' src/port/android/TourMenu.c
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/practice_items_engine.inc" src/code_80057C60.c func_8005995C
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/practice_items_tour.inc" \
+          src/port/android/TourMenu.c tour_practice_holds_items practice_item_goal
+        for define in -D__ANDROID__ -U__ANDROID__; do
+          gcc -std=gnu11 -Wall -Wno-unused-function -I"$RUNNER_TEMP" $define \
+            android/tests/tour_practice_items_test.c -o "$RUNNER_TEMP/tour-practice-items-test"
+          "$RUNNER_TEMP/tour-practice-items-test"
+        done
         # Countdown lights and REV: the game's Lakitu starter and object timers, frame by frame.
         grep -q 'TOUR_LIGHT(1);' src/engine/objects/Lakitu.cpp
         python3 android/tests/extract_c_function.py "$RUNNER_TEMP/countdown_timers.inc" \
@@ -186,6 +198,16 @@ jobs:
         g++ -std=gnu++17 -Wall -Wno-unused-function -Wno-unused-variable -I"$RUNNER_TEMP" \
           android/tests/tour_countdown_test.cpp -o "$RUNNER_TEMP/tour-countdown-test"
         "$RUNNER_TEMP/tour-countdown-test"
+
+    # Setup is one flow: no course-art capture step anywhere in the app (StartupFlowTest
+    # checks the entry points on the emulator). The vendored SDL glue's detached mode
+    # (org/libsdl) and the engine's dormant capture hooks have no caller left.
+    - name: Check setup has no course-art step
+      run: |
+        if grep -rnE "SceneryPass|CourseArt\b|SceneStore|GOAL_SCENERY|prepareDetached|startDetached|requestFrame|takeFrame|Preparing course art|Getting course pictures" \
+            android/app/src/main/java/com/izzy android/app/src/main/res; then
+          echo "::error::course-art prep is back in the app"; exit 1
+        fi
 
     # tools/tester-feed/private-tester-build.yml runs only in the private tester
     # repository; its guarantees are checked here, and the checkers themselves too.
@@ -372,9 +394,10 @@ jobs:
         python3 - <<'PY'
         import base64, glob, hashlib, io, os
         from PIL import Image
-        keep = ("01_title", "02_game_select", "04_course_select", "11_title_scene", "12_game_select_scene",
-                "14_cup_mushroom_scene", "15_cup_flower_scene", "16_cup_star_none", "06_race_intro",
-                "08b_results_ready", "08c_results_moving_on", "15_setup_course_art")
+        keep = ("01_title", "02_game_select", "11_title_cover", "11b_title_cover", "12_game_select",
+                "14_cup_mushroom_cards", "15_cup_flower_cards", "16_cup_special_cards", "16b_course_tt_card",
+                "16_setup_preparing", "17_practice_loading", "17b_practice_banner", "06_race_intro",
+                "08b_results_ready")
         for path in sorted(glob.glob("ui-screenshots/*.png")):
             name = os.path.basename(path)[:-4]
             if not name.startswith(keep):

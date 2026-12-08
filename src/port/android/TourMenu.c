@@ -241,6 +241,26 @@ const char* android_tour_cup_name(void) {
 // the drive ends after two of the three laps, so no time, record or ghost is
 // saved.
 int gTourPractice = 0;
+// Practice Drive teaches items in its own lesson (PracticeCoach's throw steps):
+// until then it holds back Time Trials' starting mushrooms, so no item box or
+// item window shows before the lesson. Practice Drive only; never other races.
+int gTourPracticeItemsLocked = 0;
+
+// Read by the Time Trials mushroom grant (code_80057C60.c, func_8005995C).
+int tour_practice_holds_items(void) {
+    return gTourPractice && gTourPracticeItemsLocked && gGamestate == RACING;
+}
+
+// The item lesson (TOUR_GOAL_PRACTICE_ITEM): the first item of the drive.
+// It unlocks items for the rest of the drive and gives [value] to player one.
+static void practice_item_goal(int value) {
+    if (gTourPractice && gGamestate == RACING && gRaceState == RACE_IN_PROGRESS && !gIsGamePaused &&
+        gPlayerOne->currentItemCopy != value) {
+        if (gPlayerOne->currentItemCopy != ITEM_NONE) consume_item(PLAYER_ONE);
+        gTourPracticeItemsLocked = 0;
+        func_8007ABFC(PLAYER_ONE, value);
+    }
+}
 
 static int mode_column(int mode) {
     for (int c = 0; c <= gPlayerModeSelection[0]; c++) {
@@ -281,6 +301,7 @@ static void start_practice(void) {
     gMenuSelection = COURSE_SELECT_MENU;
     func_8009E1C0();
     gTourPractice = 1;
+    gTourPracticeItemsLocked = 1;
 }
 
 // Course art: the same way into a race as Practice Drive, on any cup course.
@@ -467,6 +488,7 @@ static void fill_snapshot(int* s, int screen) {
     s[TOUR_SLOT_EXTRA] = has_unlocked_extra_mode() ? 1 : 0;
     s[TOUR_SLOT_CUP_RACE] = gCourseIndexInCup;
     s[TOUR_SLOT_PRACTICE] = (gTourPractice && gGamestate == RACING) ? 1 : 0;
+    s[TOUR_SLOT_PRACTICE_LOADING] = (gTourPractice && gGamestate != RACING) ? 1 : 0;
     s[TOUR_SLOT_HELD_ITEM] = (gGamestate == RACING) ? gPlayerOne->currentItemCopy : 0;
     {
         int count = 0;
@@ -669,12 +691,7 @@ static void apply_goal(int kind, int value, int confirm) {
             return;
 
         case TOUR_GOAL_PRACTICE_ITEM:
-            if (gTourPractice && gGamestate == RACING && gRaceState == RACE_IN_PROGRESS && !gIsGamePaused &&
-                gPlayerOne->currentItemCopy != value) {
-                // Time Trials' mushrooms make way for the practice item.
-                if (gPlayerOne->currentItemCopy != ITEM_NONE) consume_item(PLAYER_ONE);
-                func_8007ABFC(PLAYER_ONE, value);
-            }
+            practice_item_goal(value);
             return;
 
         case TOUR_GOAL_START: {
@@ -880,6 +897,7 @@ void android_tour_frame(void) {
     if (gTourPractice) {
         if (gGamestate != RACING && gMenuSelection != COURSE_SELECT_MENU) {
             gTourPractice = 0;
+            gTourPracticeItemsLocked = 0;
         } else if (gGamestate == RACING && playerHUD[PLAYER_ONE].lapCount >= 2 && !gIsInQuitToMenuTransition) {
             gIsGamePaused = 0;
             func_80290338();

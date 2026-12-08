@@ -113,11 +113,6 @@ internal class TourUi(context: Context, private val host: Host) {
     private val menus = ClassicMenuView(context, host)
     private val coach = PracticeCoach(context, host)
     private val unlockToast = UnlockToastView(context).apply { visibility = View.GONE }
-    /** Setup's own screen over the game while course art is prepared (CourseArt, SceneryPass). */
-    internal val setupScreen = SetupScreenView(context).apply {
-        visibility = View.GONE
-        absorbTouches = true
-    }
     private var cups: Array<String> = emptyArray()
     private var tracks: Array<String> = emptyArray()
     private var namedCup = -2
@@ -184,7 +179,6 @@ internal class TourUi(context: Context, private val host: Host) {
 
         root.addView(menus, FrameLayout.LayoutParams(-1, -1))
         root.addView(unlockToast, FrameLayout.LayoutParams(-1, -1))
-        root.addView(setupScreen, FrameLayout.LayoutParams(-1, -1))
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
             insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -344,35 +338,6 @@ internal class TourUi(context: Context, private val host: Host) {
 
     fun itemGesture(direction: Int) = coach.itemGesture(direction)
 
-    /**
-     * Setup's screen over the game while the course art is prepared: shown
-     * with [ArtCover]'s step, words, progress and buttons; gone with null.
-     * The title is never seen before it is dropped.
-     */
-    fun setupCover(cover: ArtCover?) {
-        setupScreen.visibility = visible(cover != null)
-        if (cover == null) { shownCover = null; return }
-        // Asked every refresh: only a real change touches the views.
-        val key = listOf(cover.step, cover.title, cover.message, cover.percent, cover.primary?.first, cover.secondary?.first)
-        if (key == shownCover) return
-        shownCover = key
-        setupScreen.steps.current = cover.step
-        setupScreen.heading.text = cover.title
-        setupScreen.status.text = cover.message
-        setupScreen.setProgress(cover.percent)
-        setupScreen.button(setupScreen.primary, cover.primary?.first, UiKit.Style.PRIMARY, cover.primary?.second)
-        setupScreen.button(setupScreen.secondary, cover.secondary?.first, UiKit.Style.GLASS, cover.secondary?.second)
-    }
-
-    /** What setup's screen shows over the game; buttons are a label and its action. */
-    data class ArtCover(val step: Int, val title: String, val message: String, val percent: Int?,
-                        val primary: Pair<String, () -> Unit>? = null,
-                        val secondary: Pair<String, () -> Unit>? = null)
-
-    private var shownCover: List<Any?>? = null
-
-    internal val setupShown get() = setupScreen.visibility == View.VISIBLE
-
     /** Achievement unlocks to announce, once each, outside races. */
     fun announce(unlocks: List<Achievement>) = unlockToast.queue(unlocks)
 
@@ -396,7 +361,10 @@ internal class TourUi(context: Context, private val host: Host) {
         // On results the buttons are the controls; the swipe/tap layer only
         // stays for the stock sub-screens without buttons (ghost saving), never
         // on Grand Prix results, where a stray tap would be a stock A.
-        surface.visibility = visible(driving || screen == S.OTHER || (screen == S.RESULTS && options == 0 && !grandPrixResults))
+        // Practice Drive on its way in: the menus' loading cover holds the whole screen.
+        val practiceLoading = next.practiceLoading && !race
+        surface.visibility = visible(!practiceLoading &&
+            (driving || screen == S.OTHER || (screen == S.RESULTS && options == 0 && !grandPrixResults)))
         pauseButton.visibility = visible(race)
         // The course intro (Grand Prix) has the top of the screen
         // until the first countdown light: LAP and TIME wait; Pause stays.
@@ -422,7 +390,7 @@ internal class TourUi(context: Context, private val host: Host) {
         itemBox.visibility = visible(driving && (usable || next.itemRolling))
         itemBox.armed = driving && usable
         itemBox.count = if (driving && usable) next.itemCount else 0
-        genericLayer.visibility = visible(screen == S.OTHER || screen == S.RESULTS && !finishing)
+        genericLayer.visibility = visible(!practiceLoading && (screen == S.OTHER || screen == S.RESULTS && !finishing))
         updateResults(next, screen, grandPrixResults, phase, options)
         resultsShare.visibility = visible(screen == S.RESULTS && host.raceDiagnostics)
         // On Grand Prix results, Back ends the cup: it says so, and asks first.
@@ -431,7 +399,7 @@ internal class TourUi(context: Context, private val host: Host) {
         if (genericBack.text != backLabel) genericBack.text = backLabel
         genericBack.visibility = visible(!lost)
 
-        val classic = screen in setOf(S.INTRO, S.TITLE, S.MODE_MENU, S.DRIVER, S.COURSE_MENU, S.PAUSED)
+        val classic = practiceLoading || screen in setOf(S.INTRO, S.TITLE, S.MODE_MENU, S.DRIVER, S.COURSE_MENU, S.PAUSED)
         menus.visibility = visible(classic)
         if (classic) {
             if (screen == S.COURSE_MENU && (namedCup != next.cup || cups.isEmpty())) {

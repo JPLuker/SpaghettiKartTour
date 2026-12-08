@@ -17,9 +17,8 @@ import androidx.core.content.res.ResourcesCompat
 /**
  * SpaghettiKartTour's own interface pieces, shared by every screen and the race
  * HUD: Barlow type, angled buttons with real pressed states, round icon
- * buttons in fixed corners, glass panels, and the crossfading course backdrop.
- * Everything is drawn in code (see docs/ASSETS.md); MK64 scenery comes only
- * from the player's own game data.
+ * buttons in fixed corners and glass panels. Everything is drawn in code
+ * (see docs/ASSETS.md); MK64 art comes only from the player's own game data.
  */
 internal class UiKit private constructor(context: Context) {
     val density = context.resources.displayMetrics.density
@@ -266,69 +265,5 @@ internal class UiKit private constructor(context: Context) {
             "LuigiRaceway", "KoopaTroopaBeach", "RoyalRaceway", "MooMooFarm", "MarioRaceway", "ChocoMountain",
             "WarioStadium", "SherbetLand", "DksJungleParkway", "YoshiValley", "BowsersCastle", "BansheeBoardwalk",
             "FrappeSnowland", "ToadsTurnpike", "KalimariDesert", "RainbowRoad")
-    }
-}
-
-/**
- * Full-bleed, HUD-free course views crossfading slowly behind a still menu.
- * The views are captured from the player's own races (SceneStore); a course
- * that hasn't been raced yet is simply skipped. With none captured, a clean
- * drawn backdrop stands in: the game's tiny 128x78 previews are never
- * stretched to full screen.
- */
-internal class CourseBackdrop(private val scenes: SceneStore) {
-    private val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-    private val shade = Paint()
-    private var start = SystemClock.uptimeMillis()
-    /** Fixed course instead of rotating (course picker, title). */
-    var fixed: String? = null
-
-    private fun list(portrait: Boolean): List<Bitmap> {
-        val f = fixed
-        val names = if (f != null) listOf(f) else UiKit.COURSES
-        return names.mapNotNull { scenes.scene(it, portrait) }
-    }
-
-    /** Draws the backdrop; returns the delay in ms until it next needs drawing, or -1. */
-    fun draw(canvas: Canvas, width: Int, height: Int, darken: Int = 0x55000000): Long {
-        val full = Rect(0, 0, width, height)
-        val list = list(height > width)
-        if (list.isEmpty()) {
-            Brand.menuFallback(canvas, width, height)
-            return -1
-        }
-        if (list.size == 1) {
-            MenuArt.drawCover(canvas, list[0], full, smooth)
-            vignette(canvas, width, height, darken)
-            return -1
-        }
-        val elapsed = SystemClock.uptimeMillis() - start
-        val index = ((elapsed / HOLD_MS) % list.size).toInt()
-        val into = elapsed % HOLD_MS
-        MenuArt.drawCover(canvas, list[index], full, smooth)
-        val next: Long
-        if (into > HOLD_MS - FADE_MS) {
-            val t = (into - (HOLD_MS - FADE_MS)).toFloat() / FADE_MS
-            smooth.alpha = (255 * t).toInt().coerceIn(0, 255)
-            MenuArt.drawCover(canvas, list[(index + 1) % list.size], full, smooth)
-            smooth.alpha = 255
-            next = 33
-        } else {
-            next = (HOLD_MS - FADE_MS - into).coerceAtLeast(16)
-        }
-        vignette(canvas, width, height, darken)
-        return next
-    }
-
-    private fun vignette(canvas: Canvas, width: Int, height: Int, darken: Int) {
-        shade.shader = LinearGradient(0f, 0f, 0f, height.toFloat(), intArrayOf(0x33000000, darken, 0xaa000000.toInt()),
-            floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shade)
-        shade.shader = null
-    }
-
-    companion object {
-        const val HOLD_MS = 7000L
-        const val FADE_MS = 1600L
     }
 }

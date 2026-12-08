@@ -1096,9 +1096,24 @@ void func_8005994C(void) {
     D_8018D214 = true;
 }
 
+#ifdef __ANDROID__
+int tour_practice_holds_items(void); // TourMenu.c
+#endif
+
 void func_8005995C(void) {
     s32 i;
     Player* player = gPlayerOne;
+#ifdef __ANDROID__
+    // Practice Drive, before its item lesson: no Time Trials mushrooms, now or
+    // as refills, so no item shows before the lesson gives the first one.
+    if (tour_practice_holds_items()) {
+        for (i = 0; i < 4; i++) {
+            playerHUD[i].unk_75 = 0;
+        }
+        D_80165890 = 0;
+        return;
+    }
+#endif
     for (i = 0; i < 4; i++) {
         if ((D_80165890 != 0) && (player->type & PLAYER_INVISIBLE_OR_BOMB)) {
             player->currentItemCopy = ITEM_MUSHROOM;

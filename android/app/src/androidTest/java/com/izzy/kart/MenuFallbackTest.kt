@@ -90,90 +90,62 @@ class MenuFallbackTest {
         }
     }
 
-    /** Independent review of f27344d: starting the picture store must leave every older folder alone. */
-    @Test fun preparingTheSceneFolderKeepsOlderFolders() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val root = File(context.cacheDir, "scene-prepare-${System.nanoTime()}").apply { mkdirs() }
-        try {
-            val old = listOf("scenes", "scenes2", "scenes3").associateWith { name ->
-                File(File(root, name).apply { mkdirs() }, "luigiraceway_l.webp").apply { writeBytes(name.toByteArray()) }
-            }
-            val dir = SceneStore.prepare(root)
-            assertEquals(SceneStore.DIR, dir.name)
-            assertTrue(dir.isDirectory)
-            old.forEach { (name, f) -> assertTrue("$name kept", f.isFile && f.readText() == name) }
-        } finally {
-            root.deleteRecursively()
-        }
-    }
-
-    @Test fun unreadableSceneFallsBackAndIsRemoved() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val store = SceneStore.get(context)
-        val course = "Zz Fallback Test Course"
-        val file = File(File(context.filesDir, SceneStore.DIR), "${store.key(course)}_p.webp")
-        file.parentFile?.mkdirs()
-        file.writeBytes(byteArrayOf(1, 2, 3, 4, 5))
-        try {
-            assertNull(store.scene(course, true))
-            assertFalse(store.usable(course, true))
-            assertFalse("a broken scene is removed so the next race recaptures it", file.exists())
-        } finally {
-            file.delete()
-        }
-    }
-
     /**
-     * Pixel report: Flower Cup showed the Luigi Raceway scene. The preview must
-     * belong to the selected cup (a raced course of that cup), and with none
-     * raced there's no scene at all, never another cup's.
+     * Offline from the first launch: no cache, no capture, no network. With
+     * an older build's still caches on disk (scenes, scenes2..scenes4), the
+     * title and cup previews draw the app's own art, never those files, and
+     * the files are left exactly as they are.
      */
-    @Test fun cupPreviewBelongsToTheSelectedCup() {
+    @Test fun builtInArtShowsWithoutAnyCacheAndOldCachesAreLeftAlone() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val store = SceneStore.get(context)
-        val dir = File(context.filesDir, SceneStore.DIR).apply { mkdirs() }
         val made = mutableListOf<File>()
-        fun capture(course: String) {
-            for (o in listOf("p", "l")) {
-                val f = File(dir, "${store.key(course)}_$o.webp")
-                val b = android.graphics.Bitmap.createBitmap(640, 480, android.graphics.Bitmap.Config.ARGB_8888)
-                b.eraseColor(android.graphics.Color.rgb(40, 120, 60))
-                java.io.FileOutputStream(f).use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-                made += f
-            }
-        }
-        val cups = arrayOf("Mushroom Cup", "Flower Cup", "Star Cup", "Special Cup")
-        val flower = arrayOf("Toad's Turnpike", "Frappe Snowland", "Choco Mountain", "Mario Raceway")
-        val mushroom = arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert")
-        fun preview(cup: Int, tracks: Array<String>, width: Int, height: Int): String? {
-            var shown: String? = "unset"
-            InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                val view = ClassicMenuView(context, host, stillOverride = { store.scene(it, height > width) })
-                view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
-                view.layout(0, 0, width, height)
-                view.show(state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.GRAND_PRIX,
-                    TourState.CUP_COUNT to 4, TourState.CUP to cup), cups, tracks, Rect())
-                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                view.draw(Canvas(bitmap))
-                bitmap.recycle()
-                shown = view.shownPreview
-            }
-            return shown
+        val createdDirs = mutableListOf<File>()
+        fun stale(dir: String, name: String): File {
+            val d = File(context.filesDir, dir)
+            if (!d.exists()) { d.mkdirs(); createdDirs += d }
+            val f = File(d, name)
+            if (f.exists()) return f // not ours: never touched
+            val b = Bitmap.createBitmap(1440, 648, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.MAGENTA) }
+            java.io.FileOutputStream(f).use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            made += f
+            return f
         }
         try {
-            capture("Luigi Raceway")
-            for ((w, h) in listOf(540 to 1200, 1200 to 540)) {
-                assertEquals("Luigi Raceway", preview(0, mushroom, w, h))
-                assertNull("only Luigi Raceway raced: Flower Cup shows no scene", preview(1, flower, w, h))
+            assertNull("no title picture chosen here", TitleArt.load(context))
+            val before = listOf(stale("scenes3", "luigiraceway_l.webp"), stale("scenes4", "bowserscastle_l.webp"))
+                .associateWith { it.readBytes().contentHashCode() }
+            InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                for ((width, height) in listOf(540 to 1200, 1200 to 540)) {
+                    val view = ClassicMenuView(context, host)
+                    view.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                    view.layout(0, 0, width, height)
+                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    view.show(state(TourState.SCREEN to S.TITLE), emptyArray(), emptyArray(), Rect())
+                    view.draw(Canvas(bitmap))
+                    assertFalse("the branded cover", view.shownTitlePicture)
+                    for ((cup, tracks) in listOf(0 to arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach",
+                            "Kalimari Desert"), 3 to arrayOf("D.K.'s Jungle Parkway", "Yoshi Valley", "Banshee Boardwalk",
+                            "Rainbow Road"))) {
+                        view.show(state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.GRAND_PRIX,
+                            TourState.CUP_COUNT to 4, TourState.CUP to cup, TourState.COURSE_COUNT to 4),
+                            arrayOf("Mushroom Cup", "Flower Cup", "Star Cup", "Special Cup"), tracks, Rect())
+                        view.draw(Canvas(bitmap))
+                        assertEquals("the selected cup's first course card", tracks.first(), view.shownPreview)
+                        // No stale magenta still anywhere on screen.
+                        var magenta = 0
+                        for (y in 0 until height step 11) for (x in 0 until width step 11) {
+                            if (bitmap.getPixel(x, y) == android.graphics.Color.MAGENTA) magenta++
+                        }
+                        assertEquals("cup $cup, ${width}x$height", 0, magenta)
+                    }
+                    bitmap.recycle()
+                }
             }
-            capture("Choco Mountain")
-            capture("Toad's Turnpike")
-            for ((w, h) in listOf(540 to 1200, 1200 to 540)) {
-                assertEquals("first raced course of the cup", "Toad's Turnpike", preview(1, flower, w, h))
-            }
+            before.forEach { (f, hash) -> assertEquals("${f.path} untouched", hash, f.readBytes().contentHashCode()) }
         } finally {
             made.forEach { it.delete() }
+            createdDirs.forEach { it.delete() }
         }
     }
 }

@@ -5,7 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -23,10 +23,10 @@ import java.security.MessageDigest
  * never a real one) under its Android Keystore key. Skipped unless the script
  * passes `upgradeStep`, so the ordinary suite never writes any of it.
  *
- * `verify` first starts the updated app's own menu pictures the way the game
- * does (SceneStore, then the title and a cup picker drawn), so anything that
- * start-up would delete or rewrite is caught by the checks that follow, and
- * an older folder's still must not be shown.
+ * `verify` first starts and draws the updated app's menus (the title and a
+ * cup picker), so anything that start-up would delete or rewrite is caught by
+ * the checks that follow: older builds' still caches (scenes2, scenes3) stay
+ * byte for byte, and the menus show the app's own art, never those files.
  */
 @RunWith(AndroidJUnit4::class)
 class UpgradeDataTest {
@@ -50,7 +50,7 @@ class UpgradeDataTest {
 
     private val saveFile get() = File(GameAssets.gameDir(context), "upgrade-probe.sav")
     private val sceneFile get() = File(File(context.filesDir, "scenes2"), "upgrade-probe.webp")
-    /** A real, decodable still in the folder build 1103 used, named as SceneStore names Luigi Raceway's. */
+    /** A real, decodable still in the folder build 1103 used, named as it named Luigi Raceway's. */
     private val staleStill get() = File(File(context.filesDir, "scenes3"), "luigiraceway_l.webp")
     private fun sha(data: ByteArray) = TesterUpdates.toHex(MessageDigest.getInstance("SHA-256").digest(data))
     private val settings get() = context.getSharedPreferences("com.izzy.kart.prefs", Context.MODE_PRIVATE)
@@ -89,7 +89,6 @@ class UpgradeDataTest {
         assumeTrue("run by upgrade_check.sh", step() == "verify")
         expectVersion()
         startMenus()
-        assertNull("an older folder's still is never shown", SceneStore.get(context).scene("Luigi Raceway", portrait = false))
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         assertEquals("settings", "settings survive", settings.getString(probe, null))
         val seededAt = settings.getInt("$probe.version", -1)
@@ -119,9 +118,8 @@ class UpgradeDataTest {
         TesterToken.clear(context)
     }
 
-    /** The updated app's menu pictures, started and drawn as the game does (no game data needed). */
+    /** The updated app's menus, started and drawn as the game does (no game data needed). */
     private fun startMenus() {
-        SceneStore.get(context)
         val host = object : TourUi.Host {
             override fun goal(kind: Int, value: Int, confirm: Boolean) {}
             override fun choosePause(option: Int) {}
@@ -149,7 +147,10 @@ class UpgradeDataTest {
                 val bitmap = android.graphics.Bitmap.createBitmap(1080, 2400, android.graphics.Bitmap.Config.ARGB_8888)
                 view.draw(android.graphics.Canvas(bitmap))
                 bitmap.recycle()
-                assertNull("no older still on the cup picker", view.shownPreview)
+                assertFalse("the title draws the built-in cover, not an old still", view.shownTitlePicture)
+                if (s.screen == TourState.COURSE_MENU) {
+                    assertEquals("the cup picker draws the course card", "Luigi Raceway", view.shownPreview)
+                }
             }
         }
     }

@@ -25,6 +25,8 @@ internal class TourState(private val slots: IntArray) {
     val resultOptions get() = at(RESULT_OPTIONS)
     val resultCursor get() = at(RESULT_CURSOR)
     val practice get() = at(PRACTICE) != 0
+    /** Practice Drive asked for, its race not running yet: the loading cover, never the course picker. */
+    val practiceLoading get() = at(PRACTICE_LOADING) != 0
     val heldItem get() = at(HELD_ITEM)
     /** The item player one can still use, including orbiting triple shells and a trailing bunch (0: none). */
     val usableItem get() = at(USABLE_ITEM)
@@ -77,7 +79,8 @@ internal class TourState(private val slots: IntArray) {
         const val STANDINGS = 35; const val STANDING_FIELDS = 4
         const val USABLE_ITEM = STANDINGS + 8 * STANDING_FIELDS; const val ITEM_COUNT = USABLE_ITEM + 1
         const val ITEM_ROLLING = USABLE_ITEM + 2
-        const val SLOT_COUNT = USABLE_ITEM + 3
+        const val PRACTICE_LOADING = USABLE_ITEM + 3
+        const val SLOT_COUNT = USABLE_ITEM + 4
         // Grand Prix results phases (TOUR_RESULTS_* in TourNextRace.h)
         const val RESULTS_NONE = 0; const val RESULTS_FINISHING = 1; const val RESULTS_COUNTING = 2
         const val RESULTS_READY = 3; const val RESULTS_ADVANCING = 4; const val RESULTS_LOST = 5
@@ -98,7 +101,6 @@ internal class TourState(private val slots: IntArray) {
         // Direct game actions (TOUR_GOAL_START etc.): no stock cursor walking.
         const val GOAL_START = 13; const val GOAL_DRIVER_START = 14; const val GOAL_COURSE_START = 15
         const val GOAL_NEXT_RACE = 16 // Grand Prix results: next race / cup end, once
-        const val GOAL_SCENERY = 17   // value: cup * 4 + course, a muted run to the grid for course art
 
         /** Time Trials end-menu options, in the game's order (TOUR_SLOT_RESULT_OPTIONS bits). */
         val RESULT_OPTION_NAMES = listOf("Retry", "Change course", "Change driver", "Quit", "Replay", "Save ghost")

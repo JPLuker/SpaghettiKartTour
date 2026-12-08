@@ -21,11 +21,9 @@ import kotlin.concurrent.thread
  * carries on with this screen closed, the app in the background or the phone
  * locked, and reopening this screen shows where it is instead of starting it
  * again. The steps are named on screen (SetupScreenView): Checking ROM,
- * Preparing, Course art, Ready. Course art is made by the game itself, so
- * once extraction is really under way MainActivity takes over the same
- * screen (it has to exist before the app may be in the background, because
- * Android doesn't let a background app open a screen): it shows the rest of
- * extraction, then starts the game off screen for the art (CourseArt).
+ * Preparing, Ready. That is all of setup: when it is ready the game opens on
+ * its title. Nothing else is prepared on first run or after an update (the
+ * menus' course pictures are the app's own, CourseCards).
  *
  * Nothing about the game is shipped in the APK: the ROM stays on the device and
  * the extraction runs here, on demand.
@@ -83,10 +81,6 @@ class LauncherActivity : ComponentActivity() {
         thread(name = "mk64-prepare") {
             // A running job owns the files; don't touch them under it.
             val stagingError = if (SetupJob.busy) null else GameAssets.stageBundledAssets(this)
-            // Course art (framed stills for the menus) follows extraction on the
-            // same bar when the menus still need it. Already extracted (an
-            // upgrade): the game does only the art, on a bar of its own from 0.
-            CourseArt.follows = (SetupJob.running || !GameAssets.isExtracted(this)) && CourseArt.needed(this)
             runOnUiThread {
                 if (stagingError != null) {
                     show(Step.FAILED, "Setup problem", stagingError)
@@ -118,33 +112,15 @@ class LauncherActivity : ComponentActivity() {
             SetupJob.Phase.IDLE -> if (!GameAssets.isExtracted(this)) show(Step.CHOOSE, "Choose ROM", romInstructions)
             SetupJob.Phase.CHECKING -> show(Step.CHECKING, "Checking ROM", "Making sure it's a supported Mario Kart 64 dump…")
             SetupJob.Phase.EXTRACTING -> {
-                show(Step.EXTRACTING, "Preparing your game",
-                    if (CourseArt.follows && CourseArt.handoff) EXTRACTING_WITH_ART else EXTRACTING_ONLY)
-                screen.setProgress(CourseArt.overall(state.percent))
-                // With course art to follow, the game screen carries on from here as
-                // soon as the ROM is plainly extracting (not one that fails at once).
-                if (CourseArt.follows && CourseArt.handoff && state.percent >= HANDOFF_PERCENT && !leaving) {
-                    leaving = true
-                    startGame()
-                }
-            }
-            SetupJob.Phase.ART -> if (!leaving) {
-                leaving = true
-                startGame()
+                show(Step.EXTRACTING, "Preparing your game", EXTRACTING_ONLY)
+                screen.setProgress(state.percent)
             }
             SetupJob.Phase.READY -> {
-                if (CourseArt.follows) {
-                    // The game opens on this same screen and carries on from here.
-                    show(Step.ART, "Preparing course art", ART_MESSAGE)
-                    screen.setProgress(CourseArt.ART_START)
-                } else {
-                    show(Step.READY, "Ready", "Ready to race.")
-                    screen.setProgress(100)
-                }
+                show(Step.READY, "Ready", "Ready to race.")
+                screen.setProgress(100)
                 if (!leaving) {
                     leaving = true
-                    screen.postDelayed({ if (!isFinishing && !isDestroyed) startGame() },
-                        if (CourseArt.follows) 150L else 450L)
+                    screen.postDelayed({ if (!isFinishing && !isDestroyed) startGame() }, READY_SHOWN_MS)
                 }
             }
             SetupJob.Phase.FAILED -> if (state.romRefused) {
@@ -181,18 +157,17 @@ class LauncherActivity : ComponentActivity() {
         setContentView(screen)
     }
 
-    private enum class Step { BUSY, CHOOSE, CHECKING, EXTRACTING, ART, READY, FAILED, FAILED_ROM }
+    private enum class Step { BUSY, CHOOSE, CHECKING, EXTRACTING, READY, FAILED, FAILED_ROM }
 
     /** One state at a time: the heading names it, and only its own controls show. */
     private fun show(step: Step, title: String, message: String) {
         screen.heading.text = title
         screen.status.text = message
-        val working = step == Step.CHECKING || step == Step.EXTRACTING || step == Step.BUSY || step == Step.ART
+        val working = step == Step.CHECKING || step == Step.EXTRACTING || step == Step.BUSY
         screen.steps.visibility = if (step == Step.BUSY) View.INVISIBLE else View.VISIBLE
         screen.steps.current = when (step) {
             Step.CHECKING -> SetupScreenView.STEP_CHECKING
             Step.EXTRACTING -> SetupScreenView.STEP_PREPARING
-            Step.ART -> SetupScreenView.STEP_ART
             Step.READY -> SetupScreenView.STEP_READY
             else -> -1
         }
@@ -220,8 +195,7 @@ class LauncherActivity : ComponentActivity() {
     }
 
     private fun startGame() {
-        startActivity(Intent(this, MainActivity::class.java)
-            .putExtra(MainActivity.EXTRA_ART_BASE, if (CourseArt.follows) CourseArt.ART_START else 0))
+        startActivity(Intent(this, MainActivity::class.java))
         finish()
     }
 
@@ -230,19 +204,9 @@ class LauncherActivity : ComponentActivity() {
 
     internal companion object {
         const val ASKED_NOTIFICATIONS = "askedSetupNotifications"
-        /** Extraction's own progress before the game screen takes setup over. */
-        const val HANDOFF_PERCENT = 2
+        /** "Ready" stays up this long before the game opens. */
+        const val READY_SHOWN_MS = 450L
         const val EXTRACTING_ONLY = "This happens once, on this phone, and can take a few minutes. You can leave " +
             "the app or lock the phone; it carries on."
-        /**
-         * Until the game screen takes over (a few seconds in), leaving the app
-         * stops course art from starting by itself: extraction still finishes,
-         * and the art is made when the player comes back (SetupService).
-         */
-        const val EXTRACTING_WITH_ART = "This happens once, on this phone, and can take a few minutes. Stay a " +
-            "moment until the next screen: after that you can leave the app or lock the phone and it all carries " +
-            "on. If you leave sooner, the game files still finish, and the course pictures are made when you " +
-            "come back."
-        const val ART_MESSAGE = "Getting course pictures from your game for the title screen."
     }
 }

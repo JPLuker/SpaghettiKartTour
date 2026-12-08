@@ -17,14 +17,9 @@ import android.widget.TextView
 /**
  * The one setup screen, in the look of the game's own menus: the wordmark over
  * the brand band, and a panel with the steps (Checking ROM · Preparing ·
- * Course art · Ready), what is happening, one progress bar and only the
+ * Ready), what is happening, one progress bar and only the
  * buttons the current state needs. LauncherActivity shows it while the game
- * is extracted from the ROM; MainActivity shows the same screen over the game
- * while the course art for the title is prepared (SceneryPass), so setup
- * reads as one screen and one bar from the ROM to the title.
- *
- * Over the game it is opaque and takes every touch, so nothing underneath is
- * ever seen or pressed.
+ * is extracted from the ROM: one screen and one bar from the ROM to the title.
  */
 @SuppressLint("ViewConstructor")
 internal class SetupScreenView(context: Context) : LinearLayout(context) {
@@ -182,7 +177,7 @@ internal class SetupScreenView(context: Context) : LinearLayout(context) {
         override fun onDraw(canvas: Canvas) = kit.panel(canvas, RectF(0f, 0f, width.toFloat(), height.toFloat()))
     }
 
-    /** Checking ROM · Preparing · Course art · Ready, the current one lit, the done ones ticked. */
+    /** Checking ROM · Preparing · Ready, the current one lit, the done ones ticked. */
     inner class StepsView : View(context) {
         var current = -1
             set(value) { if (field != value) { field = value; invalidate() } }
@@ -208,10 +203,9 @@ internal class SetupScreenView(context: Context) : LinearLayout(context) {
     }
 
     companion object {
-        val STEPS = listOf("Checking ROM", "Preparing", "Course art", "Ready")
+        val STEPS = listOf("Checking ROM", "Preparing", "Ready")
         const val STEP_CHECKING = 0
         const val STEP_PREPARING = 1
-        const val STEP_ART = 2
-        const val STEP_READY = 3
+        const val STEP_READY = 2
     }
 }

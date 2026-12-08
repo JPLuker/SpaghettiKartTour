@@ -4,7 +4,7 @@ package com.izzy.kart
  * One place for how a course is named on screen. The game keeps its course
  * names in lower case ("toad's turnpike", "d.k.'s jungle parkway"); every
  * menu, caption and banner shows them through [display]. The raw name stays
- * the key for anything stored (SceneStore), so captured scenery keeps working.
+ * the key for anything looked up by course (CourseCards).
  */
 internal object CourseNames {
     private val known = mapOf(

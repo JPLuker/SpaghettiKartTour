@@ -147,20 +147,14 @@ class ScreenshotTest {
                     TourState.RESULT_OPTIONS to ((1 shl S.RESULT_RETRY) or (1 shl S.RESULT_QUIT))), false)
                 save("08d_results_lost_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
 
-                // Setup's last step, over the game: the same setup screen, one bar.
-                ui.update(state(TourState.SCREEN to S.RACE, TourState.SCENERY to 1), false)
-                ui.setupCover(TourUi.ArtCover(SetupScreenView.STEP_ART, "Preparing course art",
-                    "Getting course pictures from your game for the title screen. You can leave the app or lock the phone; " +
-                        "it carries on.\n\nCourse 3 of 6  ·  Frappe Snowland",
-                    CourseArt.overallArt(CourseArt.ART_START, 0.4f)))
-                save("15_setup_course_art_$label", ui.root, w, h)
-                // Its intentional fallback when a course couldn't be pictured.
-                ui.setupCover(TourUi.ArtCover(SetupScreenView.STEP_ART, "Course art incomplete",
-                    "Couldn't get pictures of Frappe Snowland. Retry, or continue: the title shows the pictures it " +
-                        "has, and the brand background for the rest.", null, "RETRY" to {}, "CONTINUE" to {}))
-                save("15b_setup_course_art_failed_$label", ui.root, w, h)
-                assertTrue("setup screen shown over the game", ui.setupShown)
-                ui.setupCover(null)
+                // Practice Drive on its way in (from Game Select or the tutorial offer): the
+                // loading cover over the game's course screen, then the race's own banner.
+                ui.update(state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.TIME_TRIALS,
+                    TourState.PRACTICE_LOADING to 1), false)
+                save("17_practice_loading_$label", ui.root, w, h)
+                ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.TIME_TRIALS, TourState.PRACTICE to 1,
+                    TourState.RACE_STATE to S.RACE_SETUP), false)
+                save("17b_practice_banner_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
             }
         }
     }
@@ -188,11 +182,6 @@ class ScreenshotTest {
                 }
                 if (!ready) android.os.SystemClock.sleep(250)
             }
-            // With course art to follow, the game screen takes setup over once
-            // extraction is under way (it must exist before the app may be in
-            // the background); this shot is of the setup screen itself.
-            val follows = CourseArt.follows
-            CourseArt.follows = false
             try {
                 SetupJob.update(SetupJob.State(SetupJob.Phase.EXTRACTING, 42))
                 // The screen follows the job from onResume (as when coming back
@@ -224,12 +213,11 @@ class ScreenshotTest {
                     }
                     shown = texts(activity.window.decorView).joinToString(" | ")
                 }
-                val whole = CourseArt.overall(42)
-                assertTrue("setup screen shows Preparing: $shown", "Preparing your game" in shown && "$whole%" in shown)
+                assertTrue("setup screen shows Preparing: $shown", "Preparing your game" in shown && "42%" in shown)
+                assertTrue("no course-art step: $shown", "course art" !in shown.lowercase())
                 assertTrue("no Skip anywhere in setup: $shown", "SKIP" !in shown.uppercase())
             } finally {
                 SetupJob.update(SetupJob.State(SetupJob.Phase.IDLE))
-                CourseArt.follows = follows
                 scenario.onActivity { it.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
             }
         }
@@ -298,61 +286,42 @@ class ScreenshotTest {
     }
 
     /**
-     * The same menus with captured scenes present. There is no ROM here, so the
-     * "captures" are synthetic stand-ins drawn below (sky, track, karts ahead,
-     * the player's kart low in frame, stamped TEST SCENE), written where
-     * SceneStore keeps real captures and removed afterwards. They show the
-     * layout of the picture cards: the title's card rotating the stills; the
-     * Flower Cup preview must be Toad's Turnpike, not Luigi Raceway; Star Cup,
-     * with nothing captured, gets the cup card. The cup symbols are original
-     * fixture tiles (no game art) with uneven transparent padding, to show
-     * each is centred in its box in both orientations.
+     * The menus with the art they ship with, and the title with a picture the
+     * player chose. There is no ROM or capture here: the "chosen picture" is a
+     * synthetic 640x480 race scene drawn below (sky above, road below, karts,
+     * stamped TEST SCENE), handed to the title as TitleArt would, the size and
+     * layout of the still Joseph will choose on his phone (which is never in
+     * the APK or the source). The cup previews are the built-in course cards;
+     * the cup symbols are original fixture tiles (no game art) with uneven
+     * transparent padding, to show each is centred in both orientations.
      */
-    @Test fun captureMenusWithScenes() {
-        val store = SceneStore.get(context)
-        val scenesDir = File(context.filesDir, SceneStore.DIR).apply { mkdirs() }
-        val written = mutableListOf<File>()
-        fun fake(course: String, portrait: Boolean, sky: Int, ground: Int) {
-            val (w, h) = if (portrait) 1080 to 2400 else 2400 to 1080
-            val f = File(scenesDir, "${store.key(course)}_${if (portrait) "p" else "l"}.webp")
-            FileOutputStream(f).use { syntheticScene(w, h, sky, ground, course).compress(Bitmap.CompressFormat.WEBP, 90, it) }
-            written += f
-        }
-        try {
-            for (portrait in listOf(true, false)) {
-                fake("Luigi Raceway", portrait, Color.rgb(0x8d, 0xc7, 0xe4), Color.rgb(0x3f, 0x9b, 0x3a))
-                fake("Toad's Turnpike", portrait, Color.rgb(0x1b, 0x23, 0x4a), Color.rgb(0x2b, 0x3a, 0x2b))
-            }
-            // Luigi Raceway is the most recent capture: the title shows it.
-            written.filter { it.name.startsWith("luigiraceway") }.forEach { it.setLastModified(System.currentTimeMillis() + 5000) }
-            val modes = arrayOf(TourState.SCREEN to S.MODE_MENU, TourState.MODE_COUNT to 2,
-                TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS)
-            val cupTracks = mapOf(
-                0 to arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert"),
-                1 to arrayOf("Toad's Turnpike", "Frappe Snowland", "Choco Mountain", "Mario Raceway"),
-                2 to arrayOf("Wario Stadium", "Sherbet Land", "Royal Raceway", "Bowser's Castle"))
-            InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                for ((label, size) in sizes) {
-                    val (w, h) = size
-                    val portrait = h > w
-                    fun shot(name: String, s: TourState, tracks: Array<String> = emptyArray()) {
-                        val view = ClassicMenuView(context, host, stillOverride = { store.scene(it, portrait = false) },
-                            tileOverride = { fixtureCupTiles[it] })
-                        view.show(s, host.names(0), tracks, safe(portrait))
-                        save("${name}_$label", view, w, h)
-                    }
-                    shot("11_title_scene", state(TourState.SCREEN to S.TITLE))
-                    shot("12_game_select_scene", state(*modes))
-                    shot("13_driver_select_scene", state(TourState.SCREEN to S.DRIVER, TourState.STEP to S.DRIVER_GRID,
-                        TourState.GRID_CURSOR to 1))
-                    for ((cup, name) in listOf(0 to "14_cup_mushroom_scene", 1 to "15_cup_flower_scene", 2 to "16_cup_star_none")) {
-                        shot(name, state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.GRAND_PRIX,
-                            TourState.CUP_COUNT to 4, TourState.CUP to cup), cupTracks.getValue(cup))
-                    }
+    @Test fun captureMenusWithTheirArt() {
+        val chosen = syntheticScene(640, 480, Color.rgb(0x1d, 0x3f, 0xb8), Color.rgb(0x6a, 0x6a, 0x70), "chosen title picture")
+        val modes = arrayOf(TourState.SCREEN to S.MODE_MENU, TourState.MODE_COUNT to 2,
+            TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS)
+        val cupTracks = mapOf(
+            0 to arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert"),
+            1 to arrayOf("Toad's Turnpike", "Frappe Snowland", "Choco Mountain", "Mario Raceway"),
+            3 to arrayOf("D.K.'s Jungle Parkway", "Yoshi Valley", "Banshee Boardwalk", "Rainbow Road"))
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            for ((label, size) in sizes) {
+                val (w, h) = size
+                val portrait = h > w
+                fun shot(name: String, s: TourState, tracks: Array<String> = emptyArray(), picture: Bitmap? = null) {
+                    val view = ClassicMenuView(context, host, titleOverride = { picture }, tileOverride = { fixtureCupTiles[it] })
+                    view.show(s, arrayOf("Mushroom Cup", "Flower Cup", "Star Cup", "Special Cup"), tracks, safe(portrait))
+                    save("${name}_$label", view, w, h)
                 }
+                shot("11_title_cover_default", state(TourState.SCREEN to S.TITLE))
+                shot("11b_title_cover_picture", state(TourState.SCREEN to S.TITLE), picture = chosen)
+                shot("12_game_select", state(*modes))
+                for ((cup, name) in listOf(0 to "14_cup_mushroom_cards", 1 to "15_cup_flower_cards", 3 to "16_cup_special_cards")) {
+                    shot(name, state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.GRAND_PRIX,
+                        TourState.CUP_COUNT to 4, TourState.CUP to cup), cupTracks.getValue(cup))
+                }
+                shot("16b_course_tt_card", state(TourState.SCREEN to S.COURSE_MENU, TourState.MODE to S.TIME_TRIALS,
+                    TourState.CUP_COUNT to 4, TourState.CUP to 3, TourState.COURSE to 1), cupTracks.getValue(3))
             }
-        } finally {
-            written.forEach { it.delete() }
         }
     }
 

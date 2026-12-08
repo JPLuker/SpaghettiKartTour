@@ -69,6 +69,9 @@ enum TourSlot {
     TOUR_SLOT_USABLE_ITEM = TOUR_SLOT_STANDINGS + 8 * 4,
     TOUR_SLOT_ITEM_COUNT,
     TOUR_SLOT_ITEM_ROLLING,
+    // 1 from Practice Drive being asked for until its race is running: the app
+    // shows its loading cover, never the course picker the game passes through.
+    TOUR_SLOT_PRACTICE_LOADING,
     TOUR_SLOT_COUNT
 };
 

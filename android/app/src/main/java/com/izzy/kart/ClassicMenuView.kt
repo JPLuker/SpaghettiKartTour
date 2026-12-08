@@ -16,22 +16,23 @@ import com.izzy.kart.TourState.Companion as S
  * pickers, and pause. They are a mobile game's screens, not the N64 menus
  * rescaled: big angled one-tap actions in Barlow, Back always top-left and
  * Settings always top-right, controls on the left in landscape and in thumb
- * reach in portrait. Course pictures are framed stills from the player's own
- * game (SceneStore, taken once by setup's course-art pass), shown in cards at
- * their exact pixel size (MenuPictures); a course with none gets the cup card,
- * never an enlarged copy of the game's tiny course preview.
+ * reach in portrait. The title is one cover picture (the player's own, if they
+ * chose one, TitleArt; else the project's branded cover) with the logo and Tap
+ * to start; course pictures are the app's own branded cards (CourseCards),
+ * shown offline from the first launch. Nothing waits for, fetches or
+ * captures a picture.
  *
  * Every tap is a game action (TourMenu.c's direct goals): picking a mode and
  * class goes straight to driver select, Go goes straight to the course
  * screen, Start straight into the race. Nothing walks an invisible stock menu.
  */
 internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
-                               private val stillOverride: ((String) -> Bitmap?)? = null,
+                               /** Stands in for the title picture (tests and screenshots); null: the player's own choice, if any. */
+                               private val titleOverride: (() -> Bitmap?)? = null,
                                /** Stands in for the game's cup tiles (tests and screenshots without game data). */
                                private val tileOverride: ((String) -> Bitmap?)? = null,
                                private val now: () -> Long = SystemClock::uptimeMillis) : View(context) {
     private val art = MenuArt.get(context)
-    private val scenes = SceneStore.get(context)
     private val kit = UiKit.get(context)
     private val crisp = MenuArt.crisp()
     private val shade = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -52,10 +53,10 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
     internal var shownCourse: String? = null
         private set
 
-    /** The course whose still the cup picker last showed, or null for the cup card (for tests). */
+    /** The course whose card the cup picker last showed, or null for the cup card (for tests). */
     internal var shownPreview: String? = null
         private set
-    /** The stills the cup picker rotates through for the selected cup (for tests). */
+    /** The course cards the cup picker rotates through for the selected cup (for tests). */
     internal var shownCupSlides: List<String> = emptyList()
         private set
 
@@ -78,7 +79,47 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         cups = cupNames
         tracks = trackNames
         insets = safe
+        accessibleTitle(next.screen == S.TITLE)
         invalidate()
+    }
+
+    // ---- Accessibility -----------------------------------------------------
+
+    private var titleAccessible: Boolean? = null
+    private val titleActions = mutableListOf<Int>()
+
+    /**
+     * On the title the whole view is one button, "Spaghetti Kart Tour, tap to
+     * start" (TalkBack's double tap starts, as a tap does), with Settings and
+     * Achievements as its actions. Elsewhere nothing changes.
+     */
+    private fun accessibleTitle(on: Boolean) {
+        if (titleAccessible == on) return
+        titleAccessible = on
+        titleActions.forEach { androidx.core.view.ViewCompat.removeAccessibilityAction(this, it) }
+        titleActions.clear()
+        if (on) {
+            contentDescription = "Spaghetti Kart Tour. Tap to start."
+            isClickable = true
+            titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Settings") { _, _ ->
+                host.openSettings(); true
+            }
+            titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Achievements") { _, _ ->
+                host.openAchievements(); true
+            }
+        } else {
+            contentDescription = null
+            isClickable = false
+        }
+    }
+
+    /** TalkBack's click on the title starts, like a tap anywhere on it. */
+    override fun performAccessibilityAction(action: Int, arguments: android.os.Bundle?): Boolean {
+        if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK && state.screen == S.TITLE) {
+            host.press(S.A)
+            return true
+        }
+        return super.performAccessibilityAction(action, arguments)
     }
 
     // ---- Layout ------------------------------------------------------------
@@ -197,6 +238,14 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         // can never show through, even if a backdrop draws partly or not at all.
         // Pause alone keeps the frozen race visible behind its panel.
         if (state.screen != S.PAUSED) canvas.drawColor(Brand.NAVY)
+        // Practice Drive on its way in (from Game Select or the tutorial offer):
+        // the game passes through its course screen; the player sees only this.
+        if (state.practiceLoading && state.screen != S.RACE && state.screen != S.PAUSED) {
+            shownLoadingCover = true
+            loadingCover(canvas, "Practice Drive")
+            return
+        }
+        shownLoadingCover = false
         when (state.screen) {
             S.INTRO -> intro(canvas)
             S.TITLE -> title(canvas)
@@ -205,6 +254,22 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
             S.COURSE_MENU -> courseSelect(canvas)
             S.PAUSED -> pause(canvas)
         }
+    }
+
+    /** Whether the last draw was the loading cover (for tests). */
+    internal var shownLoadingCover = false
+        private set
+
+    /** The opening's branded screen with what is loading under the mark; takes no taps. */
+    private fun loadingCover(canvas: Canvas, what: String) {
+        Brand.backdrop(canvas, width, height)
+        val markW = minOf(width * 0.82f, height * 1.1f)
+        val markTop = height * 0.36f - Brand.wordmarkHeight(markW) / 2f
+        val markH = Brand.wordmark(resources, canvas, width / 2f, markTop, markW)
+        Brand.checkerBand(canvas, markTop + markH + markW * 0.06f, markW * 0.07f, width)
+        kit.label(canvas, what, width / 2f, markTop + markH + markW * 0.2f, dp(22f), Brand.INK, kit.display, Paint.Align.CENTER)
+        kit.label(canvas, "Loading…", width / 2f, markTop + markH + markW * 0.2f + dp(30f), dp(16f), 0xcc15294a.toInt(),
+            kit.textBold, Paint.Align.CENTER)
     }
 
     /** True while the game is still starting: the intro screen says so and takes no taps. */
@@ -229,59 +294,126 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
     }
 
     /**
-     * Title: the wordmark, Play, and one picture card rotating through the
-     * framed course stills every [MenuPictures.HOLD_MS]. With no stills at
-     * all (the course-art pass skipped or failed) there is no card: the
-     * wordmark and Play stand on the brand background alone.
+     * Title: one cover. The picture fills the screen (the player's chosen
+     * still, TitleArt, else the project's branded cover); a soft scrim keeps
+     * the logo and an understated TAP TO START readable, grouped low (on the
+     * left in landscape). Anywhere but Settings and Achievements starts:
+     * straight to Game Select. TalkBack: the screen is one "tap to start"
+     * button, with Settings and Achievements as its actions.
      */
     private fun title(canvas: Canvas) {
-        Brand.menuFallback(canvas, width, height)
-        val slides = CourseNames.cupCourses.filter { courseStill(it) != null }
-        shownTitleSlides = slides
-        val elapsed = (now() - slideStart).coerceAtLeast(0L)
-        val clock = MenuPictures.slide(slides.size, elapsed)
-        val current = slides.getOrNull(clock.index)
-        val next = if (clock.fade > 0f) slides.getOrNull(clock.next) else null
-        shownTitleCourse = current
-        val area = controlArea()
-        val cx = area.centerX()
-        val markW = minOf(area.width() * 0.92f, if (portrait) dp(430f) else dp(340f))
+        val picture = if (titleOverride != null) titleOverride.invoke() else TitleArt.load(context)
+        shownTitlePicture = picture != null
+        if (picture != null) coverPicture(canvas, picture) else brandedCover(canvas)
+        scrim(canvas)
+        val margin = dp(28f)
+        val markW = if (portrait) minOf(width * 0.84f, dp(440f)) else minOf(width * 0.34f, dp(380f))
         val markH = Brand.wordmarkHeight(markW)
-        val playW = area.width() * 0.72f
-        val playH = dp(64f)
-        val gap = dp(18f)
-        val artArea = if (portrait) area else sideArea(area)
-        val artW = minOf(artArea.width(), if (portrait) dp(400f) else dp(460f))
-        val artH = minOf(artW * 9f / 16f, artArea.height() * 0.48f)
-        val hasStill = current != null
-        val groupH = markH + gap + playH + if (portrait && hasStill) artH + gap else 0f
-        var y = groupTop(area, groupH)
-        Brand.wordmark(resources, canvas, cx, y, markW)
-        y += markH + gap
-        if (hasStill) {
-            val top = if (portrait) y else artArea.centerY() - artH / 2
-            val card = RectF(artArea.centerX() - artW / 2, top, artArea.centerX() + artW / 2, top + artH)
-            previewBand(canvas, card, current, next, clock.fade, "")
-            if (portrait) y += artH + gap
-        }
-        button(RectF(cx - playW / 2, y, cx + playW / 2, y + playH), "PLAY", UiKit.Style.PRIMARY,
-            align = Paint.Align.CENTER, canvas = canvas) { host.press(S.A) }
+        val tapSize = dp(if (portrait) 17f else 15f)
+        val bottom = height - insets.bottom - if (portrait) dp(72f) else dp(36f)
+        val tapBase = bottom
+        val markTop = tapBase - tapSize * 1.9f - markH
+        val markCx = if (portrait) width / 2f else insets.left + margin + markW / 2
+        // Full screen first: the icons registered after it win where they overlap (onTouchEvent).
+        target(RectF(0f, 0f, width.toFloat(), height.toFloat())) { host.press(S.A) }
+        Brand.wordmark(resources, canvas, markCx, markTop, markW)
+        val tapX = if (portrait) width / 2f else insets.left + margin + markW * 0.03f
+        kit.label(canvas, TAP_TO_START, tapX, tapBase, tapSize, 0xe6ffffff.toInt(), kit.textBold,
+            if (portrait) Paint.Align.CENTER else Paint.Align.LEFT)
+        shownTitleGroup = RectF(markCx - markW / 2, markTop, markCx + markW / 2, tapBase + tapSize * 0.3f)
         chrome(canvas, back = null)
         achievementsButton(canvas)
-        scheduleBackdrop(clock.delay)
     }
 
-    /** The courses the title's slideshow cycles through, and the one up now (for tests). */
-    internal var shownTitleSlides: List<String> = emptyList()
-        private set
-    internal var shownTitleCourse: String? = null
-        private set
+    /** The chosen still, edge to edge (PictureMath.titleCover), its edge colours carried on where a tall screen needs it. */
+    private fun coverPicture(canvas: Canvas, picture: Bitmap) {
+        val plan = PictureMath.titleCover(picture.width, picture.height, width, height)
+        val src = android.graphics.Rect(plan.src[0], plan.src[1], plan.src[2], plan.src[3])
+        val dst = RectF(plan.dst[0], plan.dst[1], plan.dst[2], plan.dst[3])
+        if (dst.top > 0f || dst.bottom < height) {
+            val sky = edgeColor(picture, top = true)
+            val road = edgeColor(picture, top = false)
+            shade.style = Paint.Style.FILL
+            shade.color = sky
+            canvas.drawRect(0f, 0f, width.toFloat(), dst.top + 1f, shade)
+            shade.color = road
+            canvas.drawRect(0f, dst.bottom - 1f, width.toFloat(), height.toFloat(), shade)
+            canvas.drawBitmap(picture, src, dst, coverPaint)
+            // Blend the seams: the extended colour fading into the picture.
+            val seam = dst.height() * 0.1f
+            shade.shader = android.graphics.LinearGradient(0f, dst.top, 0f, dst.top + seam, sky, sky and 0x00ffffff,
+                android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, dst.top, width.toFloat(), dst.top + seam, shade)
+            shade.shader = android.graphics.LinearGradient(0f, dst.bottom - seam, 0f, dst.bottom, road and 0x00ffffff, road,
+                android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, dst.bottom - seam, width.toFloat(), dst.bottom, shade)
+            shade.shader = null
+        } else {
+            canvas.drawBitmap(picture, src, dst, coverPaint)
+        }
+        shownCoverPlan = plan
+    }
 
-    private val slideStart = now()
+    /** The average colour of the picture's top or bottom few rows (opaque). */
+    private fun edgeColor(picture: Bitmap, top: Boolean): Int {
+        val rows = maxOf(1, picture.height / 40)
+        val step = maxOf(1, picture.width / 64)
+        var r = 0L; var g = 0L; var b = 0L; var n = 0L
+        for (dy in 0 until rows) {
+            val y = if (top) dy else picture.height - 1 - dy
+            var x = 0
+            while (x < picture.width) {
+                val p = picture.getPixel(x, y)
+                r += Color.red(p); g += Color.green(p); b += Color.blue(p); n++
+                x += step
+            }
+        }
+        return if (n == 0L) Brand.NAVY else Color.rgb((r / n).toInt(), (g / n).toInt(), (b / n).toInt())
+    }
 
-    /** The course's framed still (the wide one first: the cards are wide), or null. */
-    private fun courseStill(course: String): Bitmap? =
-        if (stillOverride != null) stillOverride.invoke(course) else scenes.scene(course, portrait = false)
+    /** The project's own cover until a picture is chosen: the brand navy, stripes and a checker band low across. */
+    private fun brandedCover(canvas: Canvas) {
+        Brand.menuFallback(canvas, width, height)
+        shade.style = Paint.Style.FILL
+        shade.shader = android.graphics.RadialGradient(width * if (portrait) 0.5f else 0.68f, height * 0.38f,
+            maxOf(width, height) * 0.55f, intArrayOf(0x553b6fd6, 0x00000000), null, android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shade)
+        shade.shader = null
+        val band = minOf(width, height) * 0.05f
+        Brand.checkerBand(canvas, height * if (portrait) 0.6f else 0.64f, band, width)
+        shownCoverPlan = null
+    }
+
+    /** Darkens just enough under the logo and TAP TO START: from the bottom (and from the left, landscape). */
+    private fun scrim(canvas: Canvas) {
+        shade.style = Paint.Style.FILL
+        shade.color = Color.BLACK
+        val from = height * if (portrait) 0.5f else 0.42f
+        shade.shader = android.graphics.LinearGradient(0f, from, 0f, height.toFloat(), 0x00000000, 0x99000000.toInt(),
+            android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, from, width.toFloat(), height.toFloat(), shade)
+        if (!portrait) {
+            shade.shader = android.graphics.LinearGradient(0f, 0f, width * 0.55f, 0f, 0x73000000, 0x00000000,
+                android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, width * 0.55f, height.toFloat(), shade)
+        }
+        shade.shader = null
+        // The icons top right stay readable over a bright sky.
+        shade.shader = android.graphics.LinearGradient(0f, 0f, 0f, insets.top + dp(110f), 0x59000000, 0x00000000,
+            android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, width.toFloat(), insets.top + dp(110f), shade)
+        shade.shader = null
+    }
+
+    private val coverPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+
+    /** Whether the title drew the chosen picture (true) or the branded cover, its plan, and the logo group (for tests). */
+    internal var shownTitlePicture = false
+        private set
+    internal var shownCoverPlan: PictureMath.Cover? = null
+        private set
+    internal var shownTitleGroup: RectF? = null
+        private set
 
     /**
      * Game Select: Grand Prix, Time Trials and Practice Drive; Quick Race and
@@ -468,9 +600,9 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         val courseCount = if (state.courseCount > 0) minOf(state.courseCount, tracks.size) else tracks.size
         val selectedCourse = if (gp) 0 else state.course.coerceIn(0, (courseCount - 1).coerceAtLeast(0))
         val focus = tracks.getOrNull(selectedCourse)
-        // Grand Prix: the cup's courses with a still, in race order, rotating.
-        // Time Trials: the selected course alone. None: the cup card.
-        val slides = (if (gp) tracks.take(courseCount) else listOfNotNull(focus)).filter { courseStill(it) != null }
+        // Grand Prix: the cup's courses, in race order, rotating. Time Trials:
+        // the selected course alone. Each is the app's own card (CourseCards).
+        val slides = if (gp) tracks.take(courseCount) else listOfNotNull(focus)
         shownCupSlides = slides
         val elapsed = (now() - cupSlideStart).coerceAtLeast(0L)
         val clock = MenuPictures.slide(slides.size, elapsed)
@@ -578,28 +710,19 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
     }
 
     /**
-     * A course picture card: [course]'s framed still filling [band] at its
-     * exact pixel size, [next]'s fading in over it by [fade], and the course
-     * named on a tag. No still: the cup card ([cupName]'s symbol and name on
-     * the brand blue), or nothing on the title (empty [cupName]).
+     * A course picture: [course]'s card (CourseCards) filling [band], [next]'s
+     * fading in over it by [fade]. No course: the cup card ([cupName]'s symbol
+     * and name on the brand blue).
      */
     private fun previewBand(canvas: Canvas, band: RectF, course: String?, next: String?, fade: Float, cupName: String) {
         if (band.width() < 2f || band.height() < 2f) return
-        val still = course?.let(::courseStill)
-        if (still == null && cupName.isEmpty()) return
         val r = dp(8f)
         val clip = android.graphics.Path().apply { addRoundRect(band, r, r, android.graphics.Path.Direction.CW) }
         canvas.save()
         canvas.clipPath(clip)
-        var caption: String? = null
-        if (still != null) {
-            MenuPictures.drawStill(canvas, still, band)
-            caption = course
-            val nextStill = next?.let(::courseStill)
-            if (nextStill != null && fade > 0f) {
-                MenuPictures.drawStill(canvas, nextStill, band, (fade * 255).toInt())
-                if (fade >= 0.5f) caption = next
-            }
+        if (course != null) {
+            CourseCards.draw(canvas, kit, band, course, cupName)
+            if (next != null && fade > 0f) CourseCards.draw(canvas, kit, band, next, cupName, (fade * 255).toInt())
         } else {
             canvas.translate(band.left, band.top)
             Brand.menuFallback(canvas, band.width().toInt(), band.height().toInt())
@@ -617,20 +740,6 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         shade.color = 0x66ffffff
         canvas.drawRoundRect(band, r, r, shade)
         shade.style = Paint.Style.FILL
-        if (caption != null) courseCaption(canvas, caption, band.right - dp(8f), band.bottom - dp(8f))
-    }
-
-    /** The previewed course's name on a small dark tag, right-aligned at [right], baseline area above [bottom]. */
-    private fun courseCaption(canvas: Canvas, raw: String, right: Float, bottom: Float) {
-        val course = CourseNames.display(raw)
-        val size = dp(15f)
-        val w = kit.measure(course, size, kit.textBold) + dp(24f)
-        val tag = RectF(right - w, bottom - dp(32f), right, bottom)
-        shade.style = Paint.Style.FILL
-        shade.color = 0xcc0d1530.toInt()
-        canvas.drawRoundRect(tag, dp(6f), dp(6f), shade)
-        kit.label(canvas, course, tag.centerX(), tag.centerY() + size * 0.36f, size, Color.WHITE, kit.textBold,
-            Paint.Align.CENTER, shadow = false)
     }
 
     /** 0 Mushroom, 1 Flower, 2 Star, 3 Special: by name, else by place. */
@@ -737,9 +846,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
     override fun performClick(): Boolean { super.performClick(); return true }
 
     companion object {
-        /** Title crops end this far down a grid capture, above the player's own kart. */
-        /** Height over width of the game's own course pictures (128x78). */
-        const val ROM_PREVIEW_ASPECT = 78f / 128f
+        /** The title's one prompt, understated under the logo. */
+        const val TAP_TO_START = "TAP TO START"
         private val FACE_NAMES = listOf("mario", "luigi", "peach", "toad", "yoshi", "donkeykong", "wario", "bowser")
     }
 }

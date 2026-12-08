@@ -36,18 +36,37 @@ class PictureMathTest {
         }
     }
 
-    @Test fun aStillFillsItsCardFromTheMiddleWithoutStretching() {
-        // A 20:9 phone capture in a 16:9 card: trimmed equally left and right, full height.
-        assertArrayEquals(intArrayOf(240, 0, 2160, 1080), PictureMath.cover(2400, 1080, 1600, 900))
-        // Same shape: the whole picture.
-        assertArrayEquals(intArrayOf(0, 0, 1920, 1080), PictureMath.cover(1920, 1080, 800, 450))
-        // A tall capture (the art pass couldn't draw off screen): the middle band.
-        val tall = PictureMath.cover(1080, 2400, 1600, 900)
-        assertEquals(0, tall[0]); assertEquals(1080, tall[2])
-        assertEquals("centred (to the pixel)", (2400 - tall[3]).toDouble(), tall[1].toDouble(), 1.0)
-        assertEquals(1080.0 / (tall[3] - tall[1]), 16.0 / 9.0, 0.01)
-        // Degenerate sizes don't throw.
-        assertArrayEquals(intArrayOf(0, 0, 0, 0), PictureMath.cover(0, 0, 10, 10))
+    /** Joseph's 640x480 title still on a landscape phone: edge to edge, trimmed top and bottom, more from the sky. */
+    @Test fun aLandscapeCoverFillsTheScreenAndKeepsTheRoad() {
+        val c = PictureMath.titleCover(640, 480, 2400, 1080)
+        assertArrayEquals(floatArrayOf(0f, 0f, 2400f, 1080f), c.dst, 0f)
+        assertEquals("full width", 0, c.src[0]); assertEquals(640, c.src[2])
+        val kept = c.src[3] - c.src[1]
+        assertEquals("not stretched", 640.0 / kept, 2400.0 / 1080.0, 0.01)
+        val trimmedTop = c.src[1]
+        val trimmedBottom = 480 - c.src[3]
+        assertTrue("more sky than road trimmed ($trimmedTop / $trimmedBottom)", trimmedTop > trimmedBottom)
+        assertTrue("the lower half (the road and racers) stays", c.src[3] >= 400)
+    }
+
+    /** Upright phone: the whole width (no racer cut off at the sides), never stretched, a little above the middle. */
+    @Test fun aPortraitCoverKeepsEveryRacerAndExtendsTheColours() {
+        val c = PictureMath.titleCover(640, 480, 1080, 2400)
+        assertArrayEquals(intArrayOf(0, 0, 640, 480), c.src)
+        assertEquals(0f, c.dst[0]); assertEquals(1080f, c.dst[2])
+        val h = c.dst[3] - c.dst[1]
+        assertEquals("not stretched", 1080.0 / h, 640.0 / 480.0, 0.01)
+        assertTrue("sky to extend above", c.dst[1] > 0f)
+        assertTrue("road to extend below", c.dst[3] < 2400f)
+        assertTrue("a little above the middle", (c.dst[1] + c.dst[3]) / 2 < 1200f)
+    }
+
+    /** A screen only a little taller than the picture: filled, trimmed at the sides, most of the width kept. */
+    @Test fun aSquarishScreenIsFilledFromTheMiddle() {
+        val c = PictureMath.titleCover(640, 480, 1000, 900)
+        assertArrayEquals(floatArrayOf(0f, 0f, 1000f, 900f), c.dst, 0f)
+        assertTrue((c.src[2] - c.src[0]) / 640f >= PictureMath.MIN_WIDTH_KEPT)
+        assertEquals("centred", c.src[0].toDouble(), (640 - c.src[2]).toDouble(), 1.0)
     }
 
     /** A 65x40 tile, transparent except for [art] (left, top, right, bottom). */

@@ -78,6 +78,16 @@ internal object GameSettings {
                 choices = listOf(2 to "Follow device", 0 to "Landscape", 1 to "Portrait")),
             toggle("drivingGuide", "Road guide", true, store = Store.PREF_BOOL,
                 help = "A faint arrow on the road ahead of your kart."),
+            Link("Title picture", "Use a picture from this phone as the title screen's cover. It is copied into " +
+                "the app and stays on this phone; nothing is uploaded or shared.") {
+                (it as? MainActivity)?.chooseTitlePicture()
+                false
+            },
+            Link("Default title picture", "Back to Spaghetti Kart Tour's own cover (removes the copy of your picture).") {
+                TitleArt.clear(it)
+                android.widget.Toast.makeText(it, "Title picture reset", android.widget.Toast.LENGTH_SHORT).show()
+                false
+            },
             Option("gInternalResolution", "Internal resolution", Store.CVAR_FLOAT, Kind.SLIDER, 1f,
                 help = "Higher is sharper and uses more power.",
                 min = .5f, max = 2f, step = .25f, percent = true),
@@ -159,11 +169,12 @@ internal object GameSettings {
                 it.startActivity(android.content.Intent(it, SavesActivity::class.java))
                 false
             },
-            Link("Licenses", "Fonts the app ships, and where its scenery comes from.") {
+            Link("Licenses", "Fonts the app ships, and where its art comes from.") {
                 val ofl = runCatching { it.assets.open("licenses/Barlow-OFL.txt").bufferedReader().readText() }.getOrDefault("")
                 android.app.AlertDialog.Builder(it).setTitle("Licenses").setMessage(
-                    "Course scenery, driver faces and other Mario Kart 64 art are read from your own game data on " +
-                        "this phone; none of it ships with the app. Icons and buttons are original.\n\n" +
+                    "Driver faces, cup symbols and other Mario Kart 64 art are read from your own game data on " +
+                        "this phone; none of it ships with the app. The course cards, title cover, icons and " +
+                        "buttons are the app's own. A title picture you choose stays on this phone.\n\n" +
                         "Barlow fonts: SIL Open Font License 1.1.\n\n$ofl"
                 ).setPositiveButton("OK", null).show()
                 false

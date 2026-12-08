@@ -1,15 +1,12 @@
 package com.izzy.kart
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.RectF
 
 /**
  * The menus' picture arithmetic, free of Android classes so PictureMathTest
- * runs it on the JVM: the rotating previews' clock, how a still fills a card,
- * and where a cup symbol's visible pixels are.
+ * runs it on the JVM: the rotating previews' clock, where the title's cover
+ * picture goes, and where a cup symbol's visible pixels are.
  */
 internal object PictureMath {
     /** Each course still stays up this long in a rotating preview (title, cup picker). */
@@ -33,23 +30,42 @@ internal object PictureMath {
     }
 
     /**
-     * The part of a [srcW] x [srcH] picture that fills a [dstW] x [dstH] card
-     * without stretching: the whole picture where the shapes match, otherwise
-     * the middle of it (the showcase camera puts the course's subject in the
-     * middle of the frame). Left, top, right, bottom.
+     * Where the title's cover picture ([srcW] x [srcH]) goes on a [w] x [h]
+     * screen. Returns [src] (left, top, right, bottom in the picture) and
+     * [dst] (on the screen); where [dst] doesn't reach the top or bottom, the
+     * picture's own edge colours are extended (ClassicMenuView).
+     *
+     * - Wide screens: the picture fills the screen edge to edge, trimmed top
+     *   and bottom only, a little more from the top (racers sit on the road
+     *   in the lower half; the sky can give).
+     * - Screens a little taller than the picture: filled, trimmed equally at
+     *   the sides, as long as most of its width stays.
+     * - Tall screens (a phone held upright): the whole width, never stretched
+     *   and no racer cut off at the sides; placed a little above the middle,
+     *   with the sky colour carried up and the road colour carried down.
      */
-    fun cover(srcW: Int, srcH: Int, dstW: Int, dstH: Int): IntArray {
-        if (srcW <= 0 || srcH <= 0 || dstW <= 0 || dstH <= 0) return intArrayOf(0, 0, srcW.coerceAtLeast(0), srcH.coerceAtLeast(0))
-        // Compare srcW/srcH with dstW/dstH without rounding.
-        return if (srcW.toLong() * dstH > srcH.toLong() * dstW) {
-            val w = (srcH.toLong() * dstW / dstH).toInt().coerceIn(1, srcW)
-            val left = (srcW - w) / 2
-            intArrayOf(left, 0, left + w, srcH)
-        } else {
-            val h = (srcW.toLong() * dstH / dstW).toInt().coerceIn(1, srcH)
-            val top = (srcH - h) / 2
-            intArrayOf(0, top, srcW, top + h)
+    class Cover(val src: IntArray, val dst: FloatArray)
+
+    /** Least share of the picture's width kept when a taller screen is filled by trimming the sides. */
+    const val MIN_WIDTH_KEPT = 0.7f
+
+    fun titleCover(srcW: Int, srcH: Int, w: Int, h: Int, anchorY: Float = 0.6f, middle: Float = 0.42f): Cover {
+        if (srcW <= 0 || srcH <= 0 || w <= 0 || h <= 0) return Cover(intArrayOf(0, 0, 0, 0), floatArrayOf(0f, 0f, 0f, 0f))
+        val screen = w.toFloat() / h
+        val picture = srcW.toFloat() / srcH
+        if (screen >= picture) {
+            val keepH = (srcW / screen).coerceIn(1f, srcH.toFloat())
+            val top = ((srcH - keepH) * anchorY).toInt().coerceIn(0, srcH - 1)
+            return Cover(intArrayOf(0, top, srcW, (top + keepH).toInt().coerceAtMost(srcH)), floatArrayOf(0f, 0f, w.toFloat(), h.toFloat()))
         }
+        val keepW = srcH * screen
+        if (keepW / srcW >= MIN_WIDTH_KEPT) {
+            val left = ((srcW - keepW) / 2).toInt()
+            return Cover(intArrayOf(left, 0, (left + keepW).toInt(), srcH), floatArrayOf(0f, 0f, w.toFloat(), h.toFloat()))
+        }
+        val dstH = w / picture
+        val top = (h * middle - dstH / 2).coerceIn(0f, h - dstH)
+        return Cover(intArrayOf(0, 0, srcW, srcH), floatArrayOf(0f, top, w.toFloat(), top + dstH))
     }
 
     /**
@@ -81,7 +97,7 @@ internal object PictureMath {
     }
 }
 
-/** The menus' pictures: course stills in their cards, and the original cup symbols' visible bounds. */
+/** The menus' picture helpers: the preview clock, and the original cup symbols' visible bounds. */
 internal object MenuPictures {
     const val HOLD_MS = PictureMath.HOLD_MS
     const val FADE_MS = PictureMath.FADE_MS
@@ -89,22 +105,6 @@ internal object MenuPictures {
     fun slide(count: Int, elapsed: Long) = PictureMath.slide(count, elapsed)
 
     // ---- Drawing -------------------------------------------------------------
-
-    private val filtered = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
-
-    /**
-     * Draws [still] filling [dst] (the middle of it where the shapes differ,
-     * see PictureMath.cover), filtered, [alpha] 0..255. Stills are stored about
-     * a card's size (SceneStore.MAX_WIDTH), so this is never more than a slight
-     * scale either way and stays sharp.
-     */
-    fun drawStill(canvas: Canvas, still: Bitmap, dst: RectF, alpha: Int = 255) {
-        if (dst.width() < 2f || dst.height() < 2f) return
-        val c = PictureMath.cover(still.width, still.height, Math.round(dst.width()), Math.round(dst.height()))
-        filtered.alpha = alpha.coerceIn(0, 255)
-        canvas.drawBitmap(still, Rect(c[0], c[1], c[2], c[3]), dst, filtered)
-        filtered.alpha = 255
-    }
 
     private val bounds = HashMap<Bitmap, Rect>()
 

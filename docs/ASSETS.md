@@ -13,6 +13,19 @@ ships and every asset it borrows from the player's game data.
 | Barlow SemiBold | `android/app/src/main/res/font/barlow_semibold.ttf` | same | same |
 | Icons (pause bars, gear, back chevron, cup, clock, flag) | drawn in code, `UiKit.kt` | original to this project | same as the project |
 | Angled buttons, panels, checker accents | drawn in code, `UiKit.kt`, `Brand.kt` | original, styled after the [project website](../docs/index.html) | same as the project |
+| Spaghetti Kart Tour wordmark | `android/app/src/main/res/drawable-nodpi/tour_wordmark.webp` | the project's own logo, supplied and approved by the project owner (commit 0315f78, PR #2) | the project's own |
+| Course cards (cup and course previews) | drawn in code, `CourseCards.kt` | original: cup colour over the brand navy, the brand stripes and checker band, Barlow type; no game art | same as the project |
+| Title cover (default) | drawn in code, `ClassicMenuView.kt` (`brandedCover`) | original: brand navy, stripes, checker band, the wordmark | same as the project |
+
+**Not shipped, by design:** no course stills, screenshots, captures or other
+game imagery are in the APK or this repository, and none are made on the phone
+any more (the course-art capture step was removed). No AI-generated art.
+
+## Chosen by the player (never shipped)
+
+| Asset | Where | Used for |
+|---|---|---|
+| Title picture | `files/title/cover.png` in the app's private storage, copied from the player's pick (Settings › Display › Title picture) | The title's full-bleed cover, instead of the default. Removed by Default title picture. Never uploaded. |
 
 The Barlow notice is also shown in Settings › Data › Licenses.
 
@@ -29,6 +42,9 @@ interface falls back to the project's own colours and type.
 
 | Asset | Used for |
 |---|---|
-| `textures/player_selection/gTextureCoursePreview*` (16 courses) | Title shot, crossfading menu backdrop, course picker |
 | `textures/player_selection/*_face_*` | Driver picker faces |
+| `textures/texture_tkmk00/gTextureMenu*Cup` | Cup symbols in the cup picker |
 | `textures/texture_tkmk00/*`, game font | Fallback labels only |
+
+The game's own 128x78 course previews (`gTextureCoursePreview*`) are no
+longer shown anywhere: the course cards replaced them.
