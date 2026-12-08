@@ -5,6 +5,7 @@ import android.graphics.RectF
 import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -76,7 +77,13 @@ class LandscapeFitTest {
         targets.forEachIndexed { i, r ->
             assertTrue("$label: control $i $r inside safe area $bounds", bounds.contains(r))
         }
-        for (i in targets.indices) for (j in i + 1 until targets.size) {
+        // The title starts from a tap anywhere: its first target is the whole safe area, by
+        // design, under the Settings and Achievements icons (which win where they overlap).
+        val first = if (s.screen == S.TITLE) {
+            assertEquals("$label: the title's tap-to-start area", bounds, targets[0])
+            1
+        } else 0
+        for (i in first until targets.size) for (j in i + 1 until targets.size) {
             val a = RectF(targets[i]).apply { inset(1f, 1f) }
             assertFalse("$label: controls $i ${targets[i]} and $j ${targets[j]} overlap", RectF.intersects(a, targets[j]))
         }

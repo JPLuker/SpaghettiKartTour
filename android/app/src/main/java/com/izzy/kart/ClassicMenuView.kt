@@ -314,8 +314,10 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         val tapBase = bottom
         val markTop = tapBase - tapSize * 1.9f - markH
         val markCx = if (portrait) width / 2f else insets.left + margin + markW / 2
-        // Full screen first: the icons registered after it win where they overlap (onTouchEvent).
-        target(RectF(0f, 0f, width.toFloat(), height.toFloat())) { host.press(S.A) }
+        // The whole safe area first (clear of the gesture bar and cutout): the icons registered
+        // after it win where they overlap (onTouchEvent).
+        target(RectF(insets.left.toFloat(), insets.top.toFloat(), (width - insets.right).toFloat(),
+            (height - insets.bottom).toFloat())) { host.press(S.A) }
         Brand.wordmark(resources, canvas, markCx, markTop, markW)
         val tapX = if (portrait) width / 2f else insets.left + margin + markW * 0.03f
         kit.label(canvas, TAP_TO_START, tapX, tapBase, tapSize, 0xe6ffffff.toInt(), kit.textBold,
