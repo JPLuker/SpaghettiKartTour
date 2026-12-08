@@ -2474,6 +2474,11 @@ static void tour_draw_item_window_large(s32 x, s32 y, u8* tlut, u8* texture) {
 #endif
 
 void draw_item_window(s32 playerId) {
+#ifdef __ANDROID__
+    // The post-race camera can still render the native HUD after the touch
+    // controls are gone. Hide the icon there, not the player's held item state.
+    if (gRaceState >= RACE_CALCULATE_RANKS) return;
+#endif
     s32 objectIndex;
     Object* object;
     hud_player* temp_v0;
