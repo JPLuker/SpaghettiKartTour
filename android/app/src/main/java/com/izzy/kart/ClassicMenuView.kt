@@ -31,7 +31,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
                                private val titleOverride: (() -> Bitmap?)? = null,
                                /** Stands in for the game's cup tiles (tests and screenshots without game data). */
                                private val tileOverride: ((String) -> Bitmap?)? = null,
-                               private val now: () -> Long = SystemClock::uptimeMillis) : View(context) {
+                               private val now: () -> Long = SystemClock::uptimeMillis,
+                               private val coursePreviewOverride: ((String) -> Bitmap?)? = null) : View(context) {
     private val art = MenuArt.get(context)
     private val kit = UiKit.get(context)
     private val crisp = MenuArt.crisp()
@@ -714,9 +715,14 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         scheduleBackdrop(clock.delay)
     }
 
+    private fun coursePreview(course: String): Bitmap? {
+        val texture = CourseNames.previewTexture(course) ?: return null
+        return if (coursePreviewOverride != null) coursePreviewOverride.invoke(texture) else art.selection(texture)
+    }
+
     /**
-     * A course picture: [course]'s card (CourseCards) filling [band], [next]'s
-     * fading in over it by [fade]. No course: the cup card ([cupName]'s symbol
+     * A course picture from the player's ROM archive, with an offline branded
+     * fallback. [next] fades in over [course]. No course: [cupName]'s symbol
      * and name on the brand blue).
      */
     private fun previewBand(canvas: Canvas, band: RectF, course: String?, next: String?, fade: Float, cupName: String) {
@@ -726,8 +732,10 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         canvas.save()
         canvas.clipPath(clip)
         if (course != null) {
-            CourseCards.draw(canvas, kit, band, course, cupName)
-            if (next != null && fade > 0f) CourseCards.draw(canvas, kit, band, next, cupName, (fade * 255).toInt())
+            CourseCards.draw(canvas, kit, band, course, cupName, preview = coursePreview(course))
+            if (next != null && fade > 0f) {
+                CourseCards.draw(canvas, kit, band, next, cupName, (fade * 255).toInt(), coursePreview(next))
+            }
         } else {
             canvas.translate(band.left, band.top)
             Brand.menuFallback(canvas, band.width().toInt(), band.height().toInt())

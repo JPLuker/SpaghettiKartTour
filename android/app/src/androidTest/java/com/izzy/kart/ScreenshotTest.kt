@@ -7,6 +7,7 @@ import android.graphics.Rect
 import android.view.View
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -372,14 +373,29 @@ class ScreenshotTest {
         bitmap.recycle()
     }
 
+    @Test fun originalCoursePreviewFillsTheFrameWhenAvailable() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val box = android.graphics.RectF(0f, 0f, 320f, 180f)
+            val preview = Bitmap.createBitmap(128, 78, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) }
+            val framed = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+            val fallback = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
+            val kit = UiKit.get(context)
+            CourseCards.draw(android.graphics.Canvas(framed), kit, box, "moo moo farm", "Mushroom Cup", preview = preview)
+            CourseCards.draw(android.graphics.Canvas(fallback), kit, box, "moo moo farm", "Mushroom Cup")
+            assertEquals(Color.GREEN, framed.getPixel(160, 12))
+            assertTrue(fallback.getPixel(160, 12) != Color.GREEN)
+        }
+    }
+
     /**
      * The menus with the art they ship with, and the title with a picture the
      * player chose. There is no ROM or capture here: the "chosen picture" is a
      * synthetic 640x480 race scene drawn below (sky above, road below, karts,
      * stamped TEST SCENE), handed to the title as TitleArt would, the size and
      * layout of the still Joseph will choose on his phone (which is never in
-     * the APK or the source). The cup previews are the built-in course cards;
-     * the cup symbols are original fixture tiles (no game art) with uneven
+     * the APK or the source). A fixture bitmap exercises the course photo
+     * path, while other shots preserve the fallback; the cup symbols are original fixture tiles (no game art) with uneven
      * transparent padding, to show each is centred in both orientations.
      */
     @Test fun captureMenusWithTheirArt() {
@@ -395,7 +411,11 @@ class ScreenshotTest {
                 val (w, h) = size
                 val portrait = h > w
                 fun shot(name: String, s: TourState, tracks: Array<String> = emptyArray(), picture: Bitmap? = null) {
-                    val view = ClassicMenuView(context, host, titleOverride = picture?.let { chosenPicture -> { chosenPicture } }, tileOverride = { fixtureCupTiles[it] })
+                    val fixture = if (name == "14_cup_mushroom_cards") syntheticScene(128, 78,
+                        Color.rgb(0x35, 0x85, 0xc6), Color.rgb(0x6d, 0x89, 0x3f), "test preview") else null
+                    val view = ClassicMenuView(context, host, titleOverride = picture?.let { chosenPicture -> { chosenPicture } },
+                        tileOverride = { fixtureCupTiles[it] },
+                        coursePreviewOverride = { key -> if (key == "gTextureCoursePreviewLuigiRaceway") fixture else null })
                     view.show(s, arrayOf("Mushroom Cup", "Flower Cup", "Star Cup", "Special Cup"), tracks, safe(portrait))
                     save("${name}_$label", view, w, h)
                 }

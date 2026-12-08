@@ -1,20 +1,19 @@
 package com.izzy.kart
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 
 /**
- * The menus' course pictures: a branded card per course, drawn by the app,
- * shipped in every build and shown offline from the first launch. Nothing in
- * it comes from the game, the ROM or a capture (docs/ASSETS.md): the cup's
- * colour over the brand navy, the brand's racing stripes and checker band
- * (Brand.kt), and the course and cup named in Barlow (OFL). Cards are the
- * only course pictures the menus show; there is no capture step to wait for.
+ * Course preview layout. The app draws the frame and labels; a real preview
+ * may be supplied from the player's local ROM archive. The branded card is
+ * the fallback when no preview exists. No capture or image download is needed.
  */
 internal object CourseCards {
     /** Card colour by cup (0 Mushroom, 1 Flower, 2 Star, 3 Special); anything else is the brand blue. */
@@ -39,7 +38,8 @@ internal object CourseCards {
      * Draws [course]'s card filling [box] at [alpha] (0..255), named with
      * [cupName] (the game's own cup name; empty to leave the cup line out).
      */
-    fun draw(canvas: Canvas, kit: UiKit, box: RectF, course: String, cupName: String, alpha: Int = 255) {
+    fun draw(canvas: Canvas, kit: UiKit, box: RectF, course: String, cupName: String,
+             alpha: Int = 255, preview: Bitmap? = null) {
         if (box.width() < 2f || box.height() < 2f) return
         val (cup, race) = place(course)
         val color = cupColor(cup)
@@ -67,8 +67,24 @@ internal object CourseCards {
             canvas.drawPath(path, paint)
             x += stripe * 2.8f
         }
-        // The race's number, large and quiet, on the right.
-        if (race >= 0) {
+        if (preview != null && preview.width > 0 && preview.height > 0) {
+            val aspect = box.width() / box.height()
+            val cropWidth = minOf(preview.width, (preview.height * aspect).toInt().coerceAtLeast(1))
+            val cropHeight = minOf(preview.height, (preview.width / aspect).toInt().coerceAtLeast(1))
+            val left = (preview.width - cropWidth) / 2
+            val top = (preview.height - cropHeight) / 2
+            paint.color = Color.WHITE
+            paint.isFilterBitmap = true
+            canvas.drawBitmap(preview, Rect(left, top, left + cropWidth, top + cropHeight), box, paint)
+            paint.isFilterBitmap = false
+            paint.shader = LinearGradient(box.left, box.top, box.left, box.bottom,
+                intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, 0xee101a32.toInt()),
+                floatArrayOf(0f, 0.38f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawRect(box, paint)
+            paint.shader = null
+        }
+        // The race number belongs to the fallback, not on top of a course shot.
+        if (race >= 0 && preview == null) {
             kit.label(canvas, "${race + 1}", box.right - box.width() * 0.05f, box.bottom - box.height() * 0.2f,
                 box.height() * 0.78f, 0x2effffff, kit.display, Paint.Align.RIGHT, shadow = false)
         }

@@ -48,8 +48,12 @@ interface falls back to the project's own colours and type.
 | `textures/texture_tkmk00/gTextureMenu*Cup` | Cup symbols in the cup picker |
 | `textures/texture_tkmk00/*`, game font | Fallback labels only |
 
-The game's own 128x78 course previews (`gTextureCoursePreview*`) are no
-longer shown anywhere: the course cards replaced them.
+The cup and course selectors look for the game's own 128x78 previews
+(`textures/player_selection/gTextureCoursePreview*`) in the player's
+existing local archive. These are original-resolution art, not new HD
+screenshots. The offline branded cards remain the fallback for missing
+textures and custom courses. No art-preparation screen, capture, fetch, or
+separate install step is used.
 
 ## Public alpha review
 
