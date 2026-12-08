@@ -87,6 +87,7 @@ internal class TourState(private val slots: IntArray) {
         const val RACE_SETUP = 1; const val RACE_STAGING = 2; const val RACE_IN_PROGRESS = 3
         const val ITEM_BANANA = 1; const val ITEM_BANANA_BUNCH = 2; const val ITEM_GREEN_SHELL = 3
         const val ITEM_TRIPLE_GREEN_SHELL = 4; const val ITEM_RED_SHELL = 5; const val ITEM_TRIPLE_RED_SHELL = 6
+        const val ITEM_TRIPLE_MUSHROOM = 14
 
         const val OTHER = 0; const val RACE = 1; const val PAUSED = 2; const val TITLE = 3
         const val MODE_MENU = 4; const val DRIVER = 5; const val COURSE_MENU = 6; const val RESULTS = 7

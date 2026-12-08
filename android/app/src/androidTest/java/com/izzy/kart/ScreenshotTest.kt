@@ -155,6 +155,29 @@ class ScreenshotTest {
                 ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.TIME_TRIALS, TourState.PRACTICE to 1,
                     TourState.RACE_STATE to S.RACE_SETUP), false)
                 save("17b_practice_banner_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                // Practice Drive's lessons, as driven by the real coach: the opening panel (no
+                // item control, even with the game reporting Time Trials' mushroom), then the
+                // item lesson with the green shell's item box.
+                val practicing = arrayOf(TourState.SCREEN to S.RACE, TourState.MODE to S.TIME_TRIALS, TourState.PRACTICE to 1,
+                    TourState.RACE_STATE to S.RACE_IN_PROGRESS)
+                val mushroom = arrayOf(TourState.HELD_ITEM to S.ITEM_TRIPLE_MUSHROOM, TourState.USABLE_ITEM to S.ITEM_TRIPLE_MUSHROOM)
+                fun lesson(vararg extra: Pair<Int, Int>, steer: Int = 0) {
+                    ui.update(state(*practicing, *extra), true)
+                    ui.coach(state(*practicing, *extra), steer)
+                }
+                lesson(*mushroom)
+                assertTrue("opening panel", ui.coachStep == PracticeCoach.Step.READY && !ui.itemBoxShown)
+                save("18_practice_opening_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                lesson(*mushroom, TourState.STARTED to 1)
+                lesson(*mushroom, TourState.STARTED to 1, steer = -80)
+                lesson(*mushroom, TourState.STARTED to 1, steer = 80)
+                repeat(8) { lesson(*mushroom, TourState.STARTED to 1, TourState.DRIFTING to 1) }
+                lesson(TourState.STARTED to 1, TourState.HELD_ITEM to S.ITEM_GREEN_SHELL, TourState.USABLE_ITEM to S.ITEM_GREEN_SHELL)
+                lesson(TourState.STARTED to 1, TourState.HELD_ITEM to S.ITEM_GREEN_SHELL, TourState.USABLE_ITEM to S.ITEM_GREEN_SHELL)
+                assertTrue("item lesson", ui.coachStep == PracticeCoach.Step.FORWARD && ui.itemBoxShown)
+                save("18b_practice_item_lesson_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                ui.update(state(TourState.SCREEN to S.MODE_MENU), false)
+                ui.coach(state(TourState.SCREEN to S.MODE_MENU), 0)
             }
         }
     }
@@ -164,6 +187,53 @@ class ScreenshotTest {
      * Preparing state at 42% (no ROM is used or written), in portrait and then
      * landscape. Skipped on a device that already has game data.
      */
+    /** The real Settings screen, opened over the launcher: each section, top and bottom, portrait and landscape. */
+    @Test fun captureSettings() {
+        androidx.test.core.app.ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            var screen: SettingsScreen? = null
+            scenario.onActivity { activity -> screen = SettingsScreen(activity, TourSettings(activity)).also { it.show() } }
+            for ((label, orientation) in listOf("portrait" to android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+                    "landscape" to android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)) {
+                scenario.onActivity { it.requestedOrientation = orientation }
+                android.os.SystemClock.sleep(2500)
+                GameSettings.sections.forEachIndexed { index, section ->
+                    val name = "19_settings_${index}_${section.title.lowercase().replace(Regex("[^a-z0-9]+"), "_")}"
+                    scenario.onActivity { screen!!.showSection(index) }
+                    android.os.SystemClock.sleep(500)
+                    scenario.onActivity { grab(screen!!.root!!.rootView, "${name}_$label") }
+                    // The end of a long section too, scrolled the way a finger would.
+                    var scrolled = false
+                    scenario.onActivity {
+                        val list = screen!!.root!!.let { r -> findScroll(r) }
+                        if (list != null && list.canScrollVertically(1)) {
+                            list.fullScroll(View.FOCUS_DOWN)
+                            scrolled = true
+                        }
+                    }
+                    if (scrolled) {
+                        android.os.SystemClock.sleep(500)
+                        scenario.onActivity { grab(screen!!.root!!.rootView, "${name}_end_$label") }
+                    }
+                }
+            }
+        }
+        assertTrue(dir.list().orEmpty().any { it.startsWith("19_settings_") })
+    }
+
+    private fun findScroll(v: View): android.widget.ScrollView? = when (v) {
+        is android.widget.ScrollView -> v
+        is android.view.ViewGroup -> (0 until v.childCount).firstNotNullOfOrNull { findScroll(v.getChildAt(it)) }
+        else -> null
+    }
+
+    /** Saves what a window shows, as drawn on the device (not re-laid out). */
+    private fun grab(window: View, name: String) {
+        val bitmap = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
+        window.draw(Canvas(bitmap))
+        FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+    }
+
     @Test fun captureSetupScreen() {
         org.junit.Assume.assumeFalse("A ROM or game archive is already here",
             GameAssets.romFile(context).exists() || GameAssets.gameArchive(context).exists())

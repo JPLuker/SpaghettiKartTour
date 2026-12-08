@@ -473,10 +473,27 @@ class ClassicMenuTest {
                 // tour_practice_items_test.c): no item box until the item lesson gives the shell.
                 val racing = arrayOf(TourState.SCREEN to S.RACE, TourState.MODE to S.TIME_TRIALS, TourState.PRACTICE to 1,
                     TourState.RACE_STATE to S.RACE_IN_PROGRESS, TourState.STARTED to 1)
-                ui.update(state(*racing), driving = true)
-                assertFalse("no item box before the item lesson", ui.itemBoxShown)
-                ui.update(state(*racing, TourState.HELD_ITEM to S.ITEM_GREEN_SHELL, TourState.USABLE_ITEM to S.ITEM_GREEN_SHELL),
-                    driving = true)
+                // 1105 playtest: the mushroom showed on the very first panel. Even if the game
+                // reported one, the item control stays hidden through every lesson before items.
+                val mushroom = arrayOf(TourState.HELD_ITEM to S.ITEM_TRIPLE_MUSHROOM, TourState.USABLE_ITEM to S.ITEM_TRIPLE_MUSHROOM)
+                fun frame(vararg extra: Pair<Int, Int>, steer: Int = 0, started: Boolean = true) {
+                    val slots = if (started) racing else racing.filter { it.first != TourState.STARTED }.toTypedArray()
+                    ui.update(state(*slots, *extra), driving = true)
+                    ui.coach(state(*slots, *extra), steer)
+                }
+                frame(*mushroom, started = false)                    // "Your kart goes on its own at GO"
+                assertEquals(PracticeCoach.Step.READY, ui.coachStep)
+                assertFalse("no item box on the opening panel", ui.itemBoxShown)
+                frame(*mushroom)                                     // GO: steering lesson
+                assertEquals(PracticeCoach.Step.STEER, ui.coachStep)
+                frame(*mushroom, steer = -80); frame(*mushroom, steer = 80)
+                assertEquals(PracticeCoach.Step.DRIFT, ui.coachStep)
+                assertFalse("no item box while steering", ui.itemBoxShown)
+                repeat(8) { frame(*mushroom, TourState.DRIFTING to 1) }
+                assertEquals("the item lesson begins", PracticeCoach.Step.FORWARD, ui.coachStep)
+                assertTrue("the lesson asks the game for its green shell",
+                    goals.contains(Triple(S.GOAL_PRACTICE_ITEM, S.ITEM_GREEN_SHELL, false)))
+                frame(TourState.HELD_ITEM to S.ITEM_GREEN_SHELL, TourState.USABLE_ITEM to S.ITEM_GREEN_SHELL)
                 assertTrue("the lesson's green shell shows in the item box", ui.itemBoxShown)
             }
         }

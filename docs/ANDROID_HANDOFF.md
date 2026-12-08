@@ -3,6 +3,65 @@
 Read this before changing anything on the Android side. It records where PR #1 (`tour-controls`) stands,
 how the code is organised, what has been tested and what still needs Joseph's Pixel.
 
+## Revision after released 1105 (2026-12-08)
+
+Joseph's 1105 Pixel report (`playtests/1105-pixel-2026-12-08.md` at 9ad6ecf in the private feed
+repository, read there, not copied here). Three fixes, nothing else changed.
+
+- **Practice Drive: no mushroom before the item lesson.** 1105 showed the mushroom control on the
+  very first panel ("Your kart goes on its own at GO").
+  - Cause: 1105's lock was on the wrong path. `func_8005995C` gives mushrooms to the players
+    flagged by `D_80165890`, not to player one in Time Trials. Player one's three mushrooms come
+    through the item window: HUD init (`init_hud_one_player`) sets `D_80165888`,
+    `func_8007B254` seeds the window with `ITEM_TRIPLE_MUSHROOM`, and `func_8007B34C` copies the
+    window into the held item every frame. 1105's host test proved the wrong path.
+  - Fix, in three layers:
+    - the game: `tour_practice_hold_tt_items` (TourMenu.c), called at the top of
+      `func_8007B34C`, clears `D_80165888` for player one while Practice Drive holds items, so
+      the window is never seeded and nothing is held;
+    - the HUD and what the app is told: `draw_item_window` draws nothing, and
+      `tour_usable_item` / `tour_item_rolling` report nothing, while items are held back;
+    - the app: TourUi shows the item box in Practice Drive only once the coach's item lesson has
+      begun (`PracticeCoach.itemsOpen`: FORWARD, BACK, DONE), whatever the game reports.
+  - The item lesson still hands over its green shell (`practice_item_goal`), which releases the
+    lock. Both entry points (Game Select and the tutorial offer) are the same game action.
+    Normal Time Trials and Grand Prix are unchanged: the gate is a no-op outside Practice Drive.
+  - Tests: `tour_practice_window_test.c` copies `func_8007B254` and the gate verbatim and runs
+    the window's per-frame copy (normal Time Trials holds the triple mushroom; a locked practice
+    holds nothing for 600 frames, with no re-seed after unlocking; never gated outside practice),
+    in both builds, and fails with a no-op gate. CI also checks the call sits before the window
+    is read in `func_8007B34C`. ClassicMenuTest drives the real coach through READY, STEER,
+    DRIFT and FORWARD with a mushroom reported: no item box until FORWARD, then the shell's.
+  - Screenshots: `18_practice_opening_*` (the opening panel, no item control) and
+    `18b_practice_item_lesson_*` (the item lesson with the shell's item box).
+- **Settings, readable at handset size.** Its own dark, high-contrast palette (Android's automatic
+  dark mode is off for it), 19 sp labels, 16 sp help text, gold 17 sp headings, ON/OFF toggles
+  that say their state in words and colour (TalkBack reads them as switches), picked choices and
+  tabs in solid gold with a tick, choices that wrap instead of scrolling off the edge, 48 dp
+  touch targets, more spacing, and one column at most 760 dp wide in landscape.
+  - SettingsScreenTest opens the real screen over the launcher, in portrait and landscape, and
+    for every section checks all text (at least 14 sp, nothing cut short or off the edge,
+    contrast at least 4.5:1 against what it sits on), all controls (48 dp, on screen, none
+    overlapping) and that automatic dark mode is off. The palette itself reaches 7:1.
+  - Screenshots: `19_settings_<n>_<section>_*`, top and end of each section, both orientations,
+    from the real dialog on the emulator.
+- **Title cover: blocked on cleared art.** The default is still the project's branded cover; the
+  stripes are not the fix Joseph asked for. No project-owned or redistribution-cleared, non-AI
+  full-bleed race scene exists:
+  - nothing in this repository is one (the wordmark, the launcher icon and the upstream macOS
+    icon layer are logos, not scenes);
+  - this build environment cannot reach outside art libraries (OpenGameArt, Wikimedia Commons
+    and kenney.nl are blocked), so none could be found or vetted here;
+  - the obvious open-source kart art (SuperTuxKart) is licensed per file, mixes licences that
+    don't combine, and carries its own characters' marks, so it isn't one cleared picture;
+  - AI-made art, MK64 captures and ROM data are excluded.
+  What landed instead: a bundled-cover slot. A picture at `assets/title/cover.webp` with
+  `assets/title/PROVENANCE.md` (author, source, licence, "AI-generated: no") becomes the default
+  cover with no code change; the player's own picture still comes first. CI step "Check the title
+  cover's provenance" refuses a bundled cover without that record. To unblock: Joseph supplies or
+  commissions a cleared picture (the MK64 group-race still as a composition reference only).
+- **In-place upgrade from 1105:** see the candidate's report in PR #1 for the exact run.
+
 ## Revision after released 1104 (2026-12-07, night)
 
 Joseph's 1104 Pixel reports (`playtests/1104-pixel-2026-12-07.md`, and the later title note at
@@ -45,6 +104,8 @@ d03347d in the private feed repository; summaries relayed, not read from here).
     green shell (`tour_practice_holds_items` in the game's own grant `func_8005995C`). No item box
     or item window shows before the lesson. Other Time Trials races and Grand Prix are unchanged
     (`tour_practice_items_test.c`, both builds).
+    **Wrong path, corrected after 1105:** `func_8005995C` is not where player one's Time Trials
+    mushrooms come from, so 1105 still showed them; see the revision after released 1105.
 - **Tests:**
   - StartupFlowTest at LauncherActivity: an 1104-updated install opens the game directly (no job,
     no art, nothing new in the shade); setup goes Preparing, Ready, game; no notification

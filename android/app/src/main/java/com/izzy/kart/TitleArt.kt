@@ -11,8 +11,14 @@ import java.io.InputStream
  * The title's cover picture, if the player chose one (Settings › Display ›
  * Title picture): a still from their own phone, copied into the app's private
  * files. It never leaves the phone and is never part of the APK or the
- * source. Without one, the title uses the project's own branded cover
- * (ClassicMenuView), so a fresh install shows the same thing offline.
+ * source. Without one, the title uses the bundled cover scene if the APK has
+ * one ([BUNDLED], with its provenance beside it in [PROVENANCE]; CI refuses
+ * one without), else the project's own branded cover (ClassicMenuView), so a
+ * fresh install shows the same thing offline.
+ *
+ * The bundled slot is empty today: no project-owned or redistribution-cleared,
+ * non-AI race scene exists yet (docs/ASSETS.md, "Title cover"). Dropping one in
+ * with its provenance file is all it takes; no code changes.
  *
  * Nothing is fetched and nothing is captured: the only way in is the
  * player's own pick from Android's file chooser.
@@ -27,6 +33,28 @@ internal object TitleArt {
     private const val NAME = "cover.png"
 
     fun file(context: Context) = File(File(context.filesDir, DIR), NAME)
+
+    /** The cleared cover scene shipped in the APK, if any (assets). */
+    const val BUNDLED = "title/cover.webp"
+    /** Where it came from: author, source, licence, and that it isn't AI-made (required beside [BUNDLED]). */
+    const val PROVENANCE = "title/PROVENANCE.md"
+
+    @Volatile private var bundled: Bitmap? = null
+    @Volatile private var bundledChecked = false
+
+    /** The bundled cover scene, or null when the APK has none (or no provenance for it). */
+    fun bundled(context: Context): Bitmap? {
+        if (bundledChecked) return bundled
+        val assets = context.assets
+        fun has(name: String) = runCatching { assets.open(name).close(); true }.getOrDefault(false)
+        bundled = if (has(BUNDLED) && has(PROVENANCE))
+            runCatching { assets.open(BUNDLED).use { BitmapFactory.decodeStream(it) } }.getOrNull() else null
+        bundledChecked = true
+        return bundled
+    }
+
+    /** What the title shows: the player's own picture, else the bundled scene, else null (the branded cover). */
+    fun cover(context: Context): Bitmap? = load(context) ?: bundled(context)
 
     @Volatile private var cached: Pair<Long, Bitmap>? = null
 
@@ -81,7 +109,7 @@ internal object TitleArt {
         true
     }.getOrDefault(false)
 
-    /** Back to the branded default (the chosen picture's copy is removed; nothing else is touched). */
+    /** Back to the default cover (the chosen picture's copy is removed; nothing else is touched). */
     fun clear(context: Context) {
         file(context).delete()
         cached = null

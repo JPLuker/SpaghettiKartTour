@@ -64,6 +64,8 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
 
     var step = Step.READY
         private set
+    /** The item lesson has begun (or the drive is past it): the item control may show. */
+    val itemsOpen get() = step == Step.FORWARD || step == Step.BACK || step == Step.DONE
     private var sawLeft = false
     private var sawRight = false
     private var driftTicks = 0

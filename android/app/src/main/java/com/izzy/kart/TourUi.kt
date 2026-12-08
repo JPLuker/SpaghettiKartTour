@@ -297,6 +297,8 @@ internal class TourUi(context: Context, private val host: Host) {
     internal fun driftButtonBounds(): Rect = Rect().also { driftButton.getHitRect(it) }
     internal fun itemBoxBounds(): Rect = Rect().also { itemBox.getHitRect(it) }
     internal val itemBoxShown get() = itemBox.visibility == View.VISIBLE
+    /** Practice Drive's current lesson (for tests). */
+    internal val coachStep get() = coach.step
     internal val itemCount get() = itemBox.count
     /** The top row's laid-out panels (for tests): LAP, place, TIME. */
     internal fun hudRow(): Triple<android.graphics.RectF, android.graphics.RectF, android.graphics.RectF> {
@@ -386,8 +388,10 @@ internal class TourUi(context: Context, private val host: Host) {
         // The item control is there while something can still be used (orbiting
         // triple shells and a trailing bunch included) or the roulette spins,
         // and takes touches only when there is something to use.
-        val usable = next.usableItem != 0
-        itemBox.visibility = visible(driving && (usable || next.itemRolling))
+        // Practice Drive: no item control until its item lesson begins, whatever the game reports.
+        val itemsOpen = !next.practice || coach.itemsOpen
+        val usable = next.usableItem != 0 && itemsOpen
+        itemBox.visibility = visible(driving && itemsOpen && (usable || next.itemRolling))
         itemBox.armed = driving && usable
         itemBox.count = if (driving && usable) next.itemCount else 0
         genericLayer.visibility = visible(!practiceLoading && (screen == S.OTHER || screen == S.RESULTS && !finishing))

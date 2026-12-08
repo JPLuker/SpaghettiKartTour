@@ -17,6 +17,15 @@ ships and every asset it borrows from the player's game data.
 | Course cards (cup and course previews) | drawn in code, `CourseCards.kt` | original: cup colour over the brand navy, the brand stripes and checker band, Barlow type; no game art | same as the project |
 | Title cover (default) | drawn in code, `ClassicMenuView.kt` (`brandedCover`) | original: brand navy, stripes, checker band, the wordmark | same as the project |
 
+**Bundled title cover scene: none yet.** `TitleArt.BUNDLED`
+(`android/app/src/main/assets/title/cover.webp`) is the slot for a cleared,
+non-AI full-bleed race scene. It ships only with
+`android/app/src/main/assets/title/PROVENANCE.md` naming the file, its author,
+source, a licence that allows redistribution in the APK, and "AI-generated: no"
+(CI: `android/tests/check_title_cover_provenance.py`). No project-owned or
+cleared scene exists yet, so the branded cover above is the default. If one is
+added, list it in the table above too.
+
 **Not shipped, by design:** no course stills, screenshots, captures or other
 game imagery are in the APK or this repository, and none are made on the phone
 any more (the course-art capture step was removed). No AI-generated art.
@@ -25,7 +34,7 @@ any more (the course-art capture step was removed). No AI-generated art.
 
 | Asset | Where | Used for |
 |---|---|---|
-| Title picture | `files/title/cover.png` in the app's private storage, copied from the player's pick (Settings › Display › Title picture) | The title's full-bleed cover, instead of the default. Removed by Default title picture. Never uploaded. |
+| Title picture | `files/title/cover.png` in the app's private storage, copied from the player's pick (Settings › Display › Title picture) | The title's full-bleed cover, before any bundled scene or the branded default. Removed by Default title picture. Never uploaded. |
 
 The Barlow notice is also shown in Settings › Data › Licenses.
 

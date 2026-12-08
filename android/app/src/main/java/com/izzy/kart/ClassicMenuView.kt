@@ -295,14 +295,15 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
 
     /**
      * Title: one cover. The picture fills the screen (the player's chosen
-     * still, TitleArt, else the project's branded cover); a soft scrim keeps
+     * still, else a bundled cleared cover scene if the APK ships one — both
+     * TitleArt.cover — else the project's branded cover); a soft scrim keeps
      * the logo and an understated TAP TO START readable, grouped low (on the
      * left in landscape). Anywhere but Settings and Achievements starts:
      * straight to Game Select. TalkBack: the screen is one "tap to start"
      * button, with Settings and Achievements as its actions.
      */
     private fun title(canvas: Canvas) {
-        val picture = if (titleOverride != null) titleOverride.invoke() else TitleArt.load(context)
+        val picture = if (titleOverride != null) titleOverride.invoke() else TitleArt.cover(context)
         shownTitlePicture = picture != null
         if (picture != null) coverPicture(canvas, picture) else brandedCover(canvas)
         scrim(canvas)

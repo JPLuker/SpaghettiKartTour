@@ -251,6 +251,16 @@ int tour_practice_holds_items(void) {
     return gTourPractice && gTourPracticeItemsLocked && gGamestate == RACING;
 }
 
+// Time Trials' starting triple mushroom comes through the item window, not the
+// mushroom grant above: HUD init sets D_80165888, func_8007B254 seeds the
+// window with ITEM_TRIPLE_MUSHROOM, and func_8007B34C copies the window into
+// player one's held item. Practice Drive before its item lesson: the window
+// isn't seeded, so nothing is held and nothing shows (1105 playtest: the
+// mushroom showed on the very first lesson panel). Called from func_8007B34C.
+void tour_practice_hold_tt_items(s32 playerId) {
+    if (playerId == PLAYER_ONE && tour_practice_holds_items()) D_80165888 = 0;
+}
+
 // The item lesson (TOUR_GOAL_PRACTICE_ITEM): the first item of the drive.
 // It unlocks items for the rest of the drive and gives [value] to player one.
 static void practice_item_goal(int value) {
@@ -394,7 +404,7 @@ int android_tour_results_phase(void) {
 // where the game says so exactly (0 otherwise).
 int tour_usable_item(int* count) {
     *count = 0;
-    if (gGamestate != RACING) return ITEM_NONE;
+    if (gGamestate != RACING || tour_practice_holds_items()) return ITEM_NONE;
     const s32 held = gPlayerOne->currentItemCopy;
     if (held != ITEM_NONE) {
         switch (held) {
@@ -433,7 +443,7 @@ int tour_usable_item(int* count) {
 // The item roulette is spinning (the item window's states before an item is
 // held; draw_item_window, update_objects.c func_8007B34C).
 int tour_item_rolling(void) {
-    if (gGamestate != RACING) return 0;
+    if (gGamestate != RACING || tour_practice_holds_items()) return 0;
     const Object* window = &gObjectList[gItemWindowObjectByPlayerId[PLAYER_ONE]];
     return gPlayerOne->currentItemCopy == ITEM_NONE && window->state >= 2 && window->state <= 7;
 }

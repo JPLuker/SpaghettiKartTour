@@ -5,7 +5,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -19,14 +18,16 @@ import java.security.MessageDigest
  * `verify`. Synthetic data only, in every place real data lives: the app's
  * settings and achievements preferences, a save-sized file in the game
  * folder, course pictures in the older scene folders (scenes2, and scenes3
- * with a real still named for a course), and a tester token (a fixture,
+ * with a real still named for a course), the player's own title picture
+ * (files/title/cover.png, as 1105's Settings › Title picture stores it), and a tester token (a fixture,
  * never a real one) under its Android Keystore key. Skipped unless the script
  * passes `upgradeStep`, so the ordinary suite never writes any of it.
  *
  * `verify` first starts and draws the updated app's menus (the title and a
  * cup picker), so anything that start-up would delete or rewrite is caught by
  * the checks that follow: older builds' still caches (scenes2, scenes3) stay
- * byte for byte, and the menus show the app's own art, never those files.
+ * byte for byte, the title shows the player's own picture, and the cup picker
+ * shows the app's own card, never those cached stills.
  */
 @RunWith(AndroidJUnit4::class)
 class UpgradeDataTest {
@@ -52,6 +53,9 @@ class UpgradeDataTest {
     private val sceneFile get() = File(File(context.filesDir, "scenes2"), "upgrade-probe.webp")
     /** A real, decodable still in the folder build 1103 used, named as it named Luigi Raceway's. */
     private val staleStill get() = File(File(context.filesDir, "scenes3"), "luigiraceway_l.webp")
+    /** Where 1105 keeps the player's title picture (TitleArt.file), written here by path so any build can seed it. */
+    private val titlePicture get() = File(File(context.filesDir, "title"), "cover.png")
+    private val titleColor = android.graphics.Color.rgb(20, 180, 90)
     private fun sha(data: ByteArray) = TesterUpdates.toHex(MessageDigest.getInstance("SHA-256").digest(data))
     private val settings get() = context.getSharedPreferences("com.izzy.kart.prefs", Context.MODE_PRIVATE)
     private val achievements get() = context.getSharedPreferences("com.izzy.kart.achievements", Context.MODE_PRIVATE)
@@ -80,6 +84,11 @@ class UpgradeDataTest {
             .apply { eraseColor(android.graphics.Color.rgb(200, 30, 160)) }
         staleStill.outputStream().use { still.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         settings.edit().putString("$probe.staleStill", sha(staleStill.readBytes())).commit()
+        titlePicture.parentFile!!.mkdirs()
+        val picture = android.graphics.Bitmap.createBitmap(640, 480, android.graphics.Bitmap.Config.ARGB_8888)
+            .apply { eraseColor(titleColor) }
+        titlePicture.outputStream().use { picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        settings.edit().putString("$probe.titlePicture", sha(titlePicture.readBytes())).commit()
         assertTrue("the fixture token stores under its Keystore key", TesterToken.save(context, fixtureToken))
         expectVersion()
         println("UPGRADE-SEED versionCode=${installedVersion()} gitSha=${installedGitSha()}")
@@ -100,6 +109,7 @@ class UpgradeDataTest {
         assertArrayEquals("course picture (scenes2)", bytes("scene", 48 * 1024), sceneFile.readBytes())
         assertTrue("scenes3 kept", staleStill.isFile)
         assertEquals("course still (scenes3)", settings.getString("$probe.staleStill", null), sha(staleStill.readBytes()))
+        assertEquals("the player's title picture", settings.getString("$probe.titlePicture", null), sha(titlePicture.readBytes()))
         assertEquals("the Keystore key and token survive", fixtureToken, TesterToken.read(context))
         args.getString("expectSigner")?.let {
             assertEquals("the installed app's signing certificate", it, TesterInstall.installed(context)?.signer)
@@ -114,7 +124,8 @@ class UpgradeDataTest {
         saveFile.delete()
         sceneFile.delete()
         staleStill.delete()
-        settings.edit().remove("$probe.staleStill").commit()
+        titlePicture.delete()
+        settings.edit().remove("$probe.staleStill").remove("$probe.titlePicture").commit()
         TesterToken.clear(context)
     }
 
@@ -147,7 +158,11 @@ class UpgradeDataTest {
                 val bitmap = android.graphics.Bitmap.createBitmap(1080, 2400, android.graphics.Bitmap.Config.ARGB_8888)
                 view.draw(android.graphics.Canvas(bitmap))
                 bitmap.recycle()
-                assertFalse("the title draws the built-in cover, not an old still", view.shownTitlePicture)
+                if (s.screen == TourState.TITLE) {
+                    assertTrue("the title draws the player's own picture", view.shownTitlePicture)
+                    assertEquals("and it is that picture, not an old still", titleColor,
+                        TitleArt.cover(context)!!.getPixel(320, 240))
+                }
                 if (s.screen == TourState.COURSE_MENU) {
                     assertEquals("the cup picker draws the course card", "Luigi Raceway", view.shownPreview)
                 }

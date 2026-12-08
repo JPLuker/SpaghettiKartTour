@@ -54,4 +54,26 @@ class TitleArtTest {
             TitleArt.clear(context)
         }
     }
+
+    /**
+     * The order the title picks its cover in: the player's picture over the bundled scene,
+     * the bundled scene over the branded cover. This build ships no bundled scene (no cleared
+     * art yet, docs/ASSETS.md), so without a picture of their own the title is branded.
+     */
+    @Test fun thePlayersPictureComesFirstThenTheBundledScene() {
+        assumeFalse("a title picture is already chosen here", TitleArt.file(context).exists())
+        val bundled = TitleArt.bundled(context)
+        val shipped = runCatching { context.assets.open(TitleArt.BUNDLED).close(); true }.getOrDefault(false)
+        assertEquals("a bundled scene shows only with its provenance", shipped && runCatching {
+            context.assets.open(TitleArt.PROVENANCE).close(); true }.getOrDefault(false), bundled != null)
+        try {
+            if (bundled == null) assertNull("branded cover by default", TitleArt.cover(context))
+            else assertTrue("the bundled scene by default", TitleArt.cover(context) === bundled)
+            assertTrue(TitleArt.save(context, png(320, 240, Color.GREEN).inputStream()))
+            assertEquals("the player's own picture comes first", Color.GREEN, TitleArt.cover(context)!!.getPixel(4, 4))
+        } finally {
+            TitleArt.clear(context)
+        }
+        if (bundled == null) assertNull(TitleArt.cover(context)) else assertTrue(TitleArt.cover(context) === bundled)
+    }
 }

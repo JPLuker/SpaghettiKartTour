@@ -2411,6 +2411,7 @@ UNUSED void func_8004E604(s32 arg0, s32 arg1, u8* tlut, u8* texture) {
 extern float gTourItemBox[4]; // TourMenu.c: the app's item box, fractions of the window
 int tour_usable_item(int* count); // TourMenu.c
 int tour_item_rolling(void);      // TourMenu.c
+int tour_practice_holds_items(void); // TourMenu.c
 float OTRGetAspectRatio(void);
 
 // The item window drawn into the box the app placed at the right safe edge:
@@ -2486,6 +2487,8 @@ void draw_item_window(s32 playerId) {
     // already cleared) it keeps showing their window until the last is gone;
     // and with nothing usable nothing is drawn, never an empty frame.
     if (gActiveScreenMode == SCREEN_MODE_1P && playerId == PLAYER_ONE && gTourItemBox[0] >= 0.0f) {
+        // Practice Drive before its item lesson: no item window at all.
+        if (tour_practice_holds_items()) return;
         int count;
         const int usable = tour_usable_item(&count);
         temp_v0 = &playerHUD[playerId];
