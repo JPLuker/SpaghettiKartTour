@@ -63,14 +63,17 @@ class ResultsTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val ui = ui()
             fun labels() = buttons(ui.root).map { it.text }
-            // The finish camera: the race stays on screen, no button.
+            // Placement takes over immediately. The race HUD and the advance
+            // action stay hidden while the game prepares the standings.
             ui.update(gp(S.RESULTS_FINISHING, 1, TourState.PLACE to 2), false)
             val hud = (0 until ui.root.childCount).map(ui.root::getChildAt).filterIsInstance<RaceHudView>().single()
-            assertEquals(View.VISIBLE, hud.visibility)
-            assertEquals(4, hud.lap)
-            assertEquals(2, hud.place)
-            assertEquals(View.GONE, resultsView(ui.root)!!.visibility)
-            assertTrue(labels().toString(), "NEXT RACE" !in labels())
+            val results = resultsView(ui.root)!!
+            assertEquals(View.GONE, hud.visibility)
+            assertEquals(View.VISIBLE, results.visibility)
+            assertEquals("You finished 2nd", results.placementTitle)
+            assertTrue(results.cupOrder().isEmpty())
+            assertTrue(labels().toString(), "NEXT RACE" !in labels() && "CONTINUE" !in labels())
+            assertEquals(emptyList<Pair<Int, Int>>(), goals)
             // The points count: the results, still no button, nothing sent.
             ui.update(gp(S.RESULTS_COUNTING), false)
             assertEquals(View.VISIBLE, resultsView(ui.root)!!.visibility)

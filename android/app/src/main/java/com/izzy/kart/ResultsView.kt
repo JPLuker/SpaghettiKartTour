@@ -57,6 +57,9 @@ internal class ResultsView(context: Context) : View(context) {
         standings.withIndex().sortedWith(compareByDescending<IndexedValue<TourState.Standing>> { it.value.cupPoints }
             .thenBy { it.index }).map { it.value }
 
+    internal val placementTitle: String
+        get() = if (place in 1..8) "You finished ${ordinal(place)}" else "Race results"
+
     override fun onDraw(canvas: Canvas) {
         Brand.menuFallback(canvas, width, height)
         val portrait = height > width
@@ -70,11 +73,7 @@ internal class ResultsView(context: Context) : View(context) {
 
         // Heading: where the player finished, and the race it was.
         val headSize = kit.dp(if (portrait) 34f else 26f)
-        val title = when {
-            place in 1..8 -> "You finished ${ordinal(place)}"
-            else -> "Race results"
-        }
-        kit.heading(canvas, title, headLeft, top + headSize, headSize)
+        kit.heading(canvas, placementTitle, headLeft, top + headSize, headSize)
         top += headSize + kit.dp(4f)
         val where = listOf(cup, course.takeIf { it.isNotBlank() }?.let { CourseNames.display(it) }, "Race ${cupRace + 1} of 4")
             .filter { !it.isNullOrBlank() }.joinToString("  ·  ")
