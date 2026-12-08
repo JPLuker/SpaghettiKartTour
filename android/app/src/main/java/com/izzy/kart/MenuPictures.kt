@@ -68,6 +68,16 @@ internal object PictureMath {
         return Cover(intArrayOf(0, 0, srcW, srcH), floatArrayOf(0f, top, w.toFloat(), top + dstH))
     }
 
+    /** Frame the lead driver's helmet at x=36%, y=31% on the packaged photograph. */
+    fun racingPhoto(srcW: Int, srcH: Int, w: Int, h: Int): Cover {
+        val scale = maxOf(w.toFloat() / srcW, h.toFloat() / srcH)
+        val cropW = (w / scale).toInt().coerceIn(1, srcW)
+        val cropH = (h / scale).toInt().coerceIn(1, srcH)
+        val left = (srcW * 0.36f - cropW * 0.42f).toInt().coerceIn(0, srcW - cropW)
+        val top = (srcH * 0.31f - cropH * 0.30f).toInt().coerceIn(0, srcH - cropH)
+        return Cover(intArrayOf(left, top, left + cropW, top + cropH), floatArrayOf(0f, 0f, w.toFloat(), h.toFloat()))
+    }
+
     /**
      * The visible part of a symbol: the bounds of the pixels in
      * [left]..[right] x [top]..[bottom] (exclusive ends) of an ARGB [pixels]

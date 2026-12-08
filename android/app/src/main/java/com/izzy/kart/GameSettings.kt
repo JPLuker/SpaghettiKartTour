@@ -173,8 +173,11 @@ internal object GameSettings {
                 val ofl = runCatching { it.assets.open("licenses/Barlow-OFL.txt").bufferedReader().readText() }.getOrDefault("")
                 android.app.AlertDialog.Builder(it).setTitle("Licenses").setMessage(
                     "Driver faces, cup symbols and other Mario Kart 64 art are read from your own game data on " +
-                        "this phone; none of it ships with the app. The course cards, title cover, icons and " +
+                        "this phone; none of it ships with the app. The course cards, icons and " +
                         "buttons are the app's own. A title picture you choose stays on this phone.\n\n" +
+                        "Title photograph: Kart racing (2006) by KimonBerlin. Converted to WebP and cropped for display.\n" +
+                        "https://www.flickr.com/photos/kimon/256584601/\n" +
+                        "CC BY-SA 2.0: https://creativecommons.org/licenses/by-sa/2.0/\n\n" +
                         "Barlow fonts: SIL Open Font License 1.1.\n\n$ofl"
                 ).setPositiveButton("OK", null).show()
                 false

@@ -15,16 +15,9 @@ ships and every asset it borrows from the player's game data.
 | Angled buttons, panels, checker accents | drawn in code, `UiKit.kt`, `Brand.kt` | original, styled after the [project website](../docs/index.html) | same as the project |
 | Spaghetti Kart Tour wordmark | `android/app/src/main/res/drawable-nodpi/tour_wordmark.webp` | the project's own logo, supplied and approved by the project owner (commit 0315f78, PR #2) | the project's own |
 | Course cards (cup and course previews) | drawn in code, `CourseCards.kt` | original: cup colour over the brand navy, the brand stripes and checker band, Barlow type; no game art | same as the project |
-| Title cover (default) | drawn in code, `ClassicMenuView.kt` (`brandedCover`) | original: brand navy, stripes, checker band, the wordmark | same as the project |
+| Default title photograph | `android/app/src/main/assets/title/cover.webp` | KimonBerlin, *Kart racing* (2006), converted to WebP. [Source and adaptation details](../android/app/src/main/assets/title/PROVENANCE.md) | CC BY-SA 2.0 Generic |
 
-**Bundled title cover scene: none yet.** `TitleArt.BUNDLED`
-(`android/app/src/main/assets/title/cover.webp`) is the slot for a cleared,
-non-AI full-bleed race scene. It ships only with
-`android/app/src/main/assets/title/PROVENANCE.md` naming the file, its author,
-source, a licence that allows redistribution in the APK, and "AI-generated: no"
-(CI: `android/tests/check_title_cover_provenance.py`). No project-owned or
-cleared scene exists yet, so the branded cover above is the default. If one is
-added, list it in the table above too.
+The app loads the photograph offline from the APK. A local picture takes precedence.
 
 **Not shipped, by design:** no course stills, screenshots, captures or other
 game imagery are in the APK or this repository, and none are made on the phone

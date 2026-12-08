@@ -378,7 +378,7 @@ class ScreenshotTest {
                 val (w, h) = size
                 val portrait = h > w
                 fun shot(name: String, s: TourState, tracks: Array<String> = emptyArray(), picture: Bitmap? = null) {
-                    val view = ClassicMenuView(context, host, titleOverride = { picture }, tileOverride = { fixtureCupTiles[it] })
+                    val view = ClassicMenuView(context, host, titleOverride = picture?.let { chosenPicture -> { chosenPicture } }, tileOverride = { fixtureCupTiles[it] })
                     view.show(s, arrayOf("Mushroom Cup", "Flower Cup", "Star Cup", "Special Cup"), tracks, safe(portrait))
                     save("${name}_$label", view, w, h)
                 }

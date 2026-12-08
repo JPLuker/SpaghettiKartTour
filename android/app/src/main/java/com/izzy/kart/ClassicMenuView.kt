@@ -305,7 +305,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
     private fun title(canvas: Canvas) {
         val picture = if (titleOverride != null) titleOverride.invoke() else TitleArt.cover(context)
         shownTitlePicture = picture != null
-        if (picture != null) coverPicture(canvas, picture) else brandedCover(canvas)
+        if (picture == null) brandedCover(canvas)
+        else coverPicture(canvas, picture, titleOverride == null && TitleArt.isBundled(picture))
         scrim(canvas)
         val margin = dp(28f)
         val markW = if (portrait) minOf(width * 0.84f, dp(440f)) else minOf(width * 0.34f, dp(380f))
@@ -329,8 +330,9 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
     }
 
     /** The chosen still, edge to edge (PictureMath.titleCover), its edge colours carried on where a tall screen needs it. */
-    private fun coverPicture(canvas: Canvas, picture: Bitmap) {
-        val plan = PictureMath.titleCover(picture.width, picture.height, width, height)
+    private fun coverPicture(canvas: Canvas, picture: Bitmap, bundled: Boolean) {
+        val plan = if (bundled) PictureMath.racingPhoto(picture.width, picture.height, width, height)
+                   else PictureMath.titleCover(picture.width, picture.height, width, height)
         val src = android.graphics.Rect(plan.src[0], plan.src[1], plan.src[2], plan.src[3])
         val dst = RectF(plan.dst[0], plan.dst[1], plan.dst[2], plan.dst[3])
         if (dst.top > 0f || dst.bottom < height) {

@@ -16,12 +16,7 @@ import java.io.InputStream
  * one without), else the project's own branded cover (ClassicMenuView), so a
  * fresh install shows the same thing offline.
  *
- * The bundled slot is empty today: no project-owned or redistribution-cleared,
- * non-AI race scene exists yet (docs/ASSETS.md, "Title cover"). Dropping one in
- * with its provenance file is all it takes; no code changes.
- *
- * Nothing is fetched and nothing is captured: the only way in is the
- * player's own pick from Android's file chooser.
+ * The bundled racing photograph and its license are in assets/title.
  */
 internal object TitleArt {
     /** Pictures larger than this many bytes aren't taken (a still, not a video). */
@@ -52,6 +47,8 @@ internal object TitleArt {
         bundledChecked = true
         return bundled
     }
+
+    fun isBundled(picture: Bitmap) = picture === bundled
 
     /** What the title shows: the player's own picture, else the bundled scene, else null (the branded cover). */
     fun cover(context: Context): Bitmap? = load(context) ?: bundled(context)
