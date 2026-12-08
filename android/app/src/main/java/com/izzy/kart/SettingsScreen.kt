@@ -188,7 +188,16 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
             setPadding(dp(12), 0, 0, 0)
         })
         parent.addView(top)
-        option.help?.let { parent.addView(text(it, 16f, HELP).apply { setPadding(0, dp(6), 0, 0); setLineSpacing(0f, 1.15f) }) }
+        details(parent, option)
+    }
+
+    private fun details(parent: LinearLayout, option: GameSettings.Option) {
+        option.help?.let {
+            parent.addView(text(it, 16f, HELP).apply {
+                setPadding(0, dp(6), 0, 0)
+                setLineSpacing(0f, 1.15f)
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
         val note = when {
             option.native && !gameRunning -> "Available once the game is running."
             else -> option.note
@@ -203,7 +212,7 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
             Kind.TOGGLE -> {
                 val line = LinearLayout(activity).apply { gravity = Gravity.CENTER_VERTICAL }
                 val labels = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-                texts(labels, option, null)
+                labels.addView(text(option.label, 19f, LABEL, bold = true), LinearLayout.LayoutParams(-1, -2))
                 line.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
                 val toggle = OnOff(activity, option.label, read(option) != 0f) { on ->
                     write(option, if (on) 1f else 0f)
@@ -211,7 +220,9 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
                 }
                 toggle.isEnabled = enabled
                 line.addView(toggle, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(14) })
-                card.addView(line)
+                card.addView(line, LinearLayout.LayoutParams(-1, -2))
+                // Keep the control with its label, but give the explanation the full card width.
+                details(card, option)
                 card.setOnClickListener { if (enabled) toggle.performClick() }
             }
             Kind.SLIDER -> {
