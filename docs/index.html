@@ -144,7 +144,35 @@ header nav{flex:none}
 .social-strip h2{font-weight:950;font-style:italic;margin:0 0 .85rem;font-size:clamp(1.45rem,4vw,2rem)}
 .social-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;max-width:100%;padding:.65rem 1.2rem;border-radius:.5rem;background:#0755bf;color:#fff;font-weight:850;text-decoration:none;box-shadow:0 .22rem 0 #08356f}
 .social-link:hover{background:#07479c}.social-link:focus-visible{outline:3px solid #243653;outline-offset:4px}
-#roadmap .launch-steps p{margin-top:.23rem}
+
+/* Roadmap: racing timeline on wide displays, stacked checkpoints on phones. */
+#roadmap.tour-roadmap{color:#f4f7ff;background:#101e39;border-block-start:5px solid #f9cb45}
+#roadmap .road-banner{background:linear-gradient(95deg,#142746 8%,#142746f1 39%,#182a4aca 62%,#141c37a8),url("./assets/courses/rainbow-road.webp") 55% 44%/cover;border-bottom:1px solid #6a83af}
+#roadmap .road-intro{display:block;min-height:0;padding-block:clamp(1.7rem,5vw,3.65rem)}
+.road-kicker{margin:0 0 .2rem;color:#ffdc66;font-weight:850;letter-spacing:.12em;text-transform:uppercase;font-size:.79rem}
+#roadmap .road-intro h2{margin:0;color:#fff;font-style:italic;font-weight:950;font-size:clamp(2.2rem,6vw,4.25rem);line-height:1.06}
+.road-intro p:last-child{color:#e1eaff;margin:.7rem 0 0;max-width:43ch}
+#roadmap .road-body{display:block;min-height:0;padding-block:clamp(1.35rem,4.5vw,2.9rem)}
+.road-grid{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(.65rem,1.65vw,1.3rem);padding:0;margin:0;list-style:none}
+.road-grid::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:1rem;height:.36rem;background:repeating-linear-gradient(90deg,#ffce52 0 .8rem,#9e7c34 .8rem 1.18rem);border-radius:1rem}
+.road-stage{--stage:#86d8b0;--stage-ink:#0d4b33;min-width:0;display:flex;align-items:center;flex-direction:column;gap:.6rem}
+.road-now{--stage:#ffd263;--stage-ink:#493400}.road-next{--stage:#a9c9ff;--stage-ink:#153a74}
+.road-marker{display:grid;place-items:center;flex:none;width:2.3rem;height:2.3rem;border:.18rem solid var(--stage);border-radius:50%;background:#15243f;color:var(--stage);font-weight:900;font-size:.79rem}
+.road-card{width:100%;flex:1;border:1px solid #567399;border-top:.28rem solid var(--stage);border-radius:.6rem;background:#1b3154;padding:.85rem clamp(.68rem,1.55vw,1.12rem) 1rem;box-shadow:0 .32rem 0 #090f20}
+.road-now .road-card{background:#26364e;border-color:#d5b257;border-top-color:var(--stage)}
+.road-status{display:inline-block;background:var(--stage);color:var(--stage-ink);border-radius:.24rem;padding:.2rem .46rem;font-size:.72rem;font-weight:850;line-height:1.3}
+.road-card h3{font-size:clamp(1.05rem,1.8vw,1.4rem);line-height:1.17;color:#fff;margin:.6rem 0 .58rem;overflow-wrap:anywhere}
+.road-card ul{margin:0;padding-left:1.08em;color:#edf3ff;font-size:.92rem;line-height:1.45}
+.road-card li+li{margin-top:.37rem}.road-card li::marker{color:var(--stage)}
+.road-note{margin:1.12rem 0 0;color:#bdcce7;font-size:.87rem}
+@media(max-width:53rem){
+ .road-grid{grid-template-columns:1fr;gap:.9rem}
+ .road-grid::before{top:1rem;bottom:1rem;left:.98rem;right:auto;height:auto;width:.28rem;background:repeating-linear-gradient(#ffce52 0 .8rem,#9e7c34 .8rem 1.18rem)}
+ .road-stage{display:grid;grid-template-columns:2.25rem minmax(0,1fr);align-items:start;gap:.65rem}
+ .road-marker{margin-top:.5rem;width:2.22rem;height:2.22rem}
+ .road-card{padding:.8rem .9rem .92rem}
+ .road-card h3{font-size:1.2rem}
+}
 </style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
@@ -177,22 +205,68 @@ header nav{flex:none}
   <img class="course-mario" src="assets/courses/mario-kart.webp" alt="" width="720" height="686" loading="lazy" decoding="async">
  </div>
 </section>
-<section id="roadmap" class="launch-board" aria-labelledby="roadmap-title">
- <div class="launch-band"><div class="wrap"><h2 id="roadmap-title">Road to launch</h2></div></div>
- <div class="wrap launch-layout">
-  <figure class="launch-art">
-   <svg viewBox="142 422 1030 504" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/rainbow-road.webp" width="1280" height="1040"/></svg>
-   <figcaption class="course-caption">Rainbow Road</figcaption>
-   <img class="roadmap-racer" src="assets/courses/donkey-kong-cutout.webp" alt="" loading="lazy" decoding="async">
-  </figure>
-  <div class="roadmap-copy">
-<ol class="launch-steps" aria-label="Launch milestones">
-  <li><span class="launch-number" aria-hidden="true">1</span><div><strong>Core racing</strong></div><span class="launch-badge launch-done">Complete</span></li>
-  <li aria-current="step"><span class="launch-number" aria-hidden="true">2</span><div><strong>First alpha polish</strong><p>Refine Settings and the tutorial, and add a launch notice for known issues.</p></div><span class="launch-badge launch-now">In progress</span></li>
-  <li><span class="launch-number" aria-hidden="true">3</span><div><strong>Private Android playtest</strong><p>Test setup, a full cup, and updating without losing saves or settings.</p></div></li>
-  <li><span class="launch-number" aria-hidden="true">4</span><div><strong>First public Android alpha</strong><p>Release once the playtest passes, with known issues listed in-game. No date announced.</p></div></li>
-</ol>
-</div></div></section>
+<section id="roadmap" class="tour-roadmap" aria-labelledby="roadmap-title">
+ <div class="road-banner">
+  <div class="wrap road-intro">
+   <p class="road-kicker">Spaghetti Kart Tour</p>
+   <h2 id="roadmap-title">Road to Alpha</h2>
+   <p>What’s in the game now, and what we’re finishing before the first public build.</p>
+  </div>
+ </div>
+ <div class="wrap road-body">
+  <ol class="road-grid" aria-label="Road to the first public Android alpha">
+   <li class="road-stage road-built">
+    <div class="road-marker" aria-hidden="true">01</div>
+    <div class="road-card">
+     <span class="road-status">Built</span>
+     <h3>On the track</h3>
+     <ul>
+      <li>Original cups and Time Trials</li>
+      <li>50cc, 100cc and 150cc racing</li>
+      <li>Swipe steering, auto-accelerate, drifting and item throws</li>
+     </ul>
+    </div>
+   </li>
+   <li class="road-stage road-built">
+    <div class="road-marker" aria-hidden="true">02</div>
+    <div class="road-card">
+     <span class="road-status">Built</span>
+     <h3>On Android</h3>
+     <ul>
+      <li>On-device ROM setup and offline play</li>
+      <li>Touch menus in portrait and landscape</li>
+      <li>Playable Practice tutorial</li>
+      <li>In-app updates for private testers</li>
+     </ul>
+    </div>
+   </li>
+   <li class="road-stage road-now" aria-current="step">
+    <div class="road-marker" aria-hidden="true">03</div>
+    <div class="road-card">
+     <span class="road-status">In progress</span>
+     <h3>Alpha polish</h3>
+     <ul>
+      <li>Title screen artwork and a Settings redesign</li>
+      <li>Cleaner tutorial flow and item timing</li>
+      <li>First-launch Known Issues notice and in-game credits</li>
+     </ul>
+    </div>
+   </li>
+   <li class="road-stage road-next">
+    <div class="road-marker" aria-hidden="true">04</div>
+    <div class="road-card">
+     <span class="road-status">After playtest</span>
+     <h3>Public Android alpha</h3>
+     <ul>
+      <li>Verify setup, a full cup and save-safe updates on Android</li>
+      <li>Post the public download and setup guide once those checks pass</li>
+     </ul>
+    </div>
+   </li>
+  </ol>
+  <p class="road-note">No public build or release date yet.</p>
+ </div>
+</section>
 <section id="faq" aria-labelledby="faq-title"><div class="wrap columns"><div class="faq-heading"><h2 id="faq-title">FAQ</h2><img class="faq-racer" src="assets/courses/toad-cutout.webp" alt="" loading="lazy" decoding="async"></div><div class="faq-list"><details><summary>Where can I download it?</summary><p>The first public Android alpha isn’t out yet. The download will be posted here after private playtesting.</p></details>
 <details><summary>Is Spaghetti Kart Tour free?</summary><p>Yes. Spaghetti Kart Tour is completely free to download and play when it launches. You’ll still need a compatible ROM dump from your own legally acquired copy of Mario Kart 64.</p></details>
 <details><summary>What do I need to play?</summary><p>An Android phone and a compatible ROM dump from your own legally acquired copy of Mario Kart 64. The current build supports the USA <code>.z64</code> dump. No ROM is included.</p></details>
