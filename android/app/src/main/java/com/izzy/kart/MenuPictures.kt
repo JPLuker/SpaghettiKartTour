@@ -36,8 +36,8 @@ internal object PictureMath {
      * picture's own edge colours are extended (ClassicMenuView).
      *
      * - Wide screens: the picture fills the screen edge to edge, trimmed top
-     *   and bottom only, a little more from the top (racers sit on the road
-     *   in the lower half; the sky can give).
+     *   and bottom only, four parts sky to one part road (racers sit on the
+     *   road in the lower half, the nearest at the very bottom; the sky can give).
      * - Screens a little taller than the picture: filled, trimmed equally at
      *   the sides, as long as most of its width stays.
      * - Tall screens (a phone held upright): the whole width, never stretched
@@ -49,7 +49,7 @@ internal object PictureMath {
     /** Least share of the picture's width kept when a taller screen is filled by trimming the sides. */
     const val MIN_WIDTH_KEPT = 0.7f
 
-    fun titleCover(srcW: Int, srcH: Int, w: Int, h: Int, anchorY: Float = 0.6f, middle: Float = 0.42f): Cover {
+    fun titleCover(srcW: Int, srcH: Int, w: Int, h: Int, anchorY: Float = 0.8f, middle: Float = 0.42f): Cover {
         if (srcW <= 0 || srcH <= 0 || w <= 0 || h <= 0) return Cover(intArrayOf(0, 0, 0, 0), floatArrayOf(0f, 0f, 0f, 0f))
         val screen = w.toFloat() / h
         val picture = srcW.toFloat() / srcH

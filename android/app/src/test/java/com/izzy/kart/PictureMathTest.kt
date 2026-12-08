@@ -46,7 +46,7 @@ class PictureMathTest {
         val trimmedTop = c.src[1]
         val trimmedBottom = 480 - c.src[3]
         assertTrue("more sky than road trimmed ($trimmedTop / $trimmedBottom)", trimmedTop > trimmedBottom)
-        assertTrue("the lower half (the road and racers) stays", c.src[3] >= 400)
+        assertTrue("the road and the nearest racers at the bottom stay (${c.src[3]})", c.src[3] >= 440)
     }
 
     /** Upright phone: the whole width (no racer cut off at the sides), never stretched, a little above the middle. */

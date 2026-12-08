@@ -382,7 +382,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shade)
         shade.shader = null
         val band = minOf(width, height) * 0.05f
-        Brand.checkerBand(canvas, height * if (portrait) 0.6f else 0.64f, band, width)
+        Brand.checkerBand(canvas, height * if (portrait) 0.6f else 0.4f, band, width)
         shownCoverPlan = null
     }
 
