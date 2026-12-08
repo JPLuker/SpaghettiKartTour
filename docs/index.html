@@ -179,7 +179,10 @@ header nav{flex:none}
 .social-feed[hidden]{display:none}
 .social-feed li{min-width:0;display:flex}
 .social-post{display:flex;flex:1;min-width:0;flex-direction:column;align-items:stretch;gap:.7rem;border:1px solid #bacdeb;border-top:4px solid #0755bf;border-radius:.65rem;padding:.9rem;background:#fff;box-shadow:0 .25rem 0 #e0e7f4}
-.social-post-meta{display:flex;justify-content:space-between;gap:.3rem .6rem;flex-wrap:wrap;color:#354d70;font-size:.78rem}
+.social-post-meta{display:flex;justify-content:space-between;align-items:center;gap:.5rem .75rem;flex-wrap:wrap;color:#354d70;font-size:.78rem}
+.social-author{display:inline-flex;align-items:center;gap:.55rem;min-width:0;color:#172a47;font-size:.88rem;line-height:1.25}
+.social-avatar{width:2.15rem;height:2.15rem;flex:none;object-fit:cover;border-radius:50%;background:#e6effc;border:1px solid #d2e1f5}
+.social-post-meta time{white-space:nowrap}
 .social-post-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#172a47;line-height:1.45}
 .social-post-images{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.5rem,1fr));gap:.36rem}
 .social-post-images img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#e8effa;border-radius:.3rem}
@@ -283,8 +286,8 @@ header nav{flex:none}
 <section class="social-strip" id="news" aria-labelledby="social-title">
  <div class="wrap">
   <div class="social-head">
-   <h2 id="social-title">Latest from Bluesky</h2>
-   <a class="social-link" href="https://bsky.app/profile/spaghettikarttour.bsky.social">View on Bluesky</a>
+   <h2 id="social-title">Latest updates</h2>
+   <a class="social-link" href="https://bsky.app/profile/spaghettikarttour.bsky.social">Follow on Bluesky</a>
   </div>
   <p class="social-message" id="social-status" role="status" hidden></p>
   <noscript><p>Open Bluesky to see the latest project posts.</p></noscript>
@@ -384,7 +387,22 @@ header nav{flex:none}
        const item = node("li");
        const card = node("article","social-post");
        const meta = node("div","social-post-meta");
-       meta.append(node("strong",null,"Spaghetti Kart Tour"));
+       const author = node("div","social-author");
+       const avatar = node("img","social-avatar");
+       const fallbackAvatar = "./assets/brand/sk-tour-tab-32.png";
+       const publicAvatar = post.author.avatar;
+       avatar.alt = "";
+       avatar.width = avatar.height = 36;
+       avatar.loading = "lazy";
+       avatar.referrerPolicy = "no-referrer";
+       if (typeof publicAvatar === "string" && publicAvatar.startsWith("https://cdn.bsky.app/")) {
+         avatar.addEventListener("error", () => { avatar.src = fallbackAvatar; }, {once:true});
+         avatar.src = publicAvatar;
+       } else {
+         avatar.src = fallbackAvatar;
+       }
+       author.append(avatar, node("strong",null,"Spaghetti Kart Tour"));
+       meta.append(author);
        const date = new Date(record.createdAt);
        if (Number.isFinite(date.getTime())) {
          const time = node("time",null,dateFormat.format(date));
