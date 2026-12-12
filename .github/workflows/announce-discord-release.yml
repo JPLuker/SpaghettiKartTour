@@ -1,0 +1,69 @@
+name: Announce public release in Discord
+
+on:
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      release_url:
+        required: true
+        type: string
+    secrets:
+      DISCORD_RELEASE_WEBHOOK:
+        required: false
+
+permissions: {}
+
+jobs:
+  announce:
+    # A public alpha/prerelease is included, but never a draft or private feed.
+    if: ${{ github.repository == 'JPLuker/SpaghettiKartTour' && github.event.repository.private == false && (github.event_name == 'workflow_dispatch' || (github.event_name == 'release' && github.event.release.draft == false)) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Post the GitHub release link to Discord
+        env:
+          RELEASE_URL: ${{ inputs.release_url || github.event.release.html_url }}
+          DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import http.client
+          import json
+          import os
+          import re
+
+          webhook = os.environ.get("DISCORD_RELEASE_WEBHOOK", "").strip()
+          if not webhook:
+              print("DISCORD_RELEASE_WEBHOOK is not configured. No announcement sent.")
+              raise SystemExit(0)
+
+          destination = re.fullmatch(r"https://discord\.com(/api(?:/v[0-9]+)?/webhooks/[0-9]+/[A-Za-z0-9_-]+)", webhook)
+          if not destination:
+              raise SystemExit("DISCORD_RELEASE_WEBHOOK must be a Discord incoming webhook URL.")
+
+          url = os.environ.get("RELEASE_URL", "")
+          if not re.fullmatch(r"https://github\.com/JPLuker/SpaghettiKartTour/releases/tag/[A-Za-z0-9._~/%+-]+", url, re.IGNORECASE):
+              raise SystemExit("Expected a release link from the public Spaghetti Kart Tour repository.")
+
+          payload = {
+              "allowed_mentions": {"parse": []},
+              "embeds": [{"title": "🏁 New Spaghetti Kart Tour release", "url": url}],
+          }
+          # Fixed host and http.client: do not follow redirects or log secret paths.
+          try:
+              connection = http.client.HTTPSConnection("discord.com", timeout=15)
+              try:
+                  connection.request("POST", destination[1] + "?wait=true",
+                                          body=json.dumps(payload).encode("utf-8"),
+                                          headers={"Content-Type": "application/json",
+                                                   "User-Agent": "SpaghettiKartTour-GitHub-Actions/1.0"})
+                  with connection.getresponse() as response:
+                      if response.status != 200:
+                          raise SystemExit(f"Discord did not confirm the post (HTTP {response.status}).")
+              finally:
+                  connection.close()
+          except (OSError, http.client.HTTPException):
+              raise SystemExit("Discord connection failed; check the channel before retrying.") from None
+          print("Discord confirmed the release announcement.")
+          PY
