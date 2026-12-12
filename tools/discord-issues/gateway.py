@@ -21,14 +21,26 @@ def clean(value):
     return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", value.replace("@", "＠").replace("`", "＇"))
 
 
-def issue_payload(title, details, consent):
+def issue_payload(title, details, consent, device="", version=""):
     title, details = title.strip(), details.strip()
     if consent.strip() != "PUBLIC" or not 8 <= len(title) <= 100 or not 20 <= len(details) <= 1500:
         return None
     title = " ".join(clean(title).split())
     if len(title) < 8:
         return None
-    return {"title": title, "body": "Submitted with consent through the Discord issue form.\n\n```text\n" + clean(details) + "\n```"}
+    device, version = device.strip(), version.strip()
+    if len(device) > 100 or len(version) > 60:
+        return None
+    device = " ".join(clean(device).split()) or "Not provided"
+    version = " ".join(clean(version).split()) or "Not provided"
+    body = (
+        "Submitted with consent through the Discord issue form.\n\n"
+        f"**Phone / Android:** `{device}`\n"
+        f"**Game version / build:** `{version}`\n\n"
+        "### What happened / steps to reproduce\n"
+        "```text\n" + clean(details) + "\n```"
+    )
+    return {"title": title, "body": body}
 
 
 class Gate:
@@ -55,8 +67,12 @@ class Gate:
 
 class ReportModal(discord.ui.Modal, title="File a PUBLIC GitHub issue"):
     short_title = discord.ui.TextInput(label="Short title", min_length=8, max_length=100)
-    details = discord.ui.TextInput(label="What happened?", placeholder="Steps, build and device. No private info, tokens or logs.",
+    details = discord.ui.TextInput(label="What happened?", placeholder="Mode/course, steps, expected vs actual. No private info, tokens or logs.",
                                    style=discord.TextStyle.paragraph, min_length=20, max_length=1500)
+    device = discord.ui.TextInput(label="Phone model and Android version", placeholder="Example: Pixel 9 Pro, Android 16",
+                                  required=False, max_length=100)
+    version = discord.ui.TextInput(label="Game version or build number", placeholder="See the bottom-right of the start screen",
+                                   required=False, max_length=60)
     consent = discord.ui.TextInput(label="Type PUBLIC to post on GitHub", min_length=6, max_length=6)
 
     def __init__(self, bot):
@@ -65,7 +81,8 @@ class ReportModal(discord.ui.Modal, title="File a PUBLIC GitHub issue"):
 
     async def on_submit(self, interaction):
         note = self.bot.denial(interaction)
-        payload = issue_payload(self.short_title.value, self.details.value, self.consent.value)
+        payload = issue_payload(self.short_title.value, self.details.value, self.consent.value,
+                                self.device.value, self.version.value)
         if note or not payload:
             await interaction.response.send_message(note or "Nothing was posted. Run /report and type PUBLIC to continue.",
                                                     ephemeral=True, allowed_mentions=NO_MENTIONS)

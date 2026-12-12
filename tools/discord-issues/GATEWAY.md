@@ -49,7 +49,10 @@ sudo systemctl restart skt-issues-gateway.service
 ```
 
 Open the modal and close it without submitting to verify the notice. The
-reporter must type PUBLIC to file an issue. Do not run the HTTP/Docker setup at
+reporter must type PUBLIC to file an issue. The form asks for a short title,
+what happened and how to reproduce it, and optional phone model/Android version
+and game version/build. Only the text entered into the form is posted; no
+device or account data is collected automatically. Do not run the HTTP/Docker setup at
 the same time. This doesn't enable the separate release-announcements webhook.
 
 ## Have this bot announce releases too
