@@ -211,6 +211,13 @@ header nav{flex:none}
 .feature-status{display:inline-block;margin-bottom:.55rem;background:#ffe793;color:#3d2800;border-radius:.28rem;padding:.2rem .48rem;font-weight:850;font-size:.78rem}
 @media(max-width:40rem){.feature-grid{grid-template-columns:1fr}.feature-art{height:clamp(7.5rem,33vw,11rem)}}
 @media(max-width:27rem){header .wrap>nav{max-width:51%;justify-content:flex-end;flex-wrap:wrap;gap:0 .65rem}header .wrap>nav a{padding:.17rem 0}}
+
+#discord{scroll-margin-top:4.25rem;background:#302784;color:#fff;border-block:4px solid #fff}
+#discord .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-block:clamp(1.2rem,3vw,2rem)}
+#discord h2{margin:0 0 .45rem;font-size:clamp(1.6rem,4vw,2.45rem);font-style:italic}
+#discord p{margin:0;color:#efedff}
+#discord .btn{flex:none;border-color:#21195e;box-shadow:0 .22rem 0 #21195e;color:#302784}
+@media(max-width:32rem){#discord .wrap{align-items:flex-start;flex-direction:column}}
 </style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
@@ -280,6 +287,16 @@ header nav{flex:none}
     </div>
    </article>
   </div>
+ </div>
+</section>
+
+<section id="discord" aria-labelledby="discord-title">
+ <div class="wrap">
+  <div>
+   <h2 id="discord-title">Join Discord</h2>
+   <p>Talk Kart, follow development, and share feedback with the community.</p>
+  </div>
+  <a class="btn" href="https://discord.gg/yxdYrFNqvN">Join the Spaghetti Kart Tour Discord</a>
  </div>
 </section>
 
