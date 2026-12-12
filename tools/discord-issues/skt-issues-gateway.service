@@ -1,0 +1,24 @@
+[Unit]
+Description=Spaghetti Kart Tour Discord issue bot
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=skt-issues-gateway
+StateDirectoryMode=0700
+EnvironmentFile=/etc/skt-issues-gateway.env
+ExecStart=/opt/skt-issues-gateway/venv/bin/python /opt/skt-issues-gateway/gateway.py
+Restart=on-failure
+RestartSec=15s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
