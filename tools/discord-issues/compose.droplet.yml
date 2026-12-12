@@ -1,0 +1,27 @@
+name: skt-issues
+services:
+  bot:
+    image: node:24-bookworm-slim
+    user: "1000:1000"
+    working_dir: /app
+    command: ["node", "/app/droplet.mjs"]
+    env_file: ./.env.droplet
+    environment:
+      REPORT_BIND: 0.0.0.0
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - ./droplet.mjs:/app/droplet.mjs:ro
+      - ./worker.mjs:/app/worker.mjs:ro
+      - ./register.mjs:/app/register.mjs:ro
+      - ./droplet-data:/data
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8765/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
