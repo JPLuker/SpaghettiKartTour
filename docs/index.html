@@ -190,34 +190,38 @@ header nav{flex:none}
 .social-message{margin:0;color:#354d70;text-align:left}
 @media(max-width:49rem){.social-feed{grid-template-columns:1fr}.social-head{align-items:flex-start}}
 
-/* Feature grid: the controls and modes in one stop without interrupting the roadmap and news. */
-#features{scroll-margin-top:4.25rem;padding-block:clamp(2.35rem,6vw,4.6rem);border-top:5px solid #f9cb45;background:repeating-conic-gradient(#e9f2ff 0 25%,#f2f7ff 0 50%) 0 0/3rem 3rem}
-#features h2{margin:0;font-style:italic;font-weight:950}
-.features-intro{margin:.65rem 0 1.45rem;color:var(--muted)}
-.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1rem,2.6vw,1.7rem)}
-.feature-card{--feature-band:#074fae;min-width:0;overflow:hidden;border:1px solid #c4d6ee;border-top:.3rem solid var(--feature-band);border-radius:.75rem;background:#fff;box-shadow:0 .28rem 0 #ccdcf1}
-.feature-achievements{--feature-band:#c47e09}.feature-race{--feature-band:#bb1a37}.feature-multi{--feature-band:#553d9d}
-.feature-art{position:relative;isolation:isolate;display:grid;place-items:center;height:clamp(7.5rem,17vw,12rem);overflow:hidden;background:#142c54;color:#fff}
-.feature-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 57%}
-.feature-touch .feature-art{background:repeating-conic-gradient(#073482 0 25%,#1653a4 0 50%) 0 0/2.5rem 2.5rem}
-.feature-touch .feature-art img{inset:auto 7% -62% auto;width:auto;height:181%;object-fit:contain;transform:rotate(-7deg);filter:drop-shadow(.35rem .55rem .42rem #091632)}
-.feature-race .feature-art img{object-position:center 57%}.feature-multi .feature-art img{object-position:center 62%}
-.feature-achievements .feature-art{background:repeating-linear-gradient(125deg,#193968 0 1.15rem,#204376 1.15rem 2.3rem)}
-.feature-classes{display:flex;gap:clamp(.35rem,2vw,.85rem);flex-wrap:wrap;justify-content:center;padding:.5rem}
-.feature-classes span{padding:.32em .58em;background:#fff1a6;border:2px solid #ac791e;box-shadow:0 .2rem 0 #8b580c;color:#222e4a;transform:skew(-7deg);border-radius:.3rem;font-size:clamp(.85rem,2.5vw,1.33rem);font-weight:950}
-.feature-copy{padding:clamp(.95rem,2.8vw,1.45rem)}
-.feature-copy h3{margin:0;font-size:clamp(1.25rem,3.1vw,1.75rem);line-height:1.1;letter-spacing:-.035em}
-.feature-copy p{margin:.6rem 0 0;color:var(--muted)}
-.feature-status{display:inline-block;margin-bottom:.55rem;background:#ffe793;color:#3d2800;border-radius:.28rem;padding:.2rem .48rem;font-weight:850;font-size:.78rem}
-@media(max-width:40rem){.feature-grid{grid-template-columns:1fr}.feature-art{height:clamp(7.5rem,33vw,11rem)}}
-@media(max-width:27rem){header .wrap>nav{max-width:51%;justify-content:flex-end;flex-wrap:wrap;gap:0 .65rem}header .wrap>nav a{padding:.17rem 0}}
 
-#discord{scroll-margin-top:4.25rem;background:#302784;color:#fff;border-block:4px solid #fff}
-#discord .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-block:clamp(1.2rem,3vw,2rem)}
-#discord h2{margin:0 0 .45rem;font-size:clamp(1.6rem,4vw,2.45rem);font-style:italic}
-#discord p{margin:0;color:#efedff}
-#discord .btn{flex:none;border-color:#21195e;box-shadow:0 .22rem 0 #21195e;color:#302784}
-@media(max-width:32rem){#discord .wrap{align-items:flex-start;flex-direction:column}}
+/* Full-width feature stories. Alternate artwork and copy without breaking the page's race-band rhythm. */
+#features,.feature-story{scroll-margin-top:4.25rem}
+.feature-story{--ink-band:#15294a;--body-band:#30496e;--band:#fff7cb;--glow:#ffdf64;--mark:#a21632;position:relative;isolation:isolate;overflow:hidden;border-top:4px solid #fff;background:var(--band);color:var(--ink-band)}
+.feature-story::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:repeating-conic-gradient(currentColor 0 25%,transparent 0 50%) 0 0/3rem 3rem;opacity:.045;mask-image:linear-gradient(110deg,#000,transparent 52%)}
+.feature-story .feature-shell{min-height:clamp(18rem,31vw,26rem);display:grid;grid-template-columns:minmax(16rem,.9fr) minmax(0,1.1fr);gap:clamp(.8rem,4.4vw,4.2rem);align-items:center;padding-block:clamp(1.6rem,5vw,3.2rem)}
+.feature-story.art-first .feature-shell{grid-template-columns:minmax(0,1.1fr) minmax(16rem,.9fr)}
+.feature-story.art-first .feature-visual{grid-column:1;grid-row:1}.feature-story.art-first .feature-copy{grid-column:2;grid-row:1}
+.feature-story h2{margin:0;font-size:clamp(2.2rem,5.1vw,4.6rem);font-weight:950;font-style:italic;color:var(--ink-band)}
+.feature-story p{max-width:35ch;margin:.78rem 0 0;font-size:clamp(1rem,1.65vw,1.24rem);font-weight:650;color:var(--body-band)}
+.feature-kicker{display:inline-block;color:var(--mark);font-size:.82rem;font-weight:950;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.5rem}
+.feature-kicker.soon{color:#332300;background:#ffdc69;transform:skew(-7deg);padding:.15rem .48rem;border:1px solid #a36116;letter-spacing:.055em}
+.feature-visual{position:relative;display:grid;place-items:center;min-width:0;isolation:isolate;margin:0}
+.feature-visual::before{content:"";position:absolute;z-index:-1;inset:8% 4%;transform:skew(-13deg);background:repeating-linear-gradient(124deg,var(--glow) 0 .75rem,transparent .75rem 1.54rem);opacity:.75;mask-image:linear-gradient(120deg,transparent,#000 23% 78%,transparent)}
+.feature-visual img{display:block;max-width:100%;height:auto;border-radius:.45rem}
+.feature-visual.scene img{width:min(94%,32rem);max-height:21rem;object-fit:cover;border:.25rem solid #fff;box-shadow:0 .5rem 0 #15294a35,.3rem 1rem 1.65rem #14224430;transform:rotate(-2deg)}
+.art-first .feature-visual.scene img{transform:rotate(2deg)}
+.feature-visual.cutout img{width:auto;height:clamp(12rem,28vw,21rem);object-fit:contain;border-radius:0;filter:drop-shadow(.25rem .6rem .42rem #13274556);transform:rotate(4deg)}
+#achievements{--ink-band:#fff8df;--body-band:#fff0c3;--band:#181f4b;--glow:#f2c344;--mark:#ffdb6a}
+#quick-race{--band:#e4f2ff;--glow:#68b8f1;--mark:#074fae}
+#multiplayer{--ink-band:#fff;--body-band:#fff2f3;--band:#99192f;--glow:#e85062;--mark:#fff1aa}
+#discord{--band:#e8edff;--glow:#acb5fb;--mark:#1d377d}
+#discord .feature-visual img{height:clamp(8.5rem,21vw,13.5rem)}
+#discord .btn{margin-top:1.15rem}
+@media(max-width:44rem){
+ .feature-story .feature-shell,.feature-story.art-first .feature-shell{display:flex;flex-direction:column;align-items:stretch;gap:1.2rem;padding-block:1.85rem 2.25rem}
+ .feature-story .feature-copy{max-width:32rem}
+ .feature-story .feature-visual.scene img{max-height:16rem}
+ .feature-story .feature-visual.cutout img{height:clamp(10rem,43vw,14rem)}
+ #discord .feature-visual img{height:clamp(8.5rem,39vw,11.5rem)}
+}
+@media(max-width:27rem){header .wrap>nav{max-width:51%;justify-content:flex-end;flex-wrap:wrap;gap:0 .65rem}header .wrap>nav a{padding:.17rem 0}}
 </style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
@@ -250,56 +254,69 @@ header nav{flex:none}
   <img class="course-mario" src="assets/courses/mario-kart.webp" alt="" width="720" height="686" loading="lazy" decoding="async">
  </div>
 </section>
-<section id="features" aria-labelledby="features-title">
- <div class="wrap">
-  <h2 id="features-title">Game Features</h2>
-  <p class="features-intro">Built for Android. Here’s what’s in testing and what’s still on the way.</p>
-  <div class="feature-grid">
-   <article class="feature-card feature-touch" id="touch-controls">
-    <div class="feature-art" aria-hidden="true"><img src="assets/courses/mario-kart.webp" alt="" width="720" height="686" loading="lazy" decoding="async"></div>
-    <div class="feature-copy">
-     <h3>Touch Controls</h3>
-     <p>Swipe to steer, drift and use items with on-screen controls, and let the kart accelerate for you. Press to brake, or double-tap and hold to reverse once stopped. Practice Drive gives you room to try it all.</p>
-    </div>
-   </article>
-   <article class="feature-card feature-achievements" id="achievements">
-    <div class="feature-art" aria-hidden="true"><div class="feature-classes"><span>50cc</span><span>100cc</span><span>150cc</span></div></div>
-    <div class="feature-copy">
-     <h3>Achievements</h3>
-     <p>Race for trophies and track your progress across engine classes.</p>
-     <p><strong>Coming Soon:</strong> A first-place finish at 150cc will also award the matching 100cc and 50cc trophies.</p>
-    </div>
-   </article>
-   <article class="feature-card feature-race" id="quick-race">
-    <div class="feature-art" aria-hidden="true"><img src="assets/courses/kalimari-desert.webp" alt="" width="1400" height="1156" loading="lazy" decoding="async"></div>
-    <div class="feature-copy">
-     <span class="feature-status">Coming Soon</span>
-     <h3>Quick Race</h3>
-     <p>Choose a course and jump straight into one race against CPU racers, without playing through a full Grand Prix.</p>
-    </div>
-   </article>
-   <article class="feature-card feature-multi" id="multiplayer">
-    <div class="feature-art" aria-hidden="true"><img src="assets/courses/mk64-racing-scene.webp" alt="" width="1000" height="627" loading="lazy" decoding="async"></div>
-    <div class="feature-copy">
-     <span class="feature-status">Coming Soon</span>
-     <h3>Multiplayer</h3>
-     <p>Race with friends. Two-player local racing is planned first, with online multiplayer to follow. The first Android release focuses on single-player.</p>
-    </div>
-   </article>
+<div id="features" class="feature-stories">
+<section id="touch-controls" class="feature-story" aria-labelledby="touch-controls-title">
+ <div class="wrap feature-shell">
+  <div class="feature-copy">
+   <span class="feature-kicker">Made for Android</span>
+   <h2 id="touch-controls-title">Touch Controls</h2>
+   <p>Swipe to steer, drift with the on-screen controls, and let the kart accelerate for you. Press to brake, or double-tap and hold to reverse once stopped. Practice Drive gives you room to learn.</p>
   </div>
+  <figure class="feature-visual cutout" aria-hidden="true">
+   <img src="assets/features/drift.webp" alt="" width="421" height="601" loading="lazy" decoding="async">
+  </figure>
  </div>
 </section>
-
-<section id="discord" aria-labelledby="discord-title">
- <div class="wrap">
-  <div>
+<section id="achievements" class="feature-story art-first" aria-labelledby="achievements-title">
+ <div class="wrap feature-shell">
+  <div class="feature-copy">
+   <span class="feature-kicker">The trophy cabinet</span>
+   <h2 id="achievements-title">Achievements</h2>
+   <p>Race for Grand Prix trophies and track your progress across 50cc, 100cc and 150cc.</p>
+  </div>
+  <figure class="feature-visual scene" aria-hidden="true">
+   <img src="assets/features/victory.webp" alt="" width="400" height="380" loading="lazy" decoding="async">
+  </figure>
+ </div>
+</section>
+<section id="quick-race" class="feature-story" aria-labelledby="quick-race-title">
+ <div class="wrap feature-shell">
+  <div class="feature-copy">
+   <span class="feature-kicker soon">Coming Soon</span>
+   <h2 id="quick-race-title">Quick Race</h2>
+   <p>Pick a course and race the CPU right away. No full Grand Prix required.</p>
+  </div>
+  <figure class="feature-visual scene" aria-hidden="true">
+   <img src="assets/features/quick.webp" alt="" width="389" height="327" loading="lazy" decoding="async">
+  </figure>
+ </div>
+</section>
+<section id="multiplayer" class="feature-story art-first" aria-labelledby="multiplayer-title">
+ <div class="wrap feature-shell">
+  <div class="feature-copy">
+   <span class="feature-kicker soon">Coming Soon</span>
+   <h2 id="multiplayer-title">Multiplayer</h2>
+   <p>Race with friends. Two-player local racing is planned first, with online play to follow. The first Android release focuses on single-player.</p>
+  </div>
+  <figure class="feature-visual scene" aria-hidden="true">
+   <img src="assets/features/friends.webp" alt="" width="531" height="365" loading="lazy" decoding="async">
+  </figure>
+ </div>
+</section>
+</div>
+<section id="discord" class="feature-story" aria-labelledby="discord-title">
+ <div class="wrap feature-shell">
+  <div class="feature-copy">
+   <span class="feature-kicker">The community</span>
    <h2 id="discord-title">Join Discord</h2>
    <p>Talk Kart, follow development, and share feedback with the community.</p>
+   <a class="btn primary" href="https://discord.gg/yxdYrFNqvN">Join the Spaghetti Kart Tour Discord</a>
   </div>
-  <a class="btn" href="https://discord.gg/yxdYrFNqvN">Join the Spaghetti Kart Tour Discord</a>
+  <figure class="feature-visual cutout" aria-hidden="true">
+   <img src="assets/features/lakitu.webp" alt="" width="181" height="202" loading="lazy" decoding="async">
+  </figure>
  </div>
 </section>
-
 <section id="roadmap" class="tour-roadmap" aria-labelledby="roadmap-title">
  <div class="road-banner">
   <div class="wrap road-intro">
@@ -385,7 +402,7 @@ header nav{flex:none}
 <details><summary>Can I race friends online?</summary><p>Not at launch. The first release focuses on single-player racing.</p></details>
 <details><summary>Is there an iPhone version?</summary><p>There’s no iPhone version announced. The project is focused on Android.</p></details></div></div></section>
 </main>
-<footer class="site-footer"><div class="wrap"><p>Unofficial fan project. Not affiliated with Nintendo. Scene and course artwork: Nintendo, via the <a class="art-credit" href="https://www.mariowiki.com/Gallery:Mario_Kart_64#Scenes">Super Mario Wiki gallery</a>.</p></div></footer>
+<footer class="site-footer"><div class="wrap"><p>Unofficial fan project. Not affiliated with Nintendo. Mario Kart 64 artwork: Nintendo, via the <a class="art-credit" href="https://www.mariowiki.com/Gallery:Mario_Kart_64#Artwork">Super Mario Wiki gallery</a>. <a class="art-credit" href="https://github.com/JPLuker/SpaghettiKartTour/blob/main/docs/assets/features/CREDITS.md">Feature artwork credits</a>.</p></div></footer>
 <script>
 (() => {
  const reel = document.querySelector(".course-reel");
