@@ -9,6 +9,7 @@ import time
 import aiohttp
 import discord
 from discord import app_commands
+from announcements import announce_releases
 
 REPO = "JPLuker/SpaghettiKartTour"
 HOUR = 3600
@@ -92,6 +93,7 @@ class KartBot(discord.Client):
                                                     callback=self.report), guild=self.guild)
         self.http_session = None
         self.cleanup_task = None
+        self.announcements_task = None
 
     def denial(self, interaction):
         if interaction.guild_id != self.guild.id or interaction.channel_id != self.channel:
@@ -117,6 +119,9 @@ class KartBot(discord.Client):
             if response.status not in (200, 201):
                 raise RuntimeError(f"Discord command setup returned HTTP {response.status}.")
         self.cleanup_task = asyncio.create_task(self.cleanup())
+        channel = self.config.get("DISCORD_ANNOUNCEMENTS_CHANNEL_ID", "")
+        if re.fullmatch(r"\d{16,22}", channel):
+            self.announcements_task = asyncio.create_task(announce_releases(self, int(channel), self.gate.db))
 
     async def cleanup(self):
         while True:
@@ -127,6 +132,8 @@ class KartBot(discord.Client):
         print("Connected to Discord. /report is registered for the Kart server.", flush=True)
 
     async def close(self):
+        if self.announcements_task:
+            self.announcements_task.cancel()
         if self.cleanup_task:
             self.cleanup_task.cancel()
         if self.http_session:

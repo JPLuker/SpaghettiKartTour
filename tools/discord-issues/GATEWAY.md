@@ -51,3 +51,34 @@ sudo systemctl restart skt-issues-gateway.service
 Open the modal and close it without submitting to verify the notice. The
 reporter must type PUBLIC to file an issue. Do not run the HTTP/Docker setup at
 the same time. This doesn't enable the separate release-announcements webhook.
+
+## Have this bot announce releases too
+
+In Discord, give this bot **View Channel** and **Send Messages** in
+`#announcements` only. No Administrator or read-history permissions needed.
+Disable the old GitHub Actions announcement webhook if you configured it
+(remove the `DISCORD_RELEASE_WEBHOOK` repository secret), so only one sender
+posts.
+
+From the bot checkout:
+
+```sh
+git pull --ff-only
+```
+
+```sh
+sudo bash enable-announcements.sh 1581365344268976299
+```
+
+```sh
+sudo journalctl -u skt-issues-gateway.service -n 20 --no-pager
+```
+
+“Watching public SKT releases for #announcements” means the bot found the
+channel and read the public release list. No test message is sent. The first
+check records existing releases without posting them. It checks every two
+minutes thereafter, announces published public releases (including alphas),
+and skips drafts, commits, and private tester builds. To turn announcements
+off without affecting issue reporting, remove the
+`DISCORD_ANNOUNCEMENTS_CHANNEL_ID` setting from
+`/etc/skt-issues-gateway.env` and restart the service.

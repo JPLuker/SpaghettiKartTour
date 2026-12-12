@@ -34,7 +34,7 @@ trap 'rm -rf -- "$stage"' EXIT
 chmod 0755 "$stage"
 python3 -m venv "$stage/venv"
 "$stage/venv/bin/python" -m pip install --disable-pip-version-check -r gateway-requirements.txt
-install -m 0644 gateway.py "$stage/gateway.py"
+install -m 0644 gateway.py announcements.py "$stage/"
 mv -T -- "$stage" /opt/skt-issues-gateway
 umask 077
 (set -C; printf 'DISCORD_APPLICATION_ID=%s\nDISCORD_GUILD_ID=%s\nDISCORD_ISSUES_CHANNEL_ID=%s\nGITHUB_ISSUES_TOKEN=%s\nDISCORD_BOT_TOKEN=%s\nREPORTS_ENABLED=false\n' \
