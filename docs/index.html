@@ -227,7 +227,7 @@ header nav{flex:none}
 </head>
 <body id="top">
 <a href="#content" class="skip">Skip to content</a>
-<header><div class="wrap"><a class="mark" href="#top" aria-label="Spaghetti Kart Tour home"><svg class="nav-wordmark-main" viewBox="45 162 2085 218" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg><svg class="nav-wordmark-tour" viewBox="569 384 1001 249" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></a><nav aria-label="Main navigation"><a href="#about">About</a><a href="#features">Features</a><a href="#roadmap">Launch</a><a href="#faq">FAQ</a></nav></div></header>
+<header><div class="wrap"><a class="mark" href="#top" aria-label="Spaghetti Kart Tour home"><svg class="nav-wordmark-main" viewBox="45 162 2085 218" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg><svg class="nav-wordmark-tour" viewBox="569 384 1001 249" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></a><nav aria-label="Main navigation"><a href="#about">About</a><a href="#features">Features</a><a href="#roadmap">Roadmap</a><a href="#faq">FAQ</a></nav></div></header>
 <main id="content">
 <section class="hero" aria-labelledby="hero-title">
  <div class="cover-plate">
@@ -241,7 +241,7 @@ header nav{flex:none}
  <h2 id="about-title" class="course-title">What is Spaghetti Kart Tour?</h2>
  <div class="course-lead">
   <div class="course-banner">Race the classics</div>
-  <p>Spaghetti Kart Tour is free and open source. It runs natively on Android with controls built for touch, so you can race Mario Kart 64’s original courses without a separate emulator.</p>
+  <p>Spaghetti Kart Tour is free and open source. Race Mario Kart 64’s original courses on your Android phone, with controls made for touch.</p>
  </div>
  <div class="course-art">
   <div class="course-ribbon" role="group" tabindex="0" aria-label="Featured Mario Kart 64 courses. Focus the strip to pause its motion.">
@@ -260,7 +260,7 @@ header nav{flex:none}
   <div class="feature-copy">
    <span class="feature-kicker">Made for Android</span>
    <h2 id="touch-controls-title">Touch Controls</h2>
-   <p>Swipe to steer, drift with the on-screen controls, and let the kart accelerate for you. Press to brake, or double-tap and hold to reverse once stopped. Practice Drive gives you room to learn.</p>
+   <p>Swipe to steer, drift through corners, and tap to use items. Your kart handles the gas, and you can try the controls in Practice Drive.</p>
   </div>
   <figure class="feature-visual cutout" aria-hidden="true">
    <img src="assets/features/drift.webp" alt="" width="421" height="601" loading="lazy" decoding="async">
@@ -272,7 +272,7 @@ header nav{flex:none}
   <div class="feature-copy">
    <span class="feature-kicker">The trophy cabinet</span>
    <h2 id="achievements-title">Achievements</h2>
-   <p>Race for Grand Prix trophies and track your progress across 50cc, 100cc and 150cc.</p>
+   <p>Chase gold in the original Grand Prix cups and see which trophies you’ve earned in each engine class.</p>
   </div>
   <figure class="feature-visual scene" aria-hidden="true">
    <img src="assets/features/victory.webp" alt="" width="400" height="380" loading="lazy" decoding="async">
@@ -284,10 +284,10 @@ header nav{flex:none}
   <div class="feature-copy">
    <span class="feature-kicker soon">Coming Soon</span>
    <h2 id="quick-race-title">Quick Race</h2>
-   <p>Pick a course and race the CPU right away. No full Grand Prix required.</p>
+   <p>Pick your driver and favourite track, then jump straight into a single race.</p>
   </div>
   <figure class="feature-visual scene" aria-hidden="true">
-   <img src="assets/features/quick.webp" alt="" width="389" height="327" loading="lazy" decoding="async">
+   <img src="assets/features/quick-grid.webp" alt="" width="900" height="675" loading="lazy" decoding="async">
   </figure>
  </div>
 </section>
@@ -296,7 +296,7 @@ header nav{flex:none}
   <div class="feature-copy">
    <span class="feature-kicker soon">Coming Soon</span>
    <h2 id="multiplayer-title">Multiplayer</h2>
-   <p>Race with friends. Two-player local racing is planned first, with online play to follow. The first Android release focuses on single-player.</p>
+   <p>Go head-to-head with a friend in local races. Online racing is planned for later.</p>
   </div>
   <figure class="feature-visual scene" aria-hidden="true">
    <img src="assets/features/friends.webp" alt="" width="531" height="365" loading="lazy" decoding="async">
@@ -309,12 +309,23 @@ header nav{flex:none}
   <div class="feature-copy">
    <span class="feature-kicker">The community</span>
    <h2 id="discord-title">Join Discord</h2>
-   <p>Talk Kart, follow development, and share feedback with the community.</p>
+   <p>Share your best races, talk favourite tracks, and meet other Mario Kart fans.</p>
    <a class="btn primary" href="https://discord.gg/yxdYrFNqvN">Join the Spaghetti Kart Tour Discord</a>
   </div>
   <figure class="feature-visual cutout" aria-hidden="true">
    <img src="assets/features/lakitu.webp" alt="" width="181" height="202" loading="lazy" decoding="async">
   </figure>
+ </div>
+</section>
+<section class="social-strip" id="news" aria-labelledby="social-title">
+ <div class="wrap">
+  <div class="social-head">
+   <h2 id="social-title">Latest updates</h2>
+   <a class="social-link" href="https://bsky.app/profile/spaghettikarttour.bsky.social">Follow on Bluesky</a>
+  </div>
+  <p class="social-message" id="social-status" role="status" hidden></p>
+  <noscript><p>Open Bluesky to see the latest project posts.</p></noscript>
+  <ol class="social-feed" id="social-posts" aria-label="Latest Spaghetti Kart Tour posts" hidden></ol>
  </div>
 </section>
 <section id="roadmap" class="tour-roadmap" aria-labelledby="roadmap-title">
@@ -335,7 +346,7 @@ header nav{flex:none}
      <ul>
       <li>Original cups and Time Trials</li>
       <li>50cc, 100cc and 150cc racing</li>
-      <li>Swipe steering, auto-accelerate, drifting and item throws</li>
+      <li>Swipe steering, automatic acceleration, drifting and items</li>
      </ul>
     </div>
    </li>
@@ -357,10 +368,7 @@ header nav{flex:none}
      <span class="road-status">In progress</span>
      <h3>Pre-alpha polish</h3>
      <ul>
-      <li>New home screen</li>
-      <li>Race results that appear over the action without a hard cut</li>
-      <li>Reliable cup endings and return to the menu</li>
-      <li>Full in-game credits and a heads-up about alpha limitations</li>
+      <li>Final playtesting for the first Android release</li>
      </ul>
     </div>
    </li>
@@ -377,17 +385,6 @@ header nav{flex:none}
    </li>
   </ol>
   <p class="road-note">The alpha isn’t available to download yet.</p>
- </div>
-</section>
-<section class="social-strip" id="news" aria-labelledby="social-title">
- <div class="wrap">
-  <div class="social-head">
-   <h2 id="social-title">Latest updates</h2>
-   <a class="social-link" href="https://bsky.app/profile/spaghettikarttour.bsky.social">Follow on Bluesky</a>
-  </div>
-  <p class="social-message" id="social-status" role="status" hidden></p>
-  <noscript><p>Open Bluesky to see the latest project posts.</p></noscript>
-  <ol class="social-feed" id="social-posts" aria-label="Latest Spaghetti Kart Tour posts" hidden></ol>
  </div>
 </section>
 <section id="faq" aria-labelledby="faq-title"><div class="wrap columns"><div class="faq-heading"><h2 id="faq-title">FAQ</h2><img class="faq-racer" src="assets/courses/toad-cutout.webp" alt="" loading="lazy" decoding="async"></div><div class="faq-list"><details><summary>Where can I download it?</summary><p>The Android alpha isn’t out yet. This is where the download and setup guide will be posted.</p></details>
