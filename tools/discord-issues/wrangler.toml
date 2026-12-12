@@ -1,0 +1,20 @@
+name = "spaghetti-kart-issues"
+main = "worker.mjs"
+compatibility_date = "2026-12-12"
+
+[vars]
+REPORTS_ENABLED = "false"
+DISCORD_APPLICATION_ID = ""
+DISCORD_GUILD_ID = ""
+DISCORD_ISSUES_CHANNEL_ID = ""
+
+[observability]
+enabled = false
+
+[[durable_objects.bindings]]
+name = "REPORT_GATE"
+class_name = "ReportGate"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ReportGate"]
