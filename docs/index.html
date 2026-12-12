@@ -189,12 +189,34 @@ header nav{flex:none}
 .social-post-open{margin-top:auto;align-self:start;padding:.42rem 0;color:#0755bf;font-weight:800}
 .social-message{margin:0;color:#354d70;text-align:left}
 @media(max-width:49rem){.social-feed{grid-template-columns:1fr}.social-head{align-items:flex-start}}
+
+/* Feature grid: the controls and modes in one stop without interrupting the roadmap and news. */
+#features{scroll-margin-top:4.25rem;padding-block:clamp(2.35rem,6vw,4.6rem);border-top:5px solid #f9cb45;background:repeating-conic-gradient(#e9f2ff 0 25%,#f2f7ff 0 50%) 0 0/3rem 3rem}
+#features h2{margin:0;font-style:italic;font-weight:950}
+.features-intro{margin:.65rem 0 1.45rem;color:var(--muted)}
+.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1rem,2.6vw,1.7rem)}
+.feature-card{--feature-band:#074fae;min-width:0;overflow:hidden;border:1px solid #c4d6ee;border-top:.3rem solid var(--feature-band);border-radius:.75rem;background:#fff;box-shadow:0 .28rem 0 #ccdcf1}
+.feature-achievements{--feature-band:#c47e09}.feature-race{--feature-band:#bb1a37}.feature-multi{--feature-band:#553d9d}
+.feature-art{position:relative;isolation:isolate;display:grid;place-items:center;height:clamp(7.5rem,17vw,12rem);overflow:hidden;background:#142c54;color:#fff}
+.feature-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 57%}
+.feature-touch .feature-art{background:repeating-conic-gradient(#073482 0 25%,#1653a4 0 50%) 0 0/2.5rem 2.5rem}
+.feature-touch .feature-art img{inset:auto 7% -62% auto;width:auto;height:181%;object-fit:contain;transform:rotate(-7deg);filter:drop-shadow(.35rem .55rem .42rem #091632)}
+.feature-race .feature-art img{object-position:center 57%}.feature-multi .feature-art img{object-position:center 62%}
+.feature-achievements .feature-art{background:repeating-linear-gradient(125deg,#193968 0 1.15rem,#204376 1.15rem 2.3rem)}
+.feature-classes{display:flex;gap:clamp(.35rem,2vw,.85rem);flex-wrap:wrap;justify-content:center;padding:.5rem}
+.feature-classes span{padding:.32em .58em;background:#fff1a6;border:2px solid #ac791e;box-shadow:0 .2rem 0 #8b580c;color:#222e4a;transform:skew(-7deg);border-radius:.3rem;font-size:clamp(.85rem,2.5vw,1.33rem);font-weight:950}
+.feature-copy{padding:clamp(.95rem,2.8vw,1.45rem)}
+.feature-copy h3{margin:0;font-size:clamp(1.25rem,3.1vw,1.75rem);line-height:1.1;letter-spacing:-.035em}
+.feature-copy p{margin:.6rem 0 0;color:var(--muted)}
+.feature-status{display:inline-block;margin-bottom:.55rem;background:#ffe793;color:#3d2800;border-radius:.28rem;padding:.2rem .48rem;font-weight:850;font-size:.78rem}
+@media(max-width:40rem){.feature-grid{grid-template-columns:1fr}.feature-art{height:clamp(7.5rem,33vw,11rem)}}
+@media(max-width:27rem){header .wrap>nav{max-width:51%;justify-content:flex-end;flex-wrap:wrap;gap:0 .65rem}header .wrap>nav a{padding:.17rem 0}}
 </style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
 <body id="top">
 <a href="#content" class="skip">Skip to content</a>
-<header><div class="wrap"><a class="mark" href="#top" aria-label="Spaghetti Kart Tour home"><svg class="nav-wordmark-main" viewBox="45 162 2085 218" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg><svg class="nav-wordmark-tour" viewBox="569 384 1001 249" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></a><nav aria-label="Main navigation"><a href="#about">About</a><a href="#roadmap">Launch</a><a href="#faq">FAQ</a></nav></div></header>
+<header><div class="wrap"><a class="mark" href="#top" aria-label="Spaghetti Kart Tour home"><svg class="nav-wordmark-main" viewBox="45 162 2085 218" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg><svg class="nav-wordmark-tour" viewBox="569 384 1001 249" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></a><nav aria-label="Main navigation"><a href="#about">About</a><a href="#features">Features</a><a href="#roadmap">Launch</a><a href="#faq">FAQ</a></nav></div></header>
 <main id="content">
 <section class="hero" aria-labelledby="hero-title">
  <div class="cover-plate">
@@ -221,6 +243,46 @@ header nav{flex:none}
   <img class="course-mario" src="assets/courses/mario-kart.webp" alt="" width="720" height="686" loading="lazy" decoding="async">
  </div>
 </section>
+<section id="features" aria-labelledby="features-title">
+ <div class="wrap">
+  <h2 id="features-title">Game Features</h2>
+  <p class="features-intro">Built for Android. Here’s what’s in testing and what’s still on the way.</p>
+  <div class="feature-grid">
+   <article class="feature-card feature-touch" id="touch-controls">
+    <div class="feature-art" aria-hidden="true"><img src="assets/courses/mario-kart.webp" alt="" width="720" height="686" loading="lazy" decoding="async"></div>
+    <div class="feature-copy">
+     <h3>Touch Controls</h3>
+     <p>Swipe to steer, drift and use items with on-screen controls, and let the kart accelerate for you. Press to brake, or double-tap and hold to reverse once stopped. Practice Drive gives you room to try it all.</p>
+    </div>
+   </article>
+   <article class="feature-card feature-achievements" id="achievements">
+    <div class="feature-art" aria-hidden="true"><div class="feature-classes"><span>50cc</span><span>100cc</span><span>150cc</span></div></div>
+    <div class="feature-copy">
+     <h3>Achievements</h3>
+     <p>Race for trophies and track your progress across engine classes.</p>
+     <p><strong>Coming Soon:</strong> A first-place finish at 150cc will also award the matching 100cc and 50cc trophies.</p>
+    </div>
+   </article>
+   <article class="feature-card feature-race" id="quick-race">
+    <div class="feature-art" aria-hidden="true"><img src="assets/courses/kalimari-desert.webp" alt="" width="1400" height="1156" loading="lazy" decoding="async"></div>
+    <div class="feature-copy">
+     <span class="feature-status">Coming Soon</span>
+     <h3>Quick Race</h3>
+     <p>Choose a course and jump straight into one race against CPU racers, without playing through a full Grand Prix.</p>
+    </div>
+   </article>
+   <article class="feature-card feature-multi" id="multiplayer">
+    <div class="feature-art" aria-hidden="true"><img src="assets/courses/mk64-racing-scene.webp" alt="" width="1000" height="627" loading="lazy" decoding="async"></div>
+    <div class="feature-copy">
+     <span class="feature-status">Coming Soon</span>
+     <h3>Multiplayer</h3>
+     <p>Race with friends. Two-player local racing is planned first, with online multiplayer to follow. The first Android release focuses on single-player.</p>
+    </div>
+   </article>
+  </div>
+ </div>
+</section>
+
 <section id="roadmap" class="tour-roadmap" aria-labelledby="roadmap-title">
  <div class="road-banner">
   <div class="wrap road-intro">
