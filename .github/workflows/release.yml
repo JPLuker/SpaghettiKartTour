@@ -87,13 +87,16 @@ jobs:
       uses: gradle/actions/setup-gradle@v4
 
     - name: Update version
+      env:
+        RELEASE_VERSION: ${{ inputs.version }}
       run: |
+        [[ "$RELEASE_VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ ]] || { echo "::error::Invalid release version"; exit 1; }
         BUILD_FILE=android/app/build.gradle.kts
         CURRENT_CODE=$(grep -oP 'versionCode = \K[0-9]+' "$BUILD_FILE")
         NEW_CODE=$((CURRENT_CODE + 1))
         sed -i "s/versionCode = $CURRENT_CODE/versionCode = $NEW_CODE/" "$BUILD_FILE"
-        sed -i "s/versionName = \".*\"/versionName = \"${{ github.event.inputs.version }}\"/" "$BUILD_FILE"
-        echo "Updated to version ${{ github.event.inputs.version }} with code $NEW_CODE"
+        sed -i "s/versionName = \".*\"/versionName = \"$RELEASE_VERSION\"/" "$BUILD_FILE"
+        echo "Updated to version $RELEASE_VERSION with code $NEW_CODE"
 
     - name: Setup signing keystore
       run: |
@@ -141,7 +144,11 @@ jobs:
         path: .
 
     - name: Rename APK
-      run: mv spaghettikart-release.apk SpaghettiKart-v${{ github.event.inputs.version }}-release.apk
+      env:
+        RELEASE_VERSION: ${{ inputs.version }}
+      run: |
+        [[ "$RELEASE_VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ ]] || { echo "::error::Invalid release version"; exit 1; }
+        mv -- spaghettikart-release.apk "SpaghettiKart-v${RELEASE_VERSION}-release.apk"
 
     - name: Check whether the tag already has a published release
       id: check-release
