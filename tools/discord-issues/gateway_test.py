@@ -4,27 +4,26 @@ from types import SimpleNamespace
 
 from unittest.mock import AsyncMock
 
-from gateway import Gate, KartBot, ReportModal, issue_payload
+from gateway import ConfirmReport, Gate, KartBot, ReportModal, issue_payload, version_choices
 
 
 class GatewayTests(unittest.TestCase):
-    def test_public_consent_and_no_mentions(self):
-        self.assertIsNone(issue_payload("Kart clipped the wall", "Steps: drive at the wall by the turn.", "no"))
-        p = issue_payload("@here Kart clipped the wall", "Steps: drive at the wall by the turn.` @test", "PUBLIC")
+    def test_payload_no_mentions(self):
+        p = issue_payload("@here Kart clipped the wall", "Steps: drive at the wall by the turn.` @test")
         self.assertNotIn("@", p["title"] + p["body"])
         self.assertEqual(p["body"].count("```"), 2)
 
     def test_optional_diagnostics(self):
         details = "Grand Prix: map disappears when rotating."
-        p = issue_payload("Landscape map missing", details, "PUBLIC", "Pixel 9 Pro, Android 16", "Alpha 1115")
+        p = issue_payload("Landscape map missing", details, "Pixel 9 Pro, Android 16", "Alpha 1115")
         self.assertIn("Pixel 9 Pro, Android 16", p["body"])
         self.assertIn("Alpha 1115", p["body"])
         self.assertIn(details, p["body"])
-        self.assertEqual(issue_payload("Landscape map missing", details, "PUBLIC")["body"].count("Not provided"), 2)
-        self.assertIsNone(issue_payload("Landscape map missing", details, "PUBLIC", "a" * 101, ""))
-        self.assertIsNone(issue_payload("Landscape map missing", details, "PUBLIC", "", "a" * 61))
+        self.assertEqual(issue_payload("Landscape map missing", details)["body"].count("Not provided"), 2)
+        self.assertIsNone(issue_payload("Landscape map missing", details, "a" * 101, ""))
+        self.assertIsNone(issue_payload("Landscape map missing", details, "", "a" * 61))
 
-    def test_enabled_report_opens_five_field_modal(self):
+    def test_enabled_report_opens_three_field_modal(self):
         cfg = dict(DISCORD_APPLICATION_ID="100000000000000001", DISCORD_GUILD_ID="100000000000000002",
                    DISCORD_ISSUES_CHANNEL_ID="100000000000000003", REPORTS_ENABLED="true",
                    GITHUB_ISSUES_TOKEN="offline-test")
@@ -36,11 +35,51 @@ class GatewayTests(unittest.TestCase):
             response.send_modal.assert_awaited_once()
             modal = response.send_modal.await_args.args[0]
             self.assertIsInstance(modal, ReportModal)
-            self.assertEqual(len(modal.to_components()), 5)
+            self.assertEqual(len(modal.to_components()), 3)
             self.assertFalse(modal.device.required)
-            self.assertFalse(modal.version.required)
-            self.assertTrue(modal.consent.required)
+
             await bot.close()
+        asyncio.run(exercise())
+
+    def test_version_list_skips_private_and_drafts(self):
+        common = dict(draft=False, published_at="2026-12-12T14:00:00Z")
+        rows = [dict(common, id=1, tag_name="v0.1-alpha"),
+                dict(common, id=2, tag_name="tester-1115"),
+                dict(common, id=3, tag_name="v0.2-alpha"),
+                dict(common, id=4, tag_name="v0.3", draft=True)]
+        self.assertEqual(version_choices(rows), ["v0.2-alpha", "v0.1-alpha"])
+
+    def test_confirm_flow_never_posts_until_owner_confirms(self):
+        async def exercise():
+            user = SimpleNamespace(id=42)
+            report = SimpleNamespace(user=user, id=100,
+                response=SimpleNamespace(defer=AsyncMock()),
+                edit_original_response=AsyncMock())
+            bot = SimpleNamespace(denial=lambda _: None, report_versions=AsyncMock(return_value=["v0.1-alpha"]),
+                                  publish=AsyncMock(return_value="Created"))
+            modal = ReportModal(bot)
+            modal.short_title._value = "Landscape map missing"
+            modal.details._value = "Grand Prix: map disappears when rotating."
+            modal.device._value = "Pixel 9 Pro, Android 16"
+            await modal.on_submit(report)
+            bot.publish.assert_not_awaited()
+            view = report.edit_original_response.await_args.kwargs["view"]
+            self.assertIsInstance(view, ConfirmReport)
+            self.assertFalse(await view.interaction_check(SimpleNamespace(user=SimpleNamespace(id=99))))
+            self.assertTrue(await view.interaction_check(report))
+            interaction = SimpleNamespace(user=user, response=SimpleNamespace(defer=AsyncMock(),
+                edit_message=AsyncMock(), send_message=AsyncMock()), edit_original_response=AsyncMock())
+            await view.choose_version(interaction, "2")
+            bot.publish.assert_not_awaited()
+            await view.post.callback(interaction)
+            self.assertIn("v0.1-alpha", bot.publish.await_args.args[1]["body"])
+            self.assertEqual(bot.publish.await_args.args[0], 100)
+            await view.post.callback(interaction)
+            bot.publish.assert_awaited_once()
+            cancelled = ConfirmReport(bot, report, "Landscape map missing", "Example description here.", "", [])
+            await cancelled.cancel.callback(interaction)
+            await cancelled.post.callback(interaction)
+            bot.publish.assert_awaited_once()
         asyncio.run(exercise())
 
     def test_sqlite_blocks_duplicates_and_limits_reports(self):

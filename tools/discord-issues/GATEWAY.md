@@ -48,12 +48,14 @@ sudo sed -i 's/^REPORTS_ENABLED=false$/REPORTS_ENABLED=true/' /etc/skt-issues-ga
 sudo systemctl restart skt-issues-gateway.service
 ```
 
-Open the modal and close it without submitting to verify the notice. The
-reporter must type PUBLIC to file an issue. The form asks for a short title,
-what happened and how to reproduce it, and optional phone model/Android version
-and game version/build. Only the text entered into the form is posted; no
-device or account data is collected automatically. Do not run the HTTP/Docker setup at
-the same time. This doesn't enable the separate release-announcements webhook.
+Open the form to check it. The bot asks for a title, what happened and how
+to reproduce it, and an optional phone model and Android version. Submitting
+that form does not post anything: choose a game version from recent public
+releases (or select **Private tester build** or **Not sure / not listed**),
+then click **Post to public GitHub** or **Cancel**. Include an older or private
+build number in the description if helpful. Only typed details and the chosen
+version are posted; no device or account data is collected automatically.
+Do not run the HTTP/Docker setup at the same time.
 
 ## Have this bot announce releases too
 

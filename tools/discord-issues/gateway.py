@@ -9,7 +9,7 @@ import time
 import aiohttp
 import discord
 from discord import app_commands
-from announcements import announce_releases
+from announcements import announce_releases, public_releases
 
 REPO = "JPLuker/SpaghettiKartTour"
 HOUR = 3600
@@ -21,9 +21,9 @@ def clean(value):
     return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", value.replace("@", "＠").replace("`", "＇"))
 
 
-def issue_payload(title, details, consent, device="", version=""):
+def issue_payload(title, details, device="", version=""):
     title, details = title.strip(), details.strip()
-    if consent.strip() != "PUBLIC" or not 8 <= len(title) <= 100 or not 20 <= len(details) <= 1500:
+    if not 8 <= len(title) <= 100 or not 20 <= len(details) <= 1500:
         return None
     title = " ".join(clean(title).split())
     if len(title) < 8:
@@ -65,31 +65,90 @@ class Gate:
             return "ok"
 
 
+def version_choices(rows):
+    tags = []
+    for _, key, _ in reversed(public_releases(rows)):
+        tag = next((r["tag_name"] for r in rows if isinstance(r, dict) and r.get("id") == key), "")
+        if 0 < len(tag) <= 60 and tag not in tags and not tag.lower().startswith("tester-"):
+            tags.append(tag)
+        if len(tags) == 20:
+            break
+    return tags
+
+
+class ConfirmReport(discord.ui.View):
+    def __init__(self, bot, interaction, title, details, device, tags):
+        super().__init__(timeout=300)
+        self.bot = bot
+        self.author_id = interaction.user.id
+        self.report_id = interaction.id
+        self.report = (title, details, device)
+        self.version = "Not sure / not listed"
+        self.done = False
+        descriptions = ["Not sure / not listed", "Private tester build", *tags]
+        self.choices = {str(i): label for i, label in enumerate(descriptions)}
+        select = discord.ui.Select(placeholder="Select your game version (optional)", row=0,
+                                   options=[discord.SelectOption(label=label, value=i)
+                                            for i, label in self.choices.items()])
+        async def choose(_interaction):
+            await self.choose_version(_interaction, select.values[0])
+        select.callback = choose
+        self.add_item(select)
+
+    async def interaction_check(self, interaction):
+        return interaction.user.id == self.author_id
+
+    async def choose_version(self, interaction, value):
+        if not self.done and value in self.choices:
+            self.version = self.choices[value]
+        await interaction.response.defer()
+
+    @discord.ui.button(label="Post to public GitHub", style=discord.ButtonStyle.primary, row=1)
+    async def post(self, interaction, _button):
+        note = self.bot.denial(interaction)
+        if note or self.done:
+            await interaction.response.send_message(note or "This report was already handled.", ephemeral=True)
+            return
+        self.done = True
+        self.stop()
+        payload = issue_payload(*self.report, version=self.version)
+        await interaction.response.edit_message(content="Submitting your report…", view=None)
+        message = await self.bot.publish(self.report_id, payload)
+        await interaction.edit_original_response(content=message, view=None, allowed_mentions=NO_MENTIONS)
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary, row=1)
+    async def cancel(self, interaction, _button):
+        if self.done:
+            await interaction.response.defer()
+            return
+        self.done = True
+        self.stop()
+        await interaction.response.edit_message(content="Cancelled. Nothing was posted.", view=None)
+
+
 class ReportModal(discord.ui.Modal, title="File a PUBLIC GitHub issue"):
     short_title = discord.ui.TextInput(label="Short title", min_length=8, max_length=100)
     details = discord.ui.TextInput(label="What happened?", placeholder="Mode/course, steps, expected vs actual. No private info, tokens or logs.",
                                    style=discord.TextStyle.paragraph, min_length=20, max_length=1500)
     device = discord.ui.TextInput(label="Phone model and Android version", placeholder="Example: Pixel 9 Pro, Android 16",
                                   required=False, max_length=100)
-    version = discord.ui.TextInput(label="Game version or build number", placeholder="See the bottom-right of the start screen",
-                                   required=False, max_length=60)
-    consent = discord.ui.TextInput(label="Type PUBLIC to post on GitHub", min_length=6, max_length=6)
-
     def __init__(self, bot):
         super().__init__(timeout=300)
         self.bot = bot
 
     async def on_submit(self, interaction):
         note = self.bot.denial(interaction)
-        payload = issue_payload(self.short_title.value, self.details.value, self.consent.value,
-                                self.device.value, self.version.value)
-        if note or not payload:
-            await interaction.response.send_message(note or "Nothing was posted. Run /report and type PUBLIC to continue.",
+        fields = (self.short_title.value, self.details.value, self.device.value)
+        if note or not issue_payload(*fields):
+            await interaction.response.send_message(note or "Nothing was posted. Check your title and description.",
                                                     ephemeral=True, allowed_mentions=NO_MENTIONS)
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
-        message = await self.bot.publish(interaction.id, payload)
-        await interaction.edit_original_response(content=message, allowed_mentions=NO_MENTIONS)
+        choices = await self.bot.report_versions()
+        await interaction.edit_original_response(
+            content="Choose your game version if you know it. Nothing is posted until you click **Post to public GitHub**. "
+                    "Your report text and any device details you entered will be public.",
+            view=ConfirmReport(self.bot, interaction, *fields, choices), allowed_mentions=NO_MENTIONS)
 
     async def on_error(self, interaction, error):
         # Never copy raw exceptions, tokens, command details or user data to logs.
@@ -125,6 +184,20 @@ class KartBot(discord.Client):
             await interaction.response.send_message(note, ephemeral=True, allowed_mentions=NO_MENTIONS)
         else:
             await interaction.response.send_modal(ReportModal(self))
+
+    async def report_versions(self):
+        try:
+            async with self.http_session.get(
+                f"https://api.github.com/repos/{REPO}/releases?per_page=30",
+                headers={"Accept": "application/vnd.github+json", "User-Agent": "SKT-Discord-Reports"},
+                timeout=aiohttp.ClientTimeout(total=4), allow_redirects=False,
+            ) as response:
+                if response.status == 200:
+                    rows = await response.json()
+                    return version_choices(rows) if isinstance(rows, list) else []
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+            pass
+        return []
 
     async def setup_hook(self):
         self.http_session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=12))
