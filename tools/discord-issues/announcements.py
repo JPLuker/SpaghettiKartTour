@@ -36,6 +36,7 @@ class ReleaseLedger:
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS release_baseline (id INTEGER PRIMARY KEY CHECK (id = 1), since INTEGER);
             CREATE TABLE IF NOT EXISTS release_seen (id INTEGER PRIMARY KEY);
+            CREATE TABLE IF NOT EXISTS release_attempted (id INTEGER PRIMARY KEY);
         """)
 
     def pending(self, rows, now=None):
@@ -49,13 +50,22 @@ class ReleaseLedger:
         return [(key, url) for date, key, url in releases if date >= baseline[0]
                 and not self.db.execute("SELECT 1 FROM release_seen WHERE id=?", (key,)).fetchone()]
 
-    def claim(self, key):
+    def claim(self, key, backfill=False):
         with self.db:
-            return self.db.execute("INSERT OR IGNORE INTO release_seen VALUES (?)", (key,)).rowcount == 1
+            # Old baselines mark historical releases as seen without posting.
+            # An explicit backfill can override that, but not a recorded send attempt.
+            claimed = self.db.execute("""
+                INSERT OR IGNORE INTO release_attempted
+                SELECT ? WHERE ? OR NOT EXISTS (SELECT 1 FROM release_seen WHERE id=?)
+            """, (key, backfill, key)).rowcount == 1
+            if claimed:
+                self.db.execute("INSERT OR IGNORE INTO release_seen VALUES (?)", (key,))
+            return claimed
 
     def release(self, key):
         with self.db:
             self.db.execute("DELETE FROM release_seen WHERE id=?", (key,))
+            self.db.execute("DELETE FROM release_attempted WHERE id=?", (key,))
 
 
 async def check_releases(bot, channel_id, ledger):
@@ -75,12 +85,18 @@ async def check_releases(bot, channel_id, ledger):
         rows = await response.json()
     if not isinstance(rows, list):
         return "Unexpected GitHub release response; no announcement sent."
-    for key, url in ledger.pending(rows):
-        if not ledger.claim(key):
+    backlog = [(key, url, False) for key, url in ledger.pending(rows)]
+    tag = bot.config.get("DISCORD_ANNOUNCEMENTS_BACKFILL_TAG", "")
+    if tag:
+        wanted = f"https://github.com/{REPO}/releases/tag/{quote(tag, safe='')}"
+        backlog.extend((key, url, True) for _, key, url in public_releases(rows) if url == wanted)
+    for key, url, backfill in backlog:
+        if not ledger.claim(key, backfill=backfill):
             continue
         try:
             await channel.send(f"🏁 **New Spaghetti Kart Tour release**\n<{url}>",
                                allowed_mentions=discord.AllowedMentions.none())
+            print(f"Discord confirmed announcement: {url}", flush=True)
         except (discord.Forbidden, discord.NotFound):
             ledger.release(key)
             return "Grant the bot View Channel and Send Messages in #announcements."
