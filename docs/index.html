@@ -125,6 +125,9 @@ header nav{flex:none}
 /* Keep the tagline under the logo and the character art off readable copy. */
 .hero-heading{width:min(100%,clamp(20rem,47vw,38rem));text-align:center}
 .hero-heading .hero-wordmark{width:100%}
+.hero-heading .hero-play{margin-top:.8rem;min-height:44px;padding:.55rem 1.4rem;font-size:1rem}
+.hero-heading .hero-play:focus-visible{outline:3px solid #132c58;outline-offset:4px}
+@media(max-width:48rem){.hero-play{margin-bottom:.5rem}.cover-photo{inset-block-start:36%}.cover-wash{background:linear-gradient(180deg,#fff090 0%,#fff090 34%,#fff090e9 38%,#fff09025 48%,transparent 57%)}}
 .cover-title .hero-heading p{margin:.62rem 0 0;font-size:clamp(.95rem,1.65vw,1.24rem);font-weight:850;font-style:italic;letter-spacing:-.025em}
 .course-showcase{border-top:.3rem solid #fff}
 #roadmap .launch-band .wrap{justify-content:flex-start}
@@ -227,28 +230,13 @@ header nav{flex:none}
 </head>
 <body id="top">
 <a href="#content" class="skip">Skip to content</a>
-<header><div class="wrap"><a class="mark" href="#top" aria-label="Spaghetti Kart Tour home"><svg class="nav-wordmark-main" viewBox="45 162 2085 218" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg><svg class="nav-wordmark-tour" viewBox="569 384 1001 249" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></a><nav aria-label="Main navigation"><a href="#download">Download</a><a href="#about">About</a><a href="#features">Features</a><a href="#roadmap">Roadmap</a><a href="#faq">FAQ</a></nav></div></header>
+<header><div class="wrap"><a class="mark" href="#top" aria-label="Spaghetti Kart Tour home"><svg class="nav-wordmark-main" viewBox="45 162 2085 218" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg><svg class="nav-wordmark-tour" viewBox="569 384 1001 249" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></a><nav aria-label="Main navigation"><a href="#about">About</a><a href="#features">Features</a><a href="#roadmap">Roadmap</a><a href="#faq">FAQ</a></nav></div></header>
 <main id="content">
-<section class="hero" aria-labelledby="hero-title">
+<section id="download" class="hero" aria-labelledby="hero-title">
  <div class="cover-plate">
   <div class="cover-photo" aria-hidden="true"><img src="assets/courses/mk64-racing-scene.webp" alt="" width="1000" height="627" fetchpriority="high" decoding="async"></div>
   <div class="cover-wash" aria-hidden="true"></div>
-  <div class="wrap cover-title"><div class="hero-heading"><h1 id="hero-title" class="title" aria-label="Spaghetti Kart Tour"><svg class="hero-wordmark" viewBox="46 155 2084 485" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></h1><p>Classic kart racing. Built for touch.</p></div></div>
- </div>
-</section>
-<section id="download" class="feature-story" aria-labelledby="download-title">
- <div class="wrap feature-shell">
-  <div class="feature-copy">
-   <h2 id="download-title">Android Alpha 1</h2>
-   <p>Race a cup, pick a track for Quick Race, or chase your best lap in Time Trials. It’s free, and no account is needed.</p>
-   <a class="btn primary" href="https://github.com/JPLuker/SpaghettiKartTour/releases/download/v0.1.0-alpha.1/spaghetti-kart-alpha-1-arm64.apk">Download for Android</a>
-   <p>Android 7.0 or newer · 64-bit ARM (arm64-v8a). Your own compatible USA Mario Kart 64 <code>.z64</code> ROM is required. No ROM is included.</p>
-   <p>Install and open the APK, then choose your ROM dump from a legally acquired copy of the game. New to the controls? Try Practice Drive.</p>
-   <p><a href="https://github.com/JPLuker/SpaghettiKartTour/releases/tag/v0.1.0-alpha.1">Release notes and checksum</a> · <a href="https://github.com/JPLuker/SpaghettiKartTour/issues">Report an issue</a></p>
-  </div>
-  <figure class="feature-visual scene" aria-hidden="true">
-   <img src="assets/courses/mk64-racing-scene.webp" alt="" width="1000" height="627" loading="lazy" decoding="async">
-  </figure>
+  <div class="wrap cover-title"><div class="hero-heading"><h1 id="hero-title" class="title" aria-label="Spaghetti Kart Tour"><svg class="hero-wordmark" viewBox="46 155 2084 485" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></h1><p>Classic kart racing. Built for touch.</p><a class="btn primary hero-play" href="https://github.com/JPLuker/SpaghettiKartTour/releases/download/v0.1.0-alpha.1/spaghetti-kart-alpha-1-arm64.apk">Play Now</a></div></div>
  </div>
 </section>
 <section id="about" class="course-showcase" aria-labelledby="about-title">
@@ -378,7 +366,7 @@ header nav{flex:none}
     <div class="road-card">
      <span class="road-status">Available now</span>
      <h3>Android Alpha 1</h3>
-     <p>Race a Grand Prix or go for your best time. <a href="#download">Get the alpha and see how to play.</a></p>
+     <p>Race a Grand Prix or go for your best time. <a href="#download">Play the alpha.</a></p>
     </div>
    </li>
    <li class="road-stage road-next">
@@ -392,7 +380,7 @@ header nav{flex:none}
   </ol>
  </div>
 </section>
-<section id="faq" aria-labelledby="faq-title"><div class="wrap columns"><div class="faq-heading"><h2 id="faq-title">FAQ</h2><img class="faq-racer" src="assets/courses/toad-cutout.webp" alt="" loading="lazy" decoding="async"></div><div class="faq-list"><details><summary>Where can I download it?</summary><p><a href="#download">Download Android Alpha 1</a> and follow the setup steps above.</p></details>
+<section id="faq" aria-labelledby="faq-title"><div class="wrap columns"><div class="faq-heading"><h2 id="faq-title">FAQ</h2><img class="faq-racer" src="assets/courses/toad-cutout.webp" alt="" loading="lazy" decoding="async"></div><div class="faq-list"><details><summary>Where can I download it?</summary><p>Use <a href="#download">Play Now</a> at the top of the page. Open the downloaded APK to install, then select your ROM when the game asks for it.</p></details>
 <details><summary>Is Spaghetti Kart Tour free?</summary><p>Yes. Spaghetti Kart Tour is completely free to download and play. You’ll still need a compatible ROM dump from your own legally acquired copy of Mario Kart 64.</p></details>
 <details><summary>What do I need to play?</summary><p>An Android phone and a compatible ROM dump from your own legally acquired copy of Mario Kart 64. Use a USA Mario Kart 64 ROM in <code>.z64</code> format. No ROM is included.</p></details>
 <details><summary>Will it work on my phone?</summary><p>The first alpha needs Android 7.0 or newer and a 64-bit ARM (arm64-v8a) phone. Performance can vary by device.</p></details>
