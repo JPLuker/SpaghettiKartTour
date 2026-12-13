@@ -49,6 +49,7 @@ class ReleaseTests(unittest.TestCase):
         ledger = announcements.ReleaseLedger(connection)
         response = Response()
         response.rows = [row(1, "alpha.1"), row(2, "alpha.2"), row(3, "draft", draft=True)]
+        response.rows[0].update(name="Public Alpha 1", body="Touch controls and Quick Race.\n\n@everyone [Website](https://example.com)")
         ledger.pending(response.rows, now=1800000000)
         channel = TextChannel()
         async def fetch(channel_id):
@@ -72,6 +73,17 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(len(channel.sent), 1)
         self.assertIn("/alpha.1>", channel.sent[0][0])
         self.assertFalse(channel.sent[0][1])
+        self.assertIn("Public Alpha 1", channel.sent[0][0])
+        self.assertIn("Touch controls and Quick Race", channel.sent[0][0])
+        self.assertNotIn("@everyone", channel.sent[0][0])
+        self.assertNotIn("example.com", channel.sent[0][0])
+
+    def test_long_notes_never_overflow_discord(self):
+        url = "https://github.com/JPLuker/SpaghettiKartTour/releases/tag/alpha.1"
+        text = announcements.announcement_text({"name": "Release " * 200, "body": "Update " * 400}, url)
+        self.assertLess(len(text), 2000)
+        self.assertIn(url, text)
+        self.assertIn("…", text)
 
     def test_confirmed_send_or_ambiguous_result_is_not_replayed(self):
         ledger = announcements.ReleaseLedger(sqlite3.connect(":memory:"))

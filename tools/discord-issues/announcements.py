@@ -1,6 +1,7 @@
 """Publish new public SKT releases to one opted-in Discord channel."""
 import asyncio
 from datetime import datetime
+import re
 import sqlite3
 import time
 from urllib.parse import quote
@@ -29,6 +30,38 @@ def public_releases(rows):
         releases.append((date.timestamp(), key, f"https://github.com/{REPO}/releases/tag/{quote(tag, safe='')}"))
     return sorted(releases)
 
+
+
+def announcement_text(row, url):
+    """Render a short, plain-text excerpt of the public release notes."""
+    def clean(value):
+        if not isinstance(value, str):
+            return ""
+        value = re.sub(r"!?\[([^\]\n]+)\]\([^\n)]*\)", r"\1", value[:8000])
+        value = re.sub(r"https?://[^\s<>]+", "", value, flags=re.I)
+        value = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", value)
+        lines = []
+        for line in value.splitlines():
+            line = re.sub(r"^\s*#{1,6}\s+", "", line).strip()
+            line = line.replace("<", "‹").replace(">", "›").replace("@", "@\u200b")
+            line = re.sub(r"([\\*_~|`])", r"\\\1", line)
+            if line or lines and lines[-1]:
+                lines.append(line)
+        return "\n".join(lines).strip()
+
+    def clip(value, limit):
+        if len(value) <= limit:
+            return value
+        short = value[:limit - 1].rsplit(" ", 1)[0]
+        return (short or value[:limit - 1]).rstrip("\\") + "…"
+
+    title = clip(" ".join(clean(row.get("name")).split()), 115) or "Spaghetti Kart Tour release"
+    notes = clip(clean(row.get("body")), 700)
+    parts = [f"🏁 **{title}**"]
+    if notes:
+        parts.append(notes)
+    parts.append(f"Download and full release notes: <{url}>")
+    return "\n\n".join(parts)
 
 class ReleaseLedger:
     def __init__(self, db):
@@ -90,11 +123,14 @@ async def check_releases(bot, channel_id, ledger):
     if tag:
         wanted = f"https://github.com/{REPO}/releases/tag/{quote(tag, safe='')}"
         backlog.extend((key, url, True) for _, key, url in public_releases(rows) if url == wanted)
+    public_ids = {key for _, key, _ in public_releases(rows)}
+    by_id = {row["id"]: row for row in rows if isinstance(row, dict)
+             and type(row.get("id")) is int and row["id"] in public_ids and row.get("draft") is False}
     for key, url, backfill in backlog:
         if not ledger.claim(key, backfill=backfill):
             continue
         try:
-            await channel.send(f"🏁 **New Spaghetti Kart Tour release**\n<{url}>",
+            await channel.send(announcement_text(by_id.get(key, {}), url),
                                allowed_mentions=discord.AllowedMentions.none())
             print(f"Discord confirmed announcement: {url}", flush=True)
         except (discord.Forbidden, discord.NotFound):
