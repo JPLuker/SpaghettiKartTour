@@ -143,6 +143,10 @@ target_include_directories(
                           ${CMAKE_CURRENT_SOURCE_DIR}/include/assets
                           ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_definitions(${PROJECT_NAME} PRIVATE YAML_CPP_STATIC_DEFINE)
+option(TOUR_ENABLE_TESTER_TOOLS "Enable private Android tester scenes" OFF)
+if(ANDROID AND TOUR_ENABLE_TESTER_TOOLS)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE TOUR_ENABLE_TESTER_TOOLS=1)
+endif()
 
 if(SPAGHETTIKART_IOS)
   target_compile_definitions(${PROJECT_NAME} PRIVATE PLATFORM_IOS=1)

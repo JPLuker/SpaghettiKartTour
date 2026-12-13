@@ -1,4 +1,7 @@
 #include <libultraship.h>
+#ifdef __ANDROID__
+#include "port/android/TourBridge.h"
+#endif
 #include <stdio.h>
 #include <macros.h>
 #include <mk64.h>
@@ -245,6 +248,17 @@ void func_8028E678(void) {
 
     switch (D_8015F894) {
         case 0:
+#ifdef __ANDROID__
+            // The touch standings cover a single live camera. Start the stock race
+            // card and score counter without shrinking into two result viewports.
+            if (gModeSelection == GRAND_PRIX && gScreenModeSelection == SCREEN_MODE_1P) {
+                D_800DC5B8 = 0;
+                D_8015F894 = 3;
+                func_80092500();
+                func_80019DE4();
+                break;
+            }
+#endif
             // Unused switch?
             switch (gModeSelection) {
                 case GRAND_PRIX:
@@ -498,6 +512,11 @@ void func_8028EF28(void) {
 
                     currentPosition = gPlayers[i].currentRank;
                     gPlayers[i].type |= PLAYER_CPU;
+#ifdef __ANDROID__
+                    if (gModeSelection == GRAND_PRIX && gScreenModeSelection == SCREEN_MODE_1P) {
+                        D_800DC5B8 = 0; // Retire the race HUD, keep drawing the kart and finish camera.
+                    }
+#endif
 
                     if (currentPosition < 4) {
                         D_80150120 = 1;
@@ -1031,6 +1050,14 @@ void func_8028FCBC(void) {
             }
             break;
         case RACE_FINISHED:
+#ifdef __ANDROID__
+            if (gTourQuickRace) {
+                // Keep the finish scene active while waiting for Retry or Back,
+                // without progressing through Grand Prix scoring or the cup.
+                func_8028F4E8();
+                break;
+            }
+#endif
             if (D_802BA038 != 0) {
                 D_802BA038--;
             } else {

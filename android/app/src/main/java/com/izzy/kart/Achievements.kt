@@ -46,7 +46,8 @@ internal object AchievementRules {
         add(Achievement("perfect_gp", "Clean Sweep", "Win all four races of a Grand Prix: 36 points.", "Grand Prix"))
         CLASSES.forEachIndexed { cc, cls ->
             CUPS.forEachIndexed { cup, name ->
-                add(Achievement("gold_${cc}_$cup", "$name · $cls", "Take the gold trophy in the $name at $cls.", "Cup golds"))
+                val eligibleClasses = if (cc < CLASSES.lastIndex) "$cls or higher (excluding Mirror)" else cls
+                add(Achievement("gold_${cc}_$cup", "$name · $cls", "Take the gold trophy in the $name at $eligibleClasses.", "Cup golds"))
             }
             add(Achievement("sweep_$cc", "Gold Across $cls", "Take gold in all four cups at $cls.", "Cup golds"))
         }

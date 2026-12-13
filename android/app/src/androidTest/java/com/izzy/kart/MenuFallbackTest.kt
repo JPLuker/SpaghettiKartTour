@@ -122,9 +122,8 @@ class MenuFallbackTest {
                     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     view.show(state(TourState.SCREEN to S.TITLE), emptyArray(), emptyArray(), Rect())
                     view.draw(Canvas(bitmap))
-                    assertEquals(BuildConfig.PRIVATE_TITLE, view.shownTitlePicture)
-                    if (BuildConfig.PRIVATE_TITLE) assertTrue("full-bleed private title", view.shownCoverPlan!!.dst.contentEquals(
-                        floatArrayOf(0f, 0f, width.toFloat(), height.toFloat())))
+                    assertTrue("the bundled sky, not a stale title image", view.shownSkyOffsets != null)
+                    assertTrue(!view.shownTitlePicture)
                     for ((cup, tracks) in listOf(0 to arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach",
                             "Kalimari Desert"), 3 to arrayOf("D.K.'s Jungle Parkway", "Yoshi Valley", "Banshee Boardwalk",
                             "Rainbow Road"))) {

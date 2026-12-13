@@ -126,7 +126,12 @@ internal object GameSettings {
 
     fun modifiedRules(read: (Option) -> Float) = (deferred + retired).filter { it.key != "gEnableDigitalSpeedometer" && read(it) != it.default }
 
-    class Credit(val name: String, val detail: String)
+    class Credit(val name: String, val detail: String, val asset: String? = null, val person: String? = null)
+
+    private fun outbound(label: String, help: String, target: CommunityLink) = Link(label, help) {
+        target.open(it)
+        false // Keep the section open when the player comes back.
+    }
 
     val sections: List<Section> = listOf(
         Section("Controls", listOf(
@@ -167,6 +172,14 @@ internal object GameSettings {
                 choices = listOf(0 to "Stereo", 1 to "Headphones", 3 to "Mono")),
         )),
         Section("Data", listOf(
+            Header("Grand Prix"),
+            Option("gTourCpuRules", "Race style", Store.CVAR_INT, Kind.CHOICE, 0f,
+                help = "Modern adjusts CPU pace and item timing. Classic restores the original rival and item behaviour.",
+                note = NEXT_RACE, choices = listOf(0 to "Modern", 1 to "Classic")),
+            Option("gTourCpuLevel", "CPU difficulty", Store.CVAR_INT, Kind.CHOICE, 1f,
+                help = "Changes the opposition without changing your engine class.", note = NEXT_RACE,
+                choices = listOf(0 to "Easy", 1 to "Standard", 2 to "Hard"),
+                shownIf = { it.get("gTourCpuRules") == 0f }),
             Header("Bug reports"),
             toggle("raceDiagnostics", "Race diagnostics", false, store = Store.PREF_BOOL,
                 help = "Keeps a short text log of each race on this phone: track, class, finish order, points, " +
@@ -199,29 +212,21 @@ internal object GameSettings {
                 false
             },
         )),
+        Section("Discord", listOf(
+            outbound("Join Discord", "Opens the Spaghetti Kart Tour community.", CommunityLink.DISCORD),
+            Header("Report an issue"),
+            outbound("GitHub Issues", "Search existing reports or create a new issue.", CommunityLink.GITHUB_ISSUES),
+            outbound("Discord Issues", "Open the Discord issues channel to report a bug.", CommunityLink.DISCORD_ISSUES),
+        )),
         Section("Credits", listOf(
-            Credit("Tour", "Joseph Luker and the SpaghettiKartTour contributors."),
-            Credit("Original game · Mario Kart 64", "Nintendo · Director Hideki Konno · Producer Shigeru Miyamoto · Music Kenta Nagata."),
-            Link("Original game credits", "Read the original English end credits.") { activity ->
-                val names = activity.assets.open("credits/mario-kart-64.txt").bufferedReader().use { it.readText() }
-                android.app.AlertDialog.Builder(activity, R.style.TourDialog).setTitle("Mario Kart 64 · Nintendo")
-                    .setMessage(names).setPositiveButton("Back", null).show()
-                false
-            },
-            Credit("Android port and upstream", "izzy2lost · HarbourMasters’ SpaghettiKart · MegaMech, Coco, Kirito and the upstream contributors."),
-            Credit("Engine and tools", "libultraship by Kenix3 and contributors. Torch by HarbourMasters and contributors."),
-            Credit("Type and interface", "Barlow by the Barlow Project Authors, under the SIL Open Font License 1.1. The project supplied the Tour wordmark. The Android interface draws its own buttons, icons and course cards."),
+            Credit("Mario Kart 64 · 1996", "Nintendo · Original game · Japan, 14 December 1996", "credits/mario-kart-64.txt"),
+            Credit("Barlow · 2017", "The Barlow Project Authors. Interface typeface, distributed under the SIL Open Font License 1.1."),
+            Credit("libultraship · 2023", "Kenix3 and contributors · Engine library"),
+            Credit("Torch · 2024", "HarbourMasters and contributors · Asset tools"),
+            Credit("SpaghettiKart · June 2025", "HarbourMasters · MegaMech, Coco, Kirito and the upstream contributors."),
+            Credit("SpaghettiKart Android · August 2025", "izzy2lost · Android port"),
+            Credit("Spaghetti Kart Tour · Public release undated", "The SpaghettiKartTour contributors supplied the Tour wordmark and the Android interface’s buttons, icons and course cards.", person = "Joseph Luker"),
             Credit("Fan project", "Unofficial and unaffiliated with Nintendo. Mario Kart 64 is a trademark of Nintendo."),
-            Link("License notices", null) { activity ->
-                val files = activity.assets.list("licenses").orEmpty().sorted().map { "licenses/$it" }
-                android.app.AlertDialog.Builder(activity, R.style.TourDialog)
-                    .setTitle("License notices").setItems(files.map { it.substringAfterLast('/') }.toTypedArray()) { _, at ->
-                        val notice = activity.assets.open(files[at]).bufferedReader().use { it.readText() }
-                        android.app.AlertDialog.Builder(activity, R.style.TourDialog).setTitle(files[at].substringAfterLast('/'))
-                            .setMessage(notice).setPositiveButton("Done", null).show()
-                    }.setNegativeButton("Back", null).show()
-                false
-            },
         )),
     )
 

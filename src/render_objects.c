@@ -43,6 +43,7 @@
 #include <assets/models/tracks/frappe_snowland/frappe_snowland_data.h>
 #include "port/Game.h"
 #include "port/Engine.h"
+#include "port/android/TourMinimap.h"
 
 #include "engine/Matrix.h"
 #include "engine/tracks/Track.h"
@@ -1616,6 +1617,15 @@ void render_texture_rectangle_wide(s32 x, s32 y, s32 width, s32 height, s32 arg4
     s32 coordX = 0;
     s32 coordX2 = 0;
 
+#ifdef __ANDROID__
+    if (gTourMinimapDrawFromLeft) {
+        const s32 left = (s32) OTRGetDimensionFromLeftEdge(xl) * 4;
+        const s32 right = (s32) OTRGetDimensionFromLeftEdge(arg6 == 0 ? xh : xh2) * 4;
+        gSPWideTextureRectangle(gDisplayListHead++, left, yl, right, arg6 == 0 ? yh : yh2, G_TX_RENDERTILE,
+                                arg4 << 5, arg5 << 5, (arg6 == 0 ? 4 : 1) << 10, 1 << 10);
+        return;
+    }
+#endif
     if (arg6 == 0) {
         switch (gScreenModeSelection) {
             case SCREEN_MODE_1P:

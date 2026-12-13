@@ -7802,7 +7802,6 @@ void func_800A34A8(MenuItem* arg0) {
             }
         } else {
             func_800A3A10(sp80);
-            func_800A3A10(gCharacterIdByGPOverallRank);
         }
         set_text_color(TEXT_BLUE_GREEN_RED_CYCLE_1);
         print_text_mode_1(arg0->column + 0x19, 0x19 - arg0->row, "driver's points", 0, 0.8f, 0.8f);
@@ -11418,6 +11417,14 @@ void func_800AC300(MenuItem* arg0) {
 }
 
 void func_800AC324(MenuItem* arg0) {
+    s32 cardHold = 0x5B;
+#ifdef __ANDROID__
+    // The native single-player panel has already shown the finishing order.
+    // Don't make it wait through the old scorecard's invisible hold.
+    if (gActiveScreenMode == SCREEN_MODE_1P) {
+        cardHold = 12;
+    }
+#endif
     switch (arg0->state) {
         case 0:
             arg0->column = 0x14A;
@@ -11433,7 +11440,7 @@ void func_800AC324(MenuItem* arg0) {
             break;
         case 2:
             arg0->param2++;
-            if (((D_8018D9D8 != 0) || (arg0->param2 >= 0x5B)) && (D_800DDB24 != 0)) {
+            if (((D_8018D9D8 != 0) || (arg0->param2 >= cardHold)) && (D_800DDB24 != 0)) {
                 arg0->state = 3;
                 arg0->param1 = arg0->column;
                 add_menu_item(0xAB, 0, 0, 0);
@@ -11459,6 +11466,15 @@ void func_800AC458(MenuItem* arg0) {
     s32 var_t1;
     s32 temp;
 
+    s32 slideViewports = 1;
+    s32 quickBoard = 0;
+#ifdef __ANDROID__
+    slideViewports = gActiveScreenMode != SCREEN_MODE_1P;
+    // Time the hidden single-player board for the native panels. The real
+    // scorer still pays each point, ranks the cup, and saves the last race.
+    // This flag must not stand in for a player's A/Next Race at state 11.
+    quickBoard = !slideViewports;
+#endif
     switch (arg0->state) {
         case 0:
             arg0->column = -0x000000A0;
@@ -11471,25 +11487,29 @@ void func_800AC458(MenuItem* arg0) {
         case 1:
             arg0->column = arg0->param2;
 
-            temp = (D_8018D9D8 != 0) ? 0x20 : 0x10;
+            temp = ((D_8018D9D8 != 0) || quickBoard) ? 0x20 : 0x10;
 
             if ((arg0->param2 + temp) < 0) {
                 arg0->param2 += temp;
-                gScreenOneCtx->screenStartX += temp;
-                gScreenTwoCtx->screenStartX -= temp;
+                if (slideViewports) {
+                    gScreenOneCtx->screenStartX += temp;
+                    gScreenTwoCtx->screenStartX -= temp;
+                }
             } else {
                 arg0->param2 = 0;
                 arg0->column = 0;
                 arg0->state = 2;
                 arg0->param1 = 0;
-                gScreenOneCtx->screenStartX = 0x00F0;
-                gScreenTwoCtx->screenStartX = 0x0050;
+                if (slideViewports) {
+                    gScreenOneCtx->screenStartX = 0x00F0;
+                    gScreenTwoCtx->screenStartX = 0x0050;
+                }
             }
             break;
         case 2:
             arg0->column = 0;
             arg0->param1++;
-            if (((D_8018D9D8 != 0) || (arg0->param1 >= 0x1F)) && (D_800DDB24 != 0)) {
+            if (((D_8018D9D8 != 0) || (arg0->param1 >= (quickBoard ? 4 : 0x1F))) && (D_800DDB24 != 0)) {
                 arg0->state = 3;
                 arg0->param1 = 0;
                 arg0->param2 = 0;
@@ -11502,7 +11522,7 @@ void func_800AC458(MenuItem* arg0) {
             var_t1 = 0;
             var_a1 = arg0->state - 3;
             arg0->param1++;
-            if (((arg0->param1 % 3) == 0) || (D_8018D9D8 != 0)) {
+            if (((arg0->param1 % 3) == 0) || (D_8018D9D8 != 0) || quickBoard) {
                 if (sGPPointsCopy[var_a1] > 0) {
                     sGPPointsCopy[var_a1]--;
                     gGPPointsByCharacterId[gPlayers[gGPCurrentRacePlayerIdByRank[var_a1]].characterId] += 1;
@@ -11514,7 +11534,8 @@ void func_800AC458(MenuItem* arg0) {
                     }
                 }
             }
-            if ((arg0->param2 != 0) && ((arg0->param1 > 0xA) || ((D_8018D9D8 != 0) && (arg0->param1 >= 4)))) {
+            if ((arg0->param2 != 0) && ((arg0->param1 > 0xA) || ((D_8018D9D8 != 0) && (arg0->param1 >= 4)) ||
+                                        (quickBoard && (arg0->param1 >= 2)))) {
                 var_t1 = 1;
             }
             if (var_t1 != 0) {
@@ -11529,24 +11550,27 @@ void func_800AC458(MenuItem* arg0) {
             break;
         case 7:
             arg0->param1++;
-            if ((((D_8018D9D8 != 0) && (arg0->param1 >= 0xB)) || (arg0->param1 >= 0x3D)) && (D_800DDB24 != 0)) {
+            if ((((D_8018D9D8 != 0) && (arg0->param1 >= 0xB)) || (arg0->param1 >= (quickBoard ? 5 : 0x3D))) && (D_800DDB24 != 0)) {
                 arg0->state = 8;
                 arg0->param1 = 0;
             }
             break;
         case 8:
             arg0->param1++;
-            if (D_8018D9D8 != 0) {
-                arg0->param1 += 5;
+            if ((D_8018D9D8 != 0) || quickBoard) {
+                arg0->param1 += quickBoard ? 10 : 5;
             }
             if (arg0->param1 >= 0x29) {
+                // Finalized cup standings are game state, not a side effect of drawing the scorecard.
+                // The Android results overlay replaces the stock renderer, but save and podium still use this order.
+                func_800A3A10(gCharacterIdByGPOverallRank);
                 arg0->state = 9;
             }
             break;
         case 9:
             arg0->param1--;
-            if (D_8018D9D8 != 0) {
-                arg0->param1 -= 5;
+            if ((D_8018D9D8 != 0) || quickBoard) {
+                arg0->param1 -= quickBoard ? 10 : 5;
             }
             if (arg0->param1 <= 0) {
                 arg0->state = 0x0000000A;
@@ -11580,14 +11604,18 @@ void func_800AC458(MenuItem* arg0) {
             arg0->row = arg0->param2;
             if (arg0->param2 < 0xF0) {
                 arg0->param2 += 0x10;
-                gScreenOneCtx->screenStartY += 0x10;
-                gScreenTwoCtx->screenStartY -= 0x10;
+                if (slideViewports) {
+                    gScreenOneCtx->screenStartY += 0x10;
+                    gScreenTwoCtx->screenStartY -= 0x10;
+                }
             } else {
                 arg0->param2 = 0;
                 arg0->state = 0x0000000D;
                 arg0->param1 = 0;
-                gScreenOneCtx->screenStartY = 0x012C;
-                gScreenTwoCtx->screenStartY = -0x003C;
+                if (slideViewports) {
+                    gScreenOneCtx->screenStartY = 0x012C;
+                    gScreenTwoCtx->screenStartY = -0x003C;
+                }
                 D_8015F894 = 4;
                 func_800CA330(0x19U);
             }

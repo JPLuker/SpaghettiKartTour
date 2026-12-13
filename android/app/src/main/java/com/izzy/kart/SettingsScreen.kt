@@ -44,6 +44,7 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
     private lateinit var list: LinearLayout
     private lateinit var scroll: ScrollView
     private var dialog: Dialog? = null
+    private val testerMenuTapGate = TesterMenuTapGate()
 
     private val reader = object : GameSettings.Values {
         override fun get(option: GameSettings.Option) = read(option)
@@ -122,6 +123,24 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
         dialog.show()
     }
 
+    private fun showTesterMenu() {
+        if (BuildConfig.TESTER_FEED_URL.isBlank()) return
+        val game = activity as? MainActivity
+        val ready = game?.canPreviewTrophy() == true
+        val menu = android.app.AlertDialog.Builder(activity, R.style.TourDialog)
+            .setTitle("Tester tools")
+            .setMessage(if (ready) "Preview the trophy ceremony without playing or saving a cup."
+                else "Open Settings from the title screen to preview the trophy ceremony.")
+            .setNegativeButton("Close", null)
+        if (ready && game != null) {
+            menu.setPositiveButton("Preview trophy ceremony") { _, _ ->
+                dialog?.dismiss()
+                game.previewTrophy()
+            }
+        }
+        menu.show()
+    }
+
     // ---- Values --------------------------------------------------------------
 
     private fun read(option: GameSettings.Option): Float = values.getOrPut(option.key) {
@@ -188,7 +207,27 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
                     orientation = LinearLayout.VERTICAL
                     setPadding(dp(10), dp(12), dp(10), dp(8))
                     addView(text(entry.name, 22f, HEADING).apply { typeface = kit.display })
+                    entry.person?.let { name ->
+                        addView(text(name, 20f, LABEL, bold = true).apply {
+                            setPadding(0, dp(10), 0, dp(6))
+                            if (BuildConfig.TESTER_FEED_URL.isNotBlank() && name == "Joseph Luker") {
+                                minHeight = dp(48)
+                                gravity = Gravity.CENTER_VERTICAL
+                                setOnClickListener {
+                                    if (testerMenuTapGate.tap()) showTesterMenu()
+                                }
+                            }
+                        })
+                    }
                     addView(text(entry.detail, 17f, HELP).apply { setPadding(0, dp(6), 0, 0) })
+                    entry.asset?.let { path ->
+                        val roll = activity.assets.open(path).bufferedReader().use { it.readText() }
+                        for (group in roll.trim().split("\n\n")) {
+                            val lines = group.lines()
+                            addView(text(lines.first(), 18f, LABEL, bold = true).apply { setPadding(0, dp(12), 0, 0) })
+                            if (lines.size > 1) addView(text(lines.drop(1).joinToString("\n"), 17f, HELP))
+                        }
+                    }
                 })
                 is GameSettings.Link -> if (entry.label !in setOf("Tester access", "Check for updates") || BuildConfig.TESTER_FEED_URL.isNotBlank()) list.addView(link(entry))
                 is GameSettings.Header -> if (entry.label != "Tester updates" || BuildConfig.TESTER_FEED_URL.isNotBlank()) list.addView(text(entry.label.uppercase(), 17f, HEADING).apply {
@@ -196,6 +235,20 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
                     letterSpacing = 0.06f
                     setPadding(dp(4), dp(20), 0, dp(8))
                 })
+            }
+        }
+        if (GameSettings.sections[section].title == "Credits") {
+            list.addView(text("License notices", 24f, HEADING, bold = true))
+            for (file in activity.assets.list("licenses").orEmpty().sorted()) {
+                list.addView(text(file.removeSuffix(".txt"), 20f, LABEL, bold = true).apply {
+                    setPadding(0, dp(18), 0, dp(6))
+                })
+                activity.assets.open("licenses/$file").bufferedReader().use { reader ->
+                    // Short text views allow Android to draw long notices as they enter the viewport.
+                    reader.lineSequence().chunked(32).forEach { lines ->
+                        list.addView(text(lines.joinToString("\n") { it.trim() }, 16f, HELP))
+                    }
+                }
             }
         }
         if (GameSettings.sections[section].title == "Data" && gameRunning) {

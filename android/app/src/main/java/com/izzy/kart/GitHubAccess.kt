@@ -27,7 +27,7 @@ import javax.net.ssl.HttpsURLConnection
  */
 internal object GitHubAccess {
     const val OWNER = "JPLuker"
-    const val REPO = "SpaghettiKartTour-TesterFeed"
+    const val REPO = BuildConfig.TESTER_REPOSITORY
     const val HOST = "api.github.com"
     const val FEED_URL = "https://$HOST/repos/$OWNER/$REPO/contents/feed.json"
     const val ASSET_PREFIX = "https://$HOST/repos/$OWNER/$REPO/releases/assets/"
@@ -42,6 +42,7 @@ internal object GitHubAccess {
 
     /** What [url] is, if it is exactly one of the two places the token may go; else null. */
     fun classify(url: String): Kind? {
+        if (REPO.isEmpty()) return null
         val uri = runCatching { URI(url) }.getOrNull() ?: return null
         if (uri.scheme != "https" || uri.rawAuthority != HOST || uri.host != HOST) return null
         if (uri.port != -1 || uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return null

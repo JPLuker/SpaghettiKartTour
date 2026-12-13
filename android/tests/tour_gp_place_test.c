@@ -37,7 +37,7 @@ typedef unsigned char u8;
 typedef unsigned short u16;
 typedef unsigned int u32;
 typedef float f32;
-#define UNUSED
+#define UNUSED __attribute__((unused))
 
 #include "../../include/defines.h"
 #undef TRACK_TIMER_ITER_f
@@ -87,7 +87,8 @@ static ScreenCtx* gScreenTwoCtx = &sTwo;
 static const s8 gGPPointRewards[] = { 9, 6, 3, 1 }; // as src/menu_items.c
 static s8 sGPPointsCopy[4];
 static s8 gGPPointsByCharacterId[8];
-static s16 gCharacterIdByGPOverallRank[8], gGetPlayerByCharacterId[8];
+static s8 gCharacterIdByGPOverallRank[8];
+static s16 gGetPlayerByCharacterId[8];
 static s32 gCourseIndexInCup, D_8018D9D8, D_800DDB24 = 1, D_8015F894;
 static void play_sound2(s32 id) { (void) id; }
 static void func_800921B4(void) {}

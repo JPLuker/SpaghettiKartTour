@@ -20,6 +20,7 @@ enum TourScreen {
     TOUR_SCREEN_COURSE = 6,  // cup and course
     TOUR_SCREEN_RESULTS = 7, // race over: results, podium menus
     TOUR_SCREEN_INTRO = 8,   // startup logos; Android shows its own opening instead
+    TOUR_SCREEN_PODIUM = 9,  // native cup ceremony, with a dedicated exit
 };
 
 // Snapshot slots. Kotlin reads these by index (TourState.kt mirrors them).
@@ -72,8 +73,13 @@ enum TourSlot {
     // 1 from Practice Drive being asked for until its race is running: the app
     // shows its loading cover, never the course picker the game passes through.
     TOUR_SLOT_PRACTICE_LOADING,
+    TOUR_SLOT_BACKING_UP,      // the game has actually engaged reverse
+    TOUR_SLOT_QUICK_RACE,     // single race using the GP grid, not a cup
     TOUR_SLOT_COUNT
 };
+
+// Game-thread mode flag, maintained by TourMenu.c.
+extern int gTourQuickRace;
 
 #define TOUR_STANDING_FIELDS 4
 #define TOUR_STANDING_HUMAN 1  // flags: this racer is the player
@@ -104,6 +110,10 @@ enum TourGoalKind {
     TOUR_GOAL_COURSE_START = 15, // value: cup * 16 + course (course ignored in Grand Prix) -> race
     TOUR_GOAL_NEXT_RACE = 16,    // Grand Prix results: on to the next race (or the cup's end), once
     TOUR_GOAL_SCENERY = 17,      // value: cup * 4 + course; a muted, unsaved run to the grid for course art
+    TOUR_GOAL_EXIT_PODIUM = 18, // return after the completed cup has been saved
+    TOUR_GOAL_PREVIEW_PODIUM = 19, // private tester only, from the title
+    TOUR_GOAL_QUICK_RACE = 20,     // pick class, then driver and one course
+    TOUR_GOAL_QUICK_RETRY = 21,    // retry the same standalone race
 };
 
 // Local Achievements facts (TourAchievements.c, Achievements.kt): 16 trophies

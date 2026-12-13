@@ -303,6 +303,8 @@ internal class HudControlView(context: Context, private val icon: Icon, caption:
         set(value) { if (field != value) { field = value; invalidate() } }
     /** Called with true on touch down and false on lift or cancel. */
     var onHold: ((Boolean) -> Unit)? = null
+    /** Reverse only: begins on the second down, not after a timeout. */
+    var onQuickRepeat: (() -> Unit)? = null
     /** Drawn dimmed (e.g. Reverse before GO); touches still report, the game ignores them. */
     var dimmed = false
         set(value) { if (field != value) { field = value; invalidate() } }
@@ -461,24 +463,51 @@ internal class HudControlView(context: Context, private val icon: Icon, caption:
         // it nor keeps it held: lifting the owner always lets go, whether that
         // arrives as UP or, with other fingers still down here, POINTER_UP.
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> press(event.getPointerId(0))
-            MotionEvent.ACTION_POINTER_DOWN -> if (!down) press(event.getPointerId(event.actionIndex))
-            MotionEvent.ACTION_POINTER_UP -> if (event.getPointerId(event.actionIndex) == owner) release()
-            MotionEvent.ACTION_UP -> if (owner == NO_OWNER || event.getPointerId(0) == owner) release()
+            MotionEvent.ACTION_DOWN -> press(event.getPointerId(0), event.eventTime)
+            MotionEvent.ACTION_POINTER_DOWN -> if (!down) press(event.getPointerId(event.actionIndex), event.eventTime)
+            MotionEvent.ACTION_POINTER_UP -> if (event.getPointerId(event.actionIndex) == owner) lift(event)
+            MotionEvent.ACTION_UP -> if (owner == NO_OWNER || event.getPointerId(0) == owner) lift(event)
             MotionEvent.ACTION_CANCEL -> release()
         }
         return true
     }
 
     private var owner = NO_OWNER
+    private var pressedAt = -1L
+    private var lastTapUp = -1L
+    private var repeated = false
 
-    private fun press(pointer: Int) {
+    private fun press(pointer: Int, time: Long) {
+        if (down) return
         owner = pointer
-        if (!down) { down = true; onHold?.invoke(true); invalidate() }
+        down = true
+        pressedAt = time
+        val repeat = onQuickRepeat
+        repeated = !dimmed && repeat != null && lastTapUp >= 0L &&
+            time - lastTapUp in 0L..android.view.ViewConfiguration.getDoubleTapTimeout().toLong()
+        lastTapUp = -1L
+        if (repeated && repeat != null) repeat() else onHold?.invoke(true)
+        invalidate()
     }
 
-    /** Lets go of a held control (pause, restart, background). */
+    private fun lift(event: MotionEvent) {
+        if (down && !dimmed && !repeated && onQuickRepeat != null &&
+            event.eventTime - pressedAt in 0L..180L) {
+            val index = event.actionIndex
+            val x = event.getX(index)
+            val y = event.getY(index)
+            if (x >= 0 && x < width && y >= 0 && y < height) lastTapUp = event.eventTime
+        }
+        dropHold()
+    }
+
+    /** Lets go and forgets pending taps on cancellation, pause or reset. */
     fun release() {
+        lastTapUp = -1L
+        dropHold()
+    }
+
+    private fun dropHold() {
         owner = NO_OWNER
         if (down) {
             down = false

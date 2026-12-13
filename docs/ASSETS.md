@@ -15,9 +15,9 @@ ships and every asset it borrows from the player's game data.
 | Angled buttons, panels, checker accents | drawn in code, `UiKit.kt`, `Brand.kt` | original, styled after the [project website](../docs/index.html) | same as the project |
 | Spaghetti Kart Tour wordmark | `android/app/src/main/res/drawable-nodpi/tour_wordmark.webp` | the project's own logo, supplied and approved by the project owner (commit 0315f78, PR #2) | the project's own |
 | Course cards (cup and course previews) | drawn in code, `CourseCards.kt` | original: cup colour over the brand navy, the brand stripes and checker band, Barlow type; no game art | same as the project |
-| Title cover in public builds | Project brand backdrop and wordmark | Project artwork | Project owned |
+| Title sky gradient and missing-texture cloud fallback | drawn in code, `ClassicMenuView.kt` | Project UI; no stock sky bitmap is packaged | same as the project |
 
-Private build 1107 injects the supplied 640×480 JPEG from the private tester repository. SHA-256: `4065ef3268c938777a7c14ae17fbb36c5685fb5f6bb826b2ad9a42ea2f73c6fc`. Public redistribution is uncleared. The private input is excluded from public source, APKs, screenshots and CI artifacts. Old local title copies remain on disk and are ignored. The 1106 racing photograph is absent.
+Private build 1107 injects the supplied 640×480 JPEG from the private tester repository. SHA-256: `4065ef3268c938777a7c14ae17fbb36c5685fb5f6bb826b2ad9a42ea2f73c6fc`. Public redistribution is uncleared. The private input is excluded from public source, APKs, screenshots and CI artifacts. Old local title copies remain on disk and are ignored. The 1106 racing photograph is absent. From 1109 the title uses the new sky scene and this prior private JPEG is no longer staged.
 
 **Not shipped, by design:** no course stills, screenshots, captures or other
 game imagery are in the APK or this repository, and none are made on the phone
@@ -41,6 +41,7 @@ interface falls back to the project's own colours and type.
 | `textures/player_selection/*_face_*` | Driver picker faces |
 | `textures/texture_tkmk00/gTextureMenu*Cup` | Cup symbols in the cup picker |
 | `textures/texture_tkmk00/*`, game font | Fallback labels only |
+| `textures/other_textures/exhaust_5`, Mario Raceway cloud strip | The Android title’s two one-way cloud layers |
 
 The cup and course selectors look for the game's own 128x78 previews
 (`textures/player_selection/gTextureCoursePreview*`) in the player's

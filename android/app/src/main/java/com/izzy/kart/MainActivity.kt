@@ -17,7 +17,8 @@ class MainActivity : SDLActivity() {
     private val gesture = TourGesture()
     private var driving = false
     private var manualHeld = false
-    private var reverseHeld = false
+    private var pedalHeld = false
+    private var reverseRequested = false
     /** Rocket start: the Rev button, during the countdown only (TourPad). */
     private var revHeld = false
     private var resumed = false
@@ -37,7 +38,7 @@ class MainActivity : SDLActivity() {
     private external fun hideHudFor(frames: Int)
     private external fun achievementFacts(): IntArray
     private external fun backgroundPause()
-    private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int, reverse: Boolean, rev: Boolean)
+    private external fun updateTour(enabled: Boolean, steer: Int, drift: Boolean, item: Int, pedal: Boolean, rev: Boolean, wantsReverse: Boolean)
     private external fun tourState(): IntArray
     private external fun tourGoal(kind: Int, value: Int, confirm: Boolean)
     private external fun nativeChoosePause(option: Int)
@@ -69,6 +70,9 @@ class MainActivity : SDLActivity() {
             backToSetup()
             return
         }
+        // Cover the SDL surface before its first draw on a fresh install.
+        // The title and Game Select still initialize natively under the cover.
+        if (prompts.tutorialPending()) ui.update(state, driving = false, holdStartup = true)
         // The game always fills the display. On a portrait screen the race
         // camera widens its view, and libultraship lays the 2D overlay (HUD,
         // titles, stock screens) out by the screen's width instead (see
@@ -87,7 +91,8 @@ class MainActivity : SDLActivity() {
             if (driving) gesture.reset()
             driving = false
             manualHeld = false
-            reverseHeld = false
+            pedalHeld = false
+            reverseRequested = false
             revHeld = false
             ui.releaseHeld()
             send()
@@ -99,7 +104,8 @@ class MainActivity : SDLActivity() {
         if (touchRace != driving) {
             gesture.reset()
             manualHeld = false
-            reverseHeld = false
+            pedalHeld = false
+            reverseRequested = false
             revHeld = false
             ui.releaseHeld()
             ui.surface.clear()
@@ -107,21 +113,26 @@ class MainActivity : SDLActivity() {
         driving = touchRace
         checkAchievements()
         keepRaceLog()
-        ui.update(state, driving)
+        val now = android.os.SystemClock.uptimeMillis()
+        if (state.practiceLoading || state.practice || now >= firstPracticeUntil) firstPracticeUntil = 0L
+        ui.update(state, driving, holdStartup = prompts.tutorialPending() || firstPracticeUntil != 0L)
         ui.coach(state, gesture.steer)
         send()
         showPrompts()
     }
 
-    // ---- After setup: the tutorial offer and tester updates (StartupPrompts) ----
+    // ---- After setup: first-start onboarding and tester updates (StartupPrompts) ----
 
     private val prompts by lazy { StartupPrompts(PrefsPromptStore(getSharedPreferences("com.izzy.kart.prefs", MODE_PRIVATE))) }
     /** A verified newer tester build the startup check found, waiting for a calm moment. */
     @Volatile private var updateOffer: TesterUpdates.Check.Available? = null
     private val alphaNotice by lazy { AlphaNotice(this) }
     private var promptUp = false
+    private var raceOnboarding: android.app.Dialog? = null
     private var promptScreen = -1
     private var promptScreenSince = 0L
+    private var onboardingAdvanceAt = 0L
+    private var firstPracticeUntil = 0L
 
     /**
      * The quiet startup check, off the UI thread: only in a tester build with a
@@ -162,11 +173,20 @@ class MainActivity : SDLActivity() {
         }
         // Calm: setup over, in front (no Settings, Achievements or
         // update dialog has the focus), no race, and the screen still for a moment.
-        val calm = !promptUp && !SetupJob.busy && !driving && !state.practice && !state.practiceLoading &&
+        val calm = !promptUp && !SetupJob.busy && !state.busy && !driving && !state.practice && !state.practiceLoading &&
             resumed && hasWindowFocus() && now - promptScreenSince >= PROMPT_SETTLE_MS
         val moment = StartupPrompts.Moment(state.screen, calm)
+        if (prompts.advanceToTutorial(moment)) {
+            // Same input as Tap to Start, but only while the title is actually ready.
+            // Reattempt if the native title consumed the first input during startup.
+            if (NativeSettings.available() && now >= onboardingAdvanceAt) {
+                onboardingAdvanceAt = now + FIRST_START_RETRY_MS
+                menuAction(S.A)
+            }
+            return
+        }
         if (prompts.tutorialDue(moment)) {
-            offerTutorial()
+            showRaceOnboarding()
             return
         }
         val offer = updateOffer
@@ -177,20 +197,37 @@ class MainActivity : SDLActivity() {
         }
     }
 
-    /** Once per install, on Game Select after setup: Practice Drive is the tutorial. */
-    private fun offerTutorial() {
-        prompts.tutorialOffered()
+    /** The first Game Select after setup; existing installs that saw the old offer stay untouched. */
+    private fun showRaceOnboarding() {
+        if (!NativeSettings.available()) return
+        val initial = TutorialOffer.Choice(
+            NativeSettings.get(TutorialOffer.RULES_KEY, NativeSettings.INT, 0f).toInt(),
+            NativeSettings.get(TutorialOffer.LEVEL_KEY, NativeSettings.INT, 1f).toInt(),
+        )
         promptUp = true
-        val dialog = TutorialOffer.dialog(this, start = { tourGoal(S.GOAL_PRACTICE, 0, false) }, closed = { promptUp = false })
-        dialog.show()
+        raceOnboarding = TutorialOffer.dialog(this, initial, selected = { choice, startTutorial ->
+            choice.settings().forEach { (key, value) ->
+                NativeSettings.set(key, NativeSettings.INT, value.toFloat())
+            }
+            prompts.tutorialOffered()
+            if (startTutorial) {
+                // Keep covering Game Select until the native practice loading cover takes over.
+                firstPracticeUntil = android.os.SystemClock.uptimeMillis() + FIRST_PRACTICE_HANDOFF_MS
+                tourGoal(S.GOAL_PRACTICE, 0, false)
+            }
+        }, declined = { prompts.tutorialOffered() }, closed = {
+            raceOnboarding = null
+            promptUp = false
+        })
+        raceOnboarding?.show()
     }
 
     private fun send(item: Int = TourGesture.NONE) {
         if (item != TourGesture.NONE && driving) ui.itemGesture(item)
         // R (hop/drift) only comes from the Drift button or a swipe in the
         // drift area beside it (latched natively, see swipeDrift); never from steering.
-        updateTour(driving, gesture.steer, settings.driftButton && manualHeld && !reverseHeld, item, driving && reverseHeld,
-            driving && revHeld && !state.started)
+        updateTour(driving, gesture.steer, settings.driftButton && manualHeld && !pedalHeld, item, driving && pedalHeld,
+            driving && revHeld && !state.started, driving && reverseRequested)
     }
 
     // ---- Local Achievements --------------------------------------------------
@@ -216,6 +253,13 @@ class MainActivity : SDLActivity() {
     }
 
     // ---- What the touch UI can ask of the game -------------------------------
+
+    internal fun canPreviewTrophy(): Boolean =
+        BuildConfig.TESTER_FEED_URL.isNotBlank() && state.screen == S.TITLE && !state.busy
+
+    internal fun previewTrophy() {
+        if (canPreviewTrophy()) tourGoal(S.GOAL_PREVIEW_PODIUM, 0, false)
+    }
 
     internal fun onSettingsChanged() {
         setDrivingGuide(settings.drivingGuide)
@@ -276,8 +320,9 @@ class MainActivity : SDLActivity() {
             send()
         }
 
-        override fun reverse(held: Boolean) {
-            reverseHeld = held && driving
+        override fun pedal(held: Boolean, wantsReverse: Boolean) {
+            pedalHeld = held && driving
+            reverseRequested = pedalHeld && wantsReverse
             send()
         }
 
@@ -319,11 +364,12 @@ class MainActivity : SDLActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (prompts.tutorialPending() || firstPracticeUntil != 0L) return true
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
                 when (state.screen) {
                     S.RACE -> menuAction(S.START)
                     S.PAUSED -> nativeChoosePause(0)
-                    S.RESULTS -> ui.back()
+                    S.RESULTS, S.PODIUM -> ui.back()
                     else -> menuAction(S.B)
                 }
             }
@@ -367,6 +413,8 @@ class MainActivity : SDLActivity() {
     }
 
     override fun onDestroy() {
+        raceOnboarding?.dismiss()
+        raceOnboarding = null
         SetupJob.hostVisible = false
         handler.removeCallbacks(watcher)
         super.onDestroy()
@@ -381,5 +429,7 @@ class MainActivity : SDLActivity() {
     companion object {
         /** A screen is still this long before a prompt may come up on it. */
         const val PROMPT_SETTLE_MS = 700L
+        private const val FIRST_START_RETRY_MS = 1_500L
+        private const val FIRST_PRACTICE_HANDOFF_MS = 5_000L
     }
 }

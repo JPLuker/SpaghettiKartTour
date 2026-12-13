@@ -1,6 +1,6 @@
 // Next Race against the game's own code, not a model of it.
 //
-// The stock GP results item (func_800AC458, src/menu_items.c) and the Android
+// The stock GP results item (func_800AC324 and func_800AC458, src/menu_items.c) and the Android
 // code that drives it (next_race_possible / next_race_tap / next_race_step,
 // TourMenu.c) are copied verbatim from the sources at build time
 // (extract_c_function.py) and run together frame by frame. Only the globals
@@ -38,6 +38,7 @@ typedef struct {
 typedef struct { s32 screenStartX, screenStartY; } ScreenCtx;
 typedef struct { u16 type; s16 characterId; } Player;
 
+#define UNUSED __attribute__((unused))
 #define ARRAY_COUNT(a) ((s32) (sizeof(a) / sizeof((a)[0])))
 #define MENU_ITEM_TYPE_0AB 0xAB
 #define SOUND_ACTION_COUNT_SCORE 1
@@ -52,7 +53,7 @@ static const s8 gGPPointRewards[] = { 9, 6, 3, 1 }; // as src/menu_items.c
 static s8 sGPPointsCopy[4];
 static s8 gGPPointsByCharacterId[8];
 static s16 gGPCurrentRacePlayerIdByRank[8];
-static s16 gCharacterIdByGPOverallRank[8];
+static s8 gCharacterIdByGPOverallRank[8];
 static s16 gGetPlayerByCharacterId[8];
 static Player gPlayers[8];
 static s32 gPlayerCount = 1;
@@ -61,14 +62,20 @@ static s32 D_8018D9D8;   // "A held after a fresh press" (render pass)
 static s32 D_800DDB24 = 1;
 static s32 D_8015F894;
 static s32 gGamestate = RACING, gModeSelection = GRAND_PRIX, gRaceState = RACE_FINISHED;
-static s32 gTourPractice, gIsInQuitToMenuTransition;
-static int nextSounds, advancesTo4, pressesCleared;
+static s32 gTourPractice, gTourQuickRace, gIsInQuitToMenuTransition;
+static int nextSounds, advancesTo4, pressesCleared, podiumSaves, podiumPlace;
 static void play_sound2(s32 id) { if (id == SOUND_ACTION_NEXT_COURSE) nextSounds++; }
 static void func_800921B4(void) { pressesCleared++; D_8018D9D8 = 0; }
-static void func_800B536C(s32 i) { (void) i; }
+static void func_800B536C(s32 i) { podiumSaves++; podiumPlace = i; }
 static void func_800CA330(u32 x) { (void) x; }
 static MenuItem sItem;
 static int sItemLive;
+static void add_menu_item(s32 type, s32 column, s32 row, s32 priority) {
+    (void) priority;
+    if (type != MENU_ITEM_TYPE_0AB) abort();
+    sItem = (MenuItem){ .type = type, .column = column, .row = row };
+    sItemLive = 1;
+}
 static MenuItem* find_menu_items(s32 type) { return (type == MENU_ITEM_TYPE_0AB && sItemLive) ? &sItem : NULL; }
 
 #include "../../src/port/android/TourNextRace.h"
@@ -81,6 +88,7 @@ static int results_phase(void) {
     int gp = gGamestate == RACING && gModeSelection == GRAND_PRIX && !gTourPractice && gRaceState >= RACE_CALCULATE_RANKS;
     return tour_results_phase(gp, 0, 0, gp && sItemLive, sItem.state, D_800DDB24 != 0, sNextRaceAdvanced);
 }
+#define __ANDROID__ 1
 #include "next_race_engine.inc" // func_800AC458, next_race_possible, next_race_tap, next_race_step
 
 static int failures;
@@ -94,6 +102,8 @@ static int run_results(unsigned* seed, int taps, int strayA, int appTaps) {
     int start4 = advancesTo4, startSounds = nextSounds;
     s32 pointsBefore = gGPPointsByCharacterId[0];
     memset(&sItem, 0, sizeof sItem);
+    sOne = (ScreenCtx){160, 120};
+    gActiveScreenMode = SCREEN_MODE_1P;
     sItem.type = MENU_ITEM_TYPE_0AB;
     sItemLive = 0;
     sNextRaceAdvanced = 0;
@@ -111,6 +121,7 @@ static int run_results(unsigned* seed, int taps, int strayA, int appTaps) {
         if (readyAt < 0 && sNextRaceAdvanced) advancedBeforeReady = 1;
         D_8018D9D8 = (strayA && (rand_r(seed) % 100) < strayA) ? 1 : 0;
         if (sItemLive) func_800AC458(&sItem);
+        CHECK(sOne.screenStartX == 160 && sOne.screenStartY == 120, "results displaced the finish camera at frame %d", f);
         next_race_step();
         if (D_8015F894 == 4) { advancesTo4++; D_8015F894 = 0; if (advancedAt < 0) advancedAt = f; }
     }
@@ -130,11 +141,43 @@ static int run_results(unsigned* seed, int taps, int strayA, int appTaps) {
     return advancedAt >= 0;
 }
 
+// The user's actual "This Race" hold starts with the card. Walk the real
+// card and board, including the last-race save, without any simulated A press.
+static void check_quick_standings(void) {
+    MenuItem card = { .type = MENU_ITEM_TYPE_0AA };
+    sItemLive = 0;
+    gActiveScreenMode = SCREEN_MODE_1P;
+    gRaceState = RACE_FINISHED;
+    gCourseIndexInCup = 3;
+    D_8018D9D8 = 0;
+    sNextRaceAdvanced = 0;
+    int startSaves = podiumSaves, startSounds = nextSounds;
+    memset(gGPPointsByCharacterId, 0, sizeof gGPPointsByCharacterId);
+    gGPPointsByCharacterId[1] = 15; // The leader from previous races still wins the cup.
+    int readyAt = -1;
+    for (int f = 0; f < 120; f++) {
+        if (card.type) func_800AC324(&card);
+        if (sItemLive) func_800AC458(&sItem);
+        if (readyAt < 0 && results_phase() == TOUR_RESULTS_READY) readyAt = f;
+    }
+    CHECK(readyAt >= 0 && readyAt <= 85, "standings ready within 85 updates of This Race (got %d)", readyAt);
+    printf("standings ready after %d updates from This Race\n", readyAt);
+    CHECK(sItem.state == 11 && nextSounds == startSounds, "faster scoreboard still waits for a fresh tap");
+    for (int i = 0; i < 8; i++) {
+        int prior = i == 1 ? 15 : 0;
+        int reward = i < 4 ? gGPPointRewards[i] : 0;
+        CHECK(gGPPointsByCharacterId[i] == prior + reward, "exact cumulative total saved for racer %d", i);
+    }
+    CHECK(gCharacterIdByGPOverallRank[0] == 1, "overall leader is ranked by cup totals, not race finish");
+    CHECK(podiumSaves == startSaves + 1 && podiumPlace == 1, "last race saves second place exactly once");
+}
+
 int main(void) {
     unsigned seed = 12345;
     gGPCurrentRacePlayerIdByRank[0] = 0; // player one won; ranks 1-3 are CPUs
     for (int i = 0; i < 8; i++) { gPlayers[i].characterId = (s16) i; gGetPlayerByCharacterId[i] = (s16) i; }
     for (int i = 1; i < 8; i++) gGPCurrentRacePlayerIdByRank[i] = (s16) i;
+    check_quick_standings();
     int runs = 0;
     for (int appTaps = 0; appTaps <= 3; appTaps++)
         for (int taps = 0; taps <= 12; taps++)
@@ -148,6 +191,7 @@ int main(void) {
     sItemLive = 1; sItem.state = 11; sNextRaceAdvanced = 0;
     gRaceState = RACE_FINISHED;
     gTourPractice = 1; next_race_tap(); CHECK(sItem.state == 11, "practice: tap ignored"); gTourPractice = 0;
+    gTourQuickRace = 1; next_race_tap(); CHECK(sItem.state == 11, "quick race: never advance a cup"); gTourQuickRace = 0;
     gModeSelection = 1; next_race_tap(); CHECK(sItem.state == 11, "time trials: tap ignored"); gModeSelection = GRAND_PRIX;
     gRaceState = RACE_IN_PROGRESS; next_race_tap(); CHECK(sItem.state == 11, "mid-race: tap ignored");
     if (failures) { printf("%d failure(s) in %d runs\n", failures, runs); return 1; }

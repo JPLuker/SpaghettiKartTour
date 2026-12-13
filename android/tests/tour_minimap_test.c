@@ -35,15 +35,21 @@ int main(void) {
     // back from the game's coordinates to the window, the map's top-left
     // lands on the requested spot in both orientations, and stays on screen.
     {
-        struct { float w, h; } screens[] = { { 1080, 2400 }, { 2400, 1080 }, { 1080, 1920 }, { 1920, 1080 }, { 1600, 2560 } };
+        struct { float w, h; } screens[] = {
+            { 1080, 2400 }, { 2400, 1080 }, { 1080, 1920 }, { 1920, 1080 },
+            { 1600, 2560 }, { 3200, 1440 }, { 2560, 1080 }, { 1440, 1080 },
+        };
         const int sizes[][2] = { { 48, 48 }, { 64, 56 }, { 80, 64 } };
-        for (int i = 0; i < 5; i++) {
+        for (size_t i = 0; i < sizeof screens / sizeof *screens; i++) {
             const float W = screens[i].w, H = screens[i].h, aspect = W / H;
             const float safeTop = 0.02f, left = 0.03f, top = aspect < 1.0f ? 0.07f : 0.16f;
             for (int k = 0; k < 3; k++) {
                 const int mw = sizes[k][0], mh = sizes[k][1];
                 int x = 0, y = 0;
                 CHECK(tour_minimap_place(mw, mh, left, top, aspect, safeTop, &x, &y) == 1, "placed");
+                // The legacy HUD clips negative texture coordinates *before*
+                // widescreen placement. Verify the actual input to that clip.
+                CHECK(x - mw / 2 >= 0, "map reaches the texture renderer without being clipped");
                 float leftPx, topPx, rightPx, bottomPx;
                 if (aspect < 4.0f / 3.0f) {
                     const float unit = W / 320.0f; // fitted to the width
@@ -55,7 +61,7 @@ int main(void) {
                 } else {
                     const float unit = H / 240.0f;
                     const float edge = 160.0f - 120.0f * aspect; // the window's left edge in canvas x
-                    const float cx = x + 120.0f * aspect - 160.0f; // right-edge anchored
+                    const float cx = edge + x; // all map primitives share the left edge
                     leftPx = (cx - mw * 0.5f - edge) * unit;
                     rightPx = (cx + mw * 0.5f - edge) * unit;
                     topPx = (y - mh * 0.5f) * unit;

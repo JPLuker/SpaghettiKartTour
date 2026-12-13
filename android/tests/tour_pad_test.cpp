@@ -288,17 +288,17 @@ int main() {
         assert(out(-70, false) == -70);            // ordinary steering again: direct
     }
 
-    // Hold to reverse: B with the stick pulled back, steering live, no
+    // Double-tap hold to reverse: B with the stick pulled back, steering live, no
     // accelerator, no R, and never before GO.
     {
         TourPad back;
-        back.update(true, -50, false, 2, true);
+        back.update(true, -50, false, 2, true, false, true);
         int8_t bx = 0, by = 0;
         buttons = 0;
         back.poll(true, false, false, buttons, bx, by);
         assert(!(buttons & (A_BUTTON | B_BUTTON)));  // grid: nothing
         for (int frame = 0; frame < 10; ++frame) {
-            back.update(true, -50, false, 2, true);
+            back.update(true, -50, false, 2, true, false, true);
             buttons = 0;
             back.poll(true, true, false, buttons, bx, by);
             assert(buttons == B_BUTTON && bx == -50 && by == -80);
@@ -310,16 +310,41 @@ int main() {
         back.poll(true, true, false, buttons, bx, by);
         assert(buttons == A_BUTTON && bx == 30 && by == 0);
         // Cleared by pause, restart and backgrounding.
-        back.update(true, 0, false, 2, true);
+        back.update(true, 0, false, 2, true, false, true);
         sample(back, false, false);
         buttons = 0;
         back.poll(true, true, false, buttons, bx, by);
         assert(!(buttons & B_BUTTON));
-        back.update(true, 0, false, 2, true);
+        back.update(true, 0, false, 2, true, false, true);
         back.backgroundPause();
         buttons = 0;
         back.poll(true, true, false, buttons, bx, by);
         assert(!(buttons & B_BUTTON));
+    }
+
+    // Moving hold applies real B braking, never auto-reverses at zero, and
+    // holds horizontal steering. Only a double-tap hold selects reverse.
+    {
+        TourPad pedal;
+        int8_t bx = 0, by = 0;
+        pedal.poll(true, true, false, buttons, bx, by, 60);
+        pedal.update(true, 28, false, -1, true);
+        for (int speed : { 60, 24, 5, 4, 1, 0, 0 }) {
+            pedal.poll(true, true, false, buttons, bx, by, speed);
+            assert(buttons == B_BUTTON && bx == 28 && by == 0);
+        }
+        pedal.update(true, 28, false, 2, false);
+        pedal.poll(true, true, false, buttons, bx, by, 0);
+        assert(buttons == (A_BUTTON | Z_TRIG) && by == -80); // deferred throw
+        pedal.update(true, 28, false, 2, true);
+        pedal.poll(true, true, false, buttons, bx, by, 0);
+        assert(buttons == B_BUTTON && by == 0); // single hold at rest cannot reverse
+        pedal.update(true, 28, false, 2);
+        pedal.update(true, 28, false, 2, true, false, true);
+        for (int speed : { 0, 1, 6, 15 }) {
+            pedal.poll(true, true, false, buttons, bx, by, speed);
+            assert(buttons == B_BUTTON && bx == 28 && by == -80);
+        }
     }
 
     // Going to the background mid-race: held inputs drop and START goes out,
@@ -457,6 +482,42 @@ int main() {
             assert(!out(-50, false, x));
             assert(x < 0);
         }
+    }
+
+    {
+        // Braking starts on the first press even if down/up occurs between polls.
+        TourPad quick;
+        assert(sample(quick, true, true) == 0);
+        quick.update(true, 42, false, 2, true);
+        quick.update(true, 42, false, 2);
+        for (int f = 0; f < 4; ++f) {
+            quick.poll(true, true, false, buttons, x, y, 0);
+            assert(buttons == B_BUTTON && y == 0 && x == 42 && quick.last.reverse);
+        }
+        assert(sample(quick, true, true) == A_BUTTON);
+        // A released second tap never backs up. Only the held second tap can.
+        quick.update(true, 42, false, 2, true, false, true);
+        quick.update(true, 42, false, 2);
+        quick.poll(true, true, false, buttons, x, y, 0);
+        assert(buttons == B_BUTTON && y == 0);
+        quick.update(true, 42, false, 2, true, false, true);
+        for (int speed : { 60, 20, 5 }) {
+            quick.poll(true, true, false, buttons, x, y, speed);
+            assert(buttons == B_BUTTON && y == 0 && x == 42);
+        }
+        for (int speed : { 4, 0, 6, 15 }) {
+            quick.poll(true, true, false, buttons, x, y, speed);
+            assert(buttons == B_BUTTON && y == -80 && x == 42);
+        }
+        quick.update(true, 42, false, 2);
+        assert(sample(quick, true, true) == A_BUTTON);
+        quick.update(true, 42, false, 2, true, false, true);
+        quick.update(false, 0, false, 2);
+        quick.update(true, 0, false, 2);
+        assert(sample(quick, true, true) == A_BUTTON);
+        quick.update(true, 0, false, 2, true, false, true);
+        assert(sample(quick, true, false) == 0);
+        assert(sample(quick, true, true) == A_BUTTON);
     }
 
     {

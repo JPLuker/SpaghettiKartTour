@@ -47,6 +47,7 @@
 #include "port/Engine.h"
 extern float gTourHudSafeTop, gTourHudSafeBottom; // TourMenu.c
 extern float gTourItemBox[4];                      // TourMenu.c
+int gTourMinimapDrawFromLeft = 0;
 extern float gTourMinimap[2];                      // TourMenu.c
 #endif
 
@@ -856,7 +857,7 @@ void func_800591B4(void) {
             s32 tourMinimapX = tourMinimapStockX;
             s32 placedX, placedY;
             const int tourMinimapPlaced =
-                tourMinimapY != TOUR_MINIMAP_HIDDEN &&
+                tourMinimapY != TOUR_MINIMAP_HIDDEN && gScreenModeSelection == SCREEN_MODE_1P &&
                 tour_minimap_place(CM_GetProps()->Minimap.Width, CM_GetProps()->Minimap.Height, gTourMinimap[0],
                                    gTourMinimap[1], OTRGetAspectRatio(), gTourHudSafeTop, &placedX, &placedY);
             if (tourMinimapPlaced) {
@@ -880,6 +881,9 @@ void func_800591B4(void) {
                     func_800514BC();
                 }
                 if ((!gDemoMode) && (D_801657E8 != false)) {
+#ifdef __ANDROID__
+                    gTourMinimapDrawFromLeft = tourMinimapPlaced;
+#endif
                     if (D_80165800[0] != 0) {
                         func_8004EE54(0);
                         if (gModeSelection != BATTLE) {
@@ -897,6 +901,7 @@ void func_800591B4(void) {
                 }
                 TOUR_HUD_END();
 #ifdef __ANDROID__
+                gTourMinimapDrawFromLeft = 0;
                 CM_GetProps()->Minimap.Pos[0].Y = tourMinimapStockY;
                 CM_GetProps()->Minimap.Pos[0].X = tourMinimapStockX;
 #endif

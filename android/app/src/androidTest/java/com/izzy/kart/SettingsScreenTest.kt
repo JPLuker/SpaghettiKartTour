@@ -68,6 +68,50 @@ class SettingsScreenTest {
         }
     }
 
+    @Test fun creditsTabReadsThroughTheLastNoticeInBothOrientations() {
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            for (orientation in listOf(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT, ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)) {
+                scenario.onActivity { it.requestedOrientation = orientation }
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                lateinit var screen: SettingsScreen
+                lateinit var scroll: android.widget.ScrollView
+                scenario.onActivity { activity ->
+                    screen = SettingsScreen(activity, TourSettings(activity))
+                    screen.show()
+                    var tab: View? = null
+                    walk(screen.root!!) { if (it.contentDescription == "Credits settings") tab = it }
+                    assertTrue(tab!!.performClick())
+                    val visible = mutableListOf<String>()
+                    walk(screen.root!!) { view ->
+                        if (view is android.widget.ScrollView) scroll = view
+                        if (view is TextView) visible += view.text.toString()
+                    }
+                    val headings = listOf("Mario Kart 64 · 1996", "Barlow · 2017", "libultraship · 2023",
+                        "Torch · 2024", "SpaghettiKart · June 2025", "SpaghettiKart Android · August 2025",
+                        "Spaghetti Kart Tour · Public release undated", "License notices")
+                    val positions = headings.map { visible.indexOf(it) }
+                    assertTrue("Missing or misplaced heading: $positions", positions.first() >= 0 &&
+                        positions.zipWithNext().all { (a, b) -> a < b })
+                    val all = visible.joinToString("\n")
+                    val roll = activity.assets.open("credits/mario-kart-64.txt").bufferedReader().use { it.readText() }
+                    for (group in roll.trim().split("\n\n")) assertTrue(group, all.contains(group))
+                    for (file in activity.assets.list("licenses").orEmpty()) {
+                        val notice = activity.assets.open("licenses/$file").bufferedReader().use { it.readText() }
+                        assertTrue("Missing notice $file", all.contains(notice.lineSequence().joinToString("\n") { it.trim() }.trimEnd()))
+                    }
+                }
+                androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                scenario.onActivity { scroll.scrollTo(0, scroll.getChildAt(0).height) }
+                scenario.onActivity {
+                    assertTrue("Reached bottom of credits", scroll.scrollY > 0 && !scroll.canScrollVertically(1))
+                    val done = mutableListOf<View>()
+                    walk(screen.root!!) { if (it.contentDescription == "Done, close Settings") done += it }
+                    assertTrue(done.single().performClick())
+                }
+            }
+        }
+    }
+
     private fun check(metrics: android.util.DisplayMetrics, root: View, where: String) {
         val rootBox = box(root)
         val left = rootBox.left + root.paddingLeft
@@ -85,7 +129,7 @@ class SettingsScreenTest {
                 for (line in 0 until layout.lineCount) {
                     assertEquals("$name is cut short", 0, layout.getEllipsisCount(line))
                     assertTrue("$name runs past its box",
-                        layout.getLineWidth(line) <= v.width - v.compoundPaddingLeft - v.compoundPaddingRight + 1)
+                        layout.getLineMax(line) <= v.width - v.compoundPaddingLeft - v.compoundPaddingRight + 1)
                 }
                 val b = box(v)
                 assertTrue("$name runs off the screen ($b, column $left..$right)", b.left >= left - 1 && b.right <= right + 1)

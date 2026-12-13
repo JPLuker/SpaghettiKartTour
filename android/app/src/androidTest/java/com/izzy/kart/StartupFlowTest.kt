@@ -162,26 +162,157 @@ class StartupFlowTest {
         }
     }
 
-    /**
-     * The tutorial offer's Start is the same game action as Game Select's
-     * Practice Drive button (TourState.GOAL_PRACTICE, then the loading cover,
-     * ClassicMenuTest); Not now does nothing.
-     */
-    @Test fun theTutorialOfferStartsPracticeDriveLikeItsButton() {
+    private fun android.app.Dialog.node(tag: String): View = window!!.decorView.findViewWithTag<View>(tag)
+        ?: error("Onboarding view not found: $tag")
+
+    private fun android.app.Dialog.heading() = (node("onboarding-heading") as TextView).text.toString()
+
+    @Test fun onboardingSavesModernDifficultyAndStartsPracticeDrive() {
         ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
-            for (press in listOf(android.content.DialogInterface.BUTTON_POSITIVE, android.content.DialogInterface.BUTTON_NEGATIVE)) {
-                var started = 0
-                var closed = 0
-                scenario.onActivity { activity ->
-                    val dialog = TutorialOffer.dialog(activity, start = { started++ }, closed = { closed++ })
+            val chosen = mutableListOf<Pair<TutorialOffer.Choice, Boolean>>()
+            var closed = 0
+            scenario.onActivity { activity ->
+                val dialog = TutorialOffer.dialog(activity, TutorialOffer.Choice(0, 1),
+                    selected = { choice, start -> chosen.add(choice to start) }, closed = { closed++ })
+                dialog.show()
+                assertEquals("WELCOME", dialog.heading())
+                assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, dialog.window!!.attributes.width)
+                assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, dialog.window!!.attributes.height)
+                dialog.node("welcome-continue").performClick()
+                assertEquals("RACE STYLE", dialog.heading())
+                assertEquals(View.VISIBLE, dialog.node("cpu-difficulty").visibility)
+                assertTrue(dialog.node("cpu-difficulty-1").isSelected)
+                dialog.node("cpu-difficulty-2").performClick()
+                assertTrue(dialog.node("cpu-difficulty-2").isSelected)
+                assertTrue("Only submission applies settings", chosen.isEmpty())
+                dialog.node("rules-continue").performClick()
+                assertEquals("PRACTICE DRIVE", dialog.heading())
+                dialog.node("practice-start").performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals(listOf(TutorialOffer.Choice(0, 2) to true), chosen)
+            assertEquals(mapOf("gTourCpuRules" to 0, "gTourCpuLevel" to 2), chosen.single().first.settings())
+            assertEquals(1, closed)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    @Test fun onboardingHidesDifficultyForClassicAndCanSkipPractice() {
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            val chosen = mutableListOf<Pair<TutorialOffer.Choice, Boolean>>()
+            scenario.onActivity { activity ->
+                val dialog = TutorialOffer.dialog(activity, TutorialOffer.Choice(0, 2),
+                    selected = { choice, start -> chosen.add(choice to start) })
+                dialog.show()
+                dialog.node("welcome-continue").performClick()
+                dialog.node("race-style-1").performClick()
+                assertTrue(dialog.node("race-style-1").isSelected)
+                assertEquals(View.GONE, dialog.node("cpu-difficulty").visibility)
+                dialog.node("rules-continue").performClick()
+                dialog.onBackPressed()
+                assertEquals("RACE STYLE", dialog.heading())
+                assertTrue("Back keeps the race style", dialog.node("race-style-1").isSelected)
+                dialog.node("race-style-0").performClick()
+                assertEquals(View.VISIBLE, dialog.node("cpu-difficulty").visibility)
+                assertTrue("Modern choice is preserved", dialog.node("cpu-difficulty-2").isSelected)
+                dialog.node("race-style-1").performClick()
+                dialog.node("rules-continue").performClick()
+                dialog.node("practice-skip").performClick()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals(listOf(TutorialOffer.Choice(1, 2) to false), chosen)
+            assertEquals("Classic doesn't overwrite Modern difficulty", mapOf("gTourCpuRules" to 1),
+                chosen.single().first.settings())
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    @Test fun backingOutOfWelcomeDoesNotSaveUnsubmittedChoices() {
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            var confirmed = false
+            var declined = false
+            scenario.onActivity { activity ->
+                val dialog = TutorialOffer.dialog(activity, TutorialOffer.Choice(1, 2),
+                    selected = { _, _ -> confirmed = true }, declined = { declined = true })
+                dialog.show()
+                dialog.node("welcome-continue").performClick()
+                dialog.node("race-style-0").performClick()
+                dialog.node("onboarding-back").performClick()
+                assertEquals("WELCOME", dialog.heading())
+                assertFalse(declined)
+                dialog.onBackPressed()
+                assertFalse(dialog.isShowing)
+            }
+            instrumentation.waitForIdleSync()
+            assertFalse(confirmed)
+            assertTrue(declined)
+        }
+    }
+
+    @Test fun onboardingUsesLargeButtonsAndRendersInBothOrientations() {
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            val dir = File(context.getExternalFilesDir(null), "screenshots").apply { mkdirs() }
+            val density = context.resources.displayMetrics.density
+            fun dp(value: Int) = (value * density).toInt()
+            scenario.onActivity { activity ->
+                for ((wDp, hDp) in listOf(360 to 740, 740 to 360)) {
+                    val label = if (wDp < hDp) "portrait" else "landscape"
+                    val dialog = TutorialOffer.dialog(activity, TutorialOffer.Choice(0, 1), selected = { _, _ -> })
                     dialog.show()
-                    assertEquals(TutorialOffer.START, dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE).text.toString())
-                    assertEquals(TutorialOffer.LATER, dialog.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).text.toString())
-                    dialog.getButton(press).performClick()
+                    val screen = dialog.node("onboarding-root")
+                    fun capture(stage: String, action: String) {
+                        val w = dp(wDp)
+                        val h = dp(hDp)
+                        screen.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+                        screen.layout(0, 0, w, h)
+                        val cta = dialog.node(action)
+                        assertTrue("$label $stage: CTA is at least 48dp", cta.height >= dp(48) && cta.width >= dp(48))
+                        // These synthetic viewports are measured and drawn before the Dialog
+                        // decor is attached to a window. Use actual layout coordinates relative
+                        // to the screen, not getLocationOnScreen's unattached zero fallback.
+                        fun bounds(view: View): android.graphics.Rect =
+                            android.graphics.Rect(0, 0, view.width, view.height).also {
+                                (screen as android.view.ViewGroup).offsetDescendantRectToMyCoords(view, it)
+                            }
+                        val button = bounds(cta)
+                        assertTrue("$label $stage: CTA fits vertically",
+                            button.top >= 0 && button.bottom <= h)
+                        if (stage == "welcome") {
+                            val logo = bounds(dialog.node("onboarding-wordmark"))
+                            assertTrue("$label: centered logo fits above the CTA (logo=$logo, cta=$button, screen=${w}x$h)",
+                                logo.width() > dp(200) && logo.centerY() in (h / 4)..(h * 2 / 3) &&
+                                    logo.left >= 0 && logo.right <= w && logo.bottom < button.top)
+                        }
+                        if (stage == "rules") {
+                            val viewport = bounds(dialog.node("onboarding-scroll"))
+                            for (tag in listOf("race-style-0", "race-style-1", "cpu-difficulty-0",
+                                "cpu-difficulty-1", "cpu-difficulty-2")) {
+                                val tile = bounds(dialog.node(tag))
+                                assertTrue("$label: $tag is fully visible without scrolling (tile=$tile, viewport=$viewport)",
+                                    tile.height() >= dp(48) && tile.top >= viewport.top && tile.bottom <= viewport.bottom)
+                            }
+                        }
+                        val image = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                        try {
+                            screen.draw(android.graphics.Canvas(image))
+                            File(dir, "onboarding_${stage}_${label}.png").outputStream().use {
+                                assertTrue(image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it))
+                            }
+                        } finally {
+                            image.recycle()
+                        }
+                    }
+                    try {
+                        capture("welcome", "welcome-continue")
+                        dialog.node("welcome-continue").performClick()
+                        capture("rules", "rules-continue")
+                        dialog.node("rules-continue").performClick()
+                        capture("practice", "practice-start")
+                    } finally {
+                        dialog.dismiss()
+                    }
                 }
-                instrumentation.waitForIdleSync()
-                assertEquals(if (press == android.content.DialogInterface.BUTTON_POSITIVE) 1 else 0, started)
-                assertEquals(1, closed)
             }
         }
     }

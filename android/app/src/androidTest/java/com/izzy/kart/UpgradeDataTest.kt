@@ -159,7 +159,7 @@ class UpgradeDataTest {
                 view.draw(android.graphics.Canvas(bitmap))
                 bitmap.recycle()
                 if (s.screen == TourState.TITLE) {
-                    assertEquals(BuildConfig.PRIVATE_TITLE, view.shownTitlePicture)
+                    assertTrue("legacy art is not drawn", !view.shownTitlePicture && view.shownSkyOffsets != null)
                     assertTrue("legacy copy retained", titlePicture.exists())
                     assertTrue("legacy copy no longer drives the title", TitleArt.cover(context)?.getPixel(320, 240) != titleColor)
                 }

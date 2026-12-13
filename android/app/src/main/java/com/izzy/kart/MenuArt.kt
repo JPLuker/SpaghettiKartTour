@@ -30,6 +30,13 @@ internal class MenuArt private constructor(private val zip: ZipFile?) {
         cache.getOrPut(path) { runCatching { decode(read(path)) }.getOrNull() }
     }
 
+    /** Mario Raceway's cloud strip, from the user's imported game data only. */
+    fun marioRacewayCloud(variant: Int): Bitmap? = synchronized(cache) {
+        cache.getOrPut("raceway-cloud:$variant") {
+            runCatching { decodeRacewayCloud(read("textures/other_textures/exhaust_5"), variant) }.getOrNull()
+        }
+    }
+
     fun tkmk(name: String) = texture("textures/texture_tkmk00/$name")
 
     private val tintCache = HashMap<String, Bitmap?>()
@@ -178,6 +185,40 @@ internal class MenuArt private constructor(private val zip: ZipFile?) {
 
         /** Pixel-art scaling: no filtering, so the original pixels stay crisp. */
         fun crisp() = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
+
+        /**
+         * Stock SkyCloud slices this 32x128 IA8 container into four 1024-byte pieces,
+         * then the N64 renderer reads each unchanged piece as a 64x32 I4 sprite.
+         */
+        internal fun decodeRacewayCloud(bytes: ByteArray?, variant: Int): Bitmap? {
+            if (bytes == null || bytes.size < 80 || variant !in 0..3) return null
+            val order = if (bytes[0].toInt() == 1) ByteOrder.BIG_ENDIAN else ByteOrder.LITTLE_ENDIAN
+            val version = ByteBuffer.wrap(bytes).order(order).getInt(8)
+            val offset = 64 + if (version >= 1) 28 else 16
+            if (bytes.size < offset + 4096) return null
+            val meta = ByteBuffer.wrap(bytes).order(order)
+            if (meta.getInt(64) != 8 || meta.getInt(68) != 32 || meta.getInt(72) != 128 ||
+                meta.getInt(offset - 4) < 4096) return null
+            val start = offset + variant * 1024
+            val pixels = IntArray(64 * 32) { i ->
+                val packed = bytes[start + i / 2].toInt() and 255
+                Color.argb((packed shr (if (i % 2 == 0) 4 else 0) and 15) * 17, 255, 255, 255)
+            }
+            val bitmap = Bitmap.createBitmap(pixels, 64, 32, Bitmap.Config.ARGB_8888)
+            var left = 64; var right = 0; var top = 32; var bottom = 0
+            for (i in pixels.indices) if (Color.alpha(pixels[i]) != 0) {
+                val x = i % 64; val y = i / 64
+                left = minOf(left, x); right = maxOf(right, x + 1)
+                top = minOf(top, y); bottom = maxOf(bottom, y + 1)
+            }
+            if (right <= left || bottom <= top) { bitmap.recycle(); return null }
+            // Keep a clear texel around the mask where available for filtered scaling.
+            left = maxOf(0, left - 1); right = minOf(64, right + 1)
+            top = maxOf(0, top - 1); bottom = minOf(32, bottom + 1)
+            val cropped = Bitmap.createBitmap(bitmap, left, top, right - left, bottom - top)
+            if (cropped !== bitmap) bitmap.recycle()
+            return cropped
+        }
 
         fun decode(bytes: ByteArray?): Bitmap? {
             if (bytes == null || bytes.size < 64 + 16) return null

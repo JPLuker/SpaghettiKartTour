@@ -59,6 +59,23 @@ class ResultsTest {
         else -> null
     }
 
+    @Test fun quickRaceOffersRetryAndBackWithoutCupStandings() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val ui = ui()
+            ui.update(gp(S.RESULTS_READY, 3, TourState.QUICK_RACE to 1, TourState.PLACE to 7), false)
+            val shown = buttons(ui.root)
+            val results = resultsView(ui.root)!!
+            assertEquals("You finished 7th", results.placementTitle)
+            assertTrue(results.cupOrder().isEmpty())
+            assertTrue(shown.none { it.text in listOf("Quit Cup", "NEXT RACE", "CONTINUE") })
+            val retry = shown.single { it.text == "RETRY" }
+            repeat(3) { retry.performClick() }
+            assertEquals(listOf(S.GOAL_QUICK_RETRY to 0), goals)
+            shown.single { it.text == "Back" }.performClick()
+            assertEquals(listOf(S.GOAL_QUICK_RETRY to 0, S.GOAL_QUIT to 0), goals)
+        }
+    }
+
     @Test fun nextRaceOnlyWhenOneTapMovesOn() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val ui = ui()

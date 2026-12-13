@@ -5,7 +5,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.SystemClock
 import android.view.Gravity
@@ -20,11 +19,11 @@ import com.izzy.kart.TourState.Companion as S
  * Practice Drive's prompts: a few short exercises on a real race, driven by
  * the real input path. Each step waits for the thing it asks for (steering
  * both ways, a drift with whichever drift controls are on, a green shell
- * thrown forward, then behind) and shows where that gesture starts. It can be
+ * thrown forward, then behind, then braking and reversing) and shows where that gesture starts. It can be
  * skipped at any time and leaves nothing on screen once it's over.
  */
 internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
-    enum class Step { READY, STEER, DRIFT, FORWARD, BACK, DONE }
+    enum class Step { READY, REV, STEER, DRIFT, FORWARD, BACK, BRAKE, REVERSE, DONE }
 
     private val density = context.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
@@ -98,6 +97,14 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
         }
     }
 
+    private var revX = -1f
+    private var revY = -1f
+
+    fun revCenter(x: Float, y: Float) {
+        revX = x
+        revY = y
+    }
+
     private var driftX = -1f
     private var driftY = -1f
 
@@ -105,6 +112,23 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
     fun driftCenter(x: Float, y: Float) {
         driftX = x
         driftY = y
+    }
+
+    private var brakeX = -1f
+    private var brakeY = -1f
+
+    fun brakeCenter(x: Float, y: Float) {
+        brakeX = x
+        brakeY = y
+    }
+
+    private var reverseHeld = false
+
+    fun pedalGesture(held: Boolean, wantsReverse: Boolean) {
+        reverseHeld = held && wantsReverse
+        if (step == Step.BRAKE && held && !wantsReverse && layer.visibility == View.VISIBLE) {
+            step = Step.REVERSE
+        }
     }
 
     private var itemX = -1f
@@ -131,6 +155,7 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
         driftTicks = 0; lastHeld = 0; givenAt = 0L
         lastItemDirection = TourGesture.NONE
         shown = null
+        reverseHeld = false
     }
 
     /** Called every refresh (about 20 a second). */
@@ -144,7 +169,11 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
         if (state.screen != S.RACE) return
         val now = SystemClock.uptimeMillis()
         when (step) {
-            Step.READY -> if (state.started) step = Step.STEER
+            Step.READY -> {
+                if (state.started) step = Step.STEER
+                else if (state.raceState == S.RACE_STAGING && state.lights >= 1) step = Step.REV
+            }
+            Step.REV -> if (state.started) step = Step.STEER
             Step.STEER -> {
                 if (steer <= -40) sawLeft = true
                 if (steer >= 40) sawRight = true
@@ -167,12 +196,13 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
                     // so a tap counts as forward too.
                     val thrownAhead = lastItemDirection == 1 || lastItemDirection == 0
                     val thrownRight = (if (want == 1) thrownAhead else lastItemDirection == -1) && now - lastItemAt < 2000
-                    if (thrownRight) step = if (step == Step.FORWARD) Step.BACK else Step.DONE
+                    if (thrownRight) step = if (step == Step.FORWARD) Step.BACK else Step.BRAKE
                     givenAt = now
                 }
                 lastHeld = held
             }
-            Step.DONE -> {}
+            Step.REVERSE -> if (reverseHeld && state.backingUp) step = Step.DONE
+            Step.BRAKE, Step.DONE -> {}
         }
         if (shown != step) show(step, driftLabel)
         hint.invalidate()
@@ -181,11 +211,14 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
     private fun show(step: Step, driftLabel: String) {
         shown = step
         val (t, b) = when (step) {
-            Step.READY -> "Practice Drive" to "Your kart goes on its own at GO. Nothing here counts toward records."
+            Step.READY -> "Practice Drive" to "When the lights come on, you can try a boost with REV. At GO the kart accelerates on its own. Nothing here counts toward records."
+            Step.REV -> "Start boost" to "Try holding REV late in the second red light, just before green. Too early can spin you out. You can continue without a boost."
             Step.STEER -> "Steer" to "Drag left and right, anywhere on the screen."
             Step.DRIFT -> "Drift" to driftLabel
             Step.FORWARD -> "Throw forward" to "Here's a green shell. Tap the item box, or swipe up on it, to throw it ahead."
             Step.BACK -> "Throw behind" to "Swipe down on the item box to throw it behind you. Use a second finger while you steer."
+            Step.BRAKE -> "Brake" to "Press and hold the bottom-right button to brake."
+            Step.REVERSE -> "Reverse" to "Double-tap the same button and hold the second tap. The kart backs up once it slows to a stop."
             Step.DONE -> "All done" to "That's the basics. Drive on, or finish now."
         }
         title.text = t
@@ -211,6 +244,9 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
             val h = height.toFloat()
             val s = minOf(w, h)
             when (step) {
+                Step.REV -> if (revX > 0 && revY > 0) {
+                    canvas.drawCircle(revX, revY, (35 + 10 * pulse) * density, paint)
+                }
                 Step.STEER -> {
                     val y = h * 0.66f
                     arrow(canvas, w / 2 - s * 0.05f, y, w / 2 - s * 0.3f, y)
@@ -222,6 +258,12 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
                     val cx = if (driftX > 0) driftX else w - 80 * density
                     val cy = if (driftY > 0) driftY else h - 120 * density
                     canvas.drawCircle(cx, cy, r, paint)
+                }
+                Step.BRAKE, Step.REVERSE -> {
+                    if (brakeX > 0 && brakeY > 0) {
+                        val r = 24 * density + 8 * density * pulse
+                        canvas.drawCircle(brakeX, brakeY, r, paint)
+                    }
                 }
                 // On the item box: the swipe starts inside it.
                 Step.FORWARD, Step.BACK -> {

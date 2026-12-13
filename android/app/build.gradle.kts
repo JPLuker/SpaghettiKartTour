@@ -95,6 +95,7 @@ android {
         buildConfigField("String", "TESTER_FEED_KEY",
             "\"${testerFeed.getProperty("feedKey", "").filter { it in "0123456789abcdefABCDEF" }}\"")
         buildConfigField("String", "TESTER_CHANNEL", "\"tester\"")
+        buildConfigField("String", "TESTER_REPOSITORY", "\"SpaghettiKartTour-TesterFeed\"")
 
         ndk {
             abiFilters += "arm64-v8a"
@@ -108,6 +109,7 @@ android {
                 arguments += listOf(
                     "-DANDROID_STL=c++_shared",
                     "-DUSE_OPENGLES=ON",
+                    "-DTOUR_ENABLE_TESTER_TOOLS=${if (privateTester) "ON" else "OFF"}",
                     "-DSDL_SHARED=ON",
                     "-DSDL_STATIC=OFF",
                     "-DHAVE_LD_VERSION_SCRIPT=OFF"
@@ -154,6 +156,10 @@ android {
             applicationIdSuffix = ".tour.debug"
         }
         release {
+            // Never embed the private allowlist in the signed public distribution.
+            if (tourSetting("publicAlpha", "TOUR_PUBLIC_ALPHA") == "true") {
+                buildConfigField("String", "TESTER_REPOSITORY", "\"\"")
+            }
             // The APK is almost entirely native code and assets, so shrinking
             // the tiny Kotlin layer buys nothing and only risks stripping the
             // classes the JNI bridge looks up by name.

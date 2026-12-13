@@ -9,6 +9,11 @@
 // (tour_minimap_y). On the results the minimap is hidden in both orientations:
 // the app's results need that space.
 
+// Set only while emitting the placed map, finish line, and racer markers.
+#ifdef __ANDROID__
+extern int gTourMinimapDrawFromLeft;
+#endif
+
 #define TOUR_MINIMAP_HIDDEN (-1000)
 #define TOUR_MINIMAP_CANVAS_H 240.0f
 #define TOUR_MINIMAP_GAP 4.0f
@@ -53,10 +58,9 @@ static inline int tour_minimap_y(int y, int height, float safeTop, float safeBot
 // Portrait (narrower than 4:3): tagged groups are fitted to the width (canvas
 // 0-320 across the window) and a TOP group's canvas y 0 meets the safe top
 // edge, one canvas unit being width/320 pixels. Landscape: the stock 240-high
-// canvas spans the window's height, and the map is drawn right-edge anchored
-// (screen x = canvas x + 120 * aspect - 160, the window's left edge being
-// canvas 160 - 120 * aspect).
-// Nearest whole unit, for negative values too (landscape x can be < 0).
+// canvas spans the window's height. Use coordinates relative to the left
+// edge for all map primitives. Feeding negative right-edge-relative x into
+// the legacy texture helpers clips the map before wide rendering can place it.
 static inline int tour_minimap_round(float v) {
     return v >= 0.0f ? (int) (v + 0.5f) : -(int) (-v + 0.5f);
 }
@@ -70,8 +74,7 @@ static inline int tour_minimap_place(int width, int height, float left, float to
         *x = tour_minimap_round(left * 320.0f + width * 0.5f);
         *y = tour_minimap_round((top - safeTop) * 320.0f / aspect + height * 0.5f);
     } else {
-        *x = tour_minimap_round(320.0f - TOUR_MINIMAP_CANVAS_H * aspect + left * TOUR_MINIMAP_CANVAS_H * aspect +
-                                width * 0.5f);
+        *x = tour_minimap_round(left * TOUR_MINIMAP_CANVAS_H * aspect + width * 0.5f);
         *y = tour_minimap_round(top * TOUR_MINIMAP_CANVAS_H + height * 0.5f);
     }
     return 1;

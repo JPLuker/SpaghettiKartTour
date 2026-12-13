@@ -31,8 +31,11 @@ class TourPad {
     // snapping. Ordinary steering is passed through untouched.
     static constexpr int MAX_STEP = 40;
     static constexpr int BLEND_FRAMES = 6;
+    // Rounded speedometer units. One unit below the stock reverse threshold
+    // avoids choosing reverse on a frame where the engine will still refuse it.
+    static constexpr int REVERSE_MAX_START_SPEED = 4;
 
-    void update(bool active, int steering, bool drifting, int item, bool reversing = false, bool revving = false) {
+    void update(bool active, int steering, bool drifting, int item, bool pedalHeld = false, bool revving = false, bool wantsReverse = false) {
         enabled = active;
         rev = revving;
         steer = steering;
@@ -43,11 +46,15 @@ class TourPad {
             armed = false;
         }
         drift = drifting;
-        reverse = reversing;
+        // Preserve even a brief first press until the engine can poll it.
+        if (active && racing && running && pedalHeld && !pedal) brakePulse = 4;
+        pedal = pedalHeld;
+        reverseRequested = pedalHeld && wantsReverse;
+        if (!reverseRequested) reversing = false;
         if (!active) {
+            clearPedal();
             itemFrames = 0;
             latched = false;
-            reverse = false;
             rev = false;
         } else if (racing && itemFrames == 0 && item >= -1 && item <= 1) {
             itemFrames = 4;
@@ -60,7 +67,7 @@ class TourPad {
     // race is running, and dropped on pause, restart and leaving the race.
     void latchDrift() {
         // Never while the Drift button is held or Reverse is: one owner of R at a time.
-        if (!racing || !enabled || !running || reverse || drift) return;
+        if (!racing || !enabled || !running || pedal || brakePulse > 0 || drift) return;
         latched = true;
         turned = false;
         latchFrames = centeredFrames = 0;
@@ -75,7 +82,8 @@ class TourPad {
     void backgroundPause() {
         pauseWanted = racing;
         steer = itemFrames = 0;
-        drift = latched = reverse = rev = false;
+        drift = latched = rev = false;
+        clearPedal();
         pending.clear();
         release = false;
         pauseChoice = -1;
@@ -133,7 +141,7 @@ class TourPad {
     //
     // Android is touch-only: whatever a gamepad or keyboard put in the pad is
     // discarded here, so only touch (and the touch menus' presses) reach the game.
-    int poll(bool inRace, bool started, bool pauseReady, uint16_t& buttons, int8_t& x, int8_t& y) {
+    int poll(bool inRace, bool started, bool pauseReady, uint16_t& buttons, int8_t& x, int8_t& y, int speed = 0) {
         buttons = 0;
         x = 0;
         y = 0;
@@ -160,24 +168,31 @@ class TourPad {
         running = started;
         if (!racing || !enabled || pauseWanted) {
             steer = itemFrames = 0;
-            drift = latched = reverse = false;
+            drift = latched = false;
+            clearPedal();
             outX = 0;
             heldR = false;
             blendFrames = 0;
             return chosen;
         }
-        if (!started) latched = reverse = false;  // the grid again after a restart
+        if (!started) {
+            latched = false;  // the grid again after a restart
+            clearPedal();
+        }
         // Rocket start: during the countdown only, the Rev button is the
         // accelerator, so the game's own start rules apply (A pressed just at
         // the second light boosts, revving too early spins out). From GO on
         // the accelerator is automatic and Rev means nothing.
         if (!started && rev) buttons |= A_BUTTON;
         bool rNow = false;
-        if (reverse && started) {
-            // Hold to reverse: the game's own brake/back-up input (B with the
-            // stick pulled back), steering still live, no accelerator.
+        const bool brakeOrReverse = (pedal || brakePulse > 0) && started;
+        if (brakePulse > 0) --brakePulse;
+        if (brakeOrReverse) {
+            // A single hold never reverses. A deliberate double-tap hold brakes
+            // until nearly stopped, then keeps the reverse stick engaged.
+            if (reverseRequested && speed <= REVERSE_MAX_START_SPEED) reversing = true;
             buttons |= B_BUTTON;
-            y = -80;
+            if (reversing) y = -80;
             latched = false;
         } else {
             if (started) buttons |= A_BUTTON;
@@ -198,8 +213,10 @@ class TourPad {
             outX = steer;
         }
         if (outX) x = outX;
-        last = { buttons, x, y, drift, latched, armed, reverse, started };
-        if (itemFrames > 0) {
+        last = { buttons, x, y, drift, latched, armed, brakeOrReverse, started };
+        // A directional throw and brake/reverse both use the vertical stick.
+        // Defer the throw rather than let it alter or cancel braking.
+        if (itemFrames > 0 && (!brakeOrReverse || !direction)) {
             if (itemFrames > 1) buttons |= Z_TRIG;
             // Banana and shell actors check the stick on the press and release frames.
             if (direction) {
@@ -212,6 +229,11 @@ class TourPad {
     }
 
   private:
+    void clearPedal() {
+        brakePulse = 0;
+        pedal = reverseRequested = reversing = false;
+    }
+
     // One poll of a swiped drift. Returns whether R is down this poll.
     bool holdLatch() {
         int strength = steer < 0 ? -steer : steer;
@@ -253,7 +275,10 @@ class TourPad {
     std::deque<uint16_t> pending;
     bool latched = false;
     bool armed = false;
-    bool reverse = false;
+    bool pedal = false;
+    bool reverseRequested = false;
+    bool reversing = false;
+    int brakePulse = 0;
     bool rev = false;
     bool heldR = false;
     int hopFrames = 0;

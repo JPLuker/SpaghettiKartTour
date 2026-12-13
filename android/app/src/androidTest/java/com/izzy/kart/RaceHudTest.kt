@@ -17,6 +17,7 @@ import com.izzy.kart.TourState.Companion as S
 @RunWith(AndroidJUnit4::class)
 class RaceHudTest {
     private val reverses = mutableListOf<Boolean>()
+    private val reverseRequests = mutableListOf<Boolean>()
     private val drifts = mutableListOf<Boolean>()
     private val host = object : TourUi.Host {
         override fun goal(kind: Int, value: Int, confirm: Boolean) {}
@@ -25,7 +26,10 @@ class RaceHudTest {
         override fun openSettings() {}
         override fun manualDrift(held: Boolean) { drifts += held }
         override fun swipeDrift() {}
-        override fun reverse(held: Boolean) { reverses += held }
+        override fun pedal(held: Boolean, wantsReverse: Boolean) {
+            reverses += held
+            reverseRequests += wantsReverse
+        }
         override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float) {}
         override val driftButton = true
         override val driftSwipe = true
@@ -72,6 +76,7 @@ class RaceHudTest {
                     ui.update(s, true)
                     relayout()
                     assertTrue(ui.reverseShown)
+                    assertEquals("BRAKE", ui.reverseCaption)
                     val r = ui.reverseBounds()
                     if (first == null) first = r else assertEquals(first, r)
                 }
@@ -84,6 +89,47 @@ class RaceHudTest {
                 ui.update(state(TourState.SCREEN to S.PAUSED), false)
                 assertFalse(ui.reverseShown)
             }
+        }
+    }
+
+    @Test fun theSecondQuickTapRequestsReverseButPauseAndSlowTapsDoNot() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val ui = ui(1080, 2400)
+            val racing = state(TourState.SCREEN to S.RACE, TourState.STARTED to 1,
+                TourState.RACE_STATE to S.RACE_IN_PROGRESS, TourState.SPEED to 0)
+            ui.update(racing, true)
+            ui.root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY))
+            ui.root.layout(0, 0, 1080, 2400)
+            val r = ui.reverseBounds()
+            fun event(downAt: Long, time: Long, action: Int) {
+                val e = MotionEvent.obtain(downAt, time, action, r.exactCenterX(), r.exactCenterY(), 0)
+                ui.root.dispatchTouchEvent(e)
+                e.recycle()
+            }
+            fun tap(at: Long) {
+                event(at, at, MotionEvent.ACTION_DOWN)
+                event(at, at + 50, MotionEvent.ACTION_UP)
+            }
+            reverseRequests.clear()
+            event(100, 100, MotionEvent.ACTION_DOWN)
+            assertTrue(reverses.last()) // first press starts the pedal immediately
+            assertEquals(listOf(false), reverseRequests)
+            event(100, 150, MotionEvent.ACTION_UP)
+            assertEquals(listOf(false, false), reverseRequests)
+            event(220, 220, MotionEvent.ACTION_DOWN)
+            assertTrue(reverseRequests.last())
+            assertEquals("BRAKE", ui.reverseCaption)
+            ui.update(state(TourState.SCREEN to S.RACE, TourState.STARTED to 1,
+                TourState.RACE_STATE to S.RACE_IN_PROGRESS, TourState.BACKING_UP to 1), true)
+            assertEquals("REVERSE", ui.reverseCaption)
+            event(220, 250, MotionEvent.ACTION_UP)
+            assertFalse(reverseRequests.last())
+            tap(500); tap(1000)
+            assertEquals(1, reverseRequests.count { it })
+            ui.releaseHeld()
+            tap(1100)
+            assertEquals(1, reverseRequests.count { it })
         }
     }
 

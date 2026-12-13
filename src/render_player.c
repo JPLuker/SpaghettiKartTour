@@ -91,7 +91,18 @@ void func_8001F9E4(Player* player, Camera* camera, s8 screenId) {
     player->unk_002 &= ~(UNK_002_UNKNOWN_0x2 << (screenId * 4));
     player->unk_002 &= ~(SIDE_OF_KART << (screenId * 4));
 
-    if (check_player_camera_collision(player, camera, (f32) (D_80165578 + sp30), (f32) (D_8016557A + sp2C)) == 1) {
+    s32 kartVisibilityRadius = D_80165578;
+#ifdef __ANDROID__
+    // Let solo rivals use at least the stock finish-camera draw radius.
+    // Leave the narrower animation and shadow gates, and track fog, alone.
+    if (gGamestate == RACING && gActiveScreenMode == SCREEN_MODE_1P &&
+        (gModeSelection == GRAND_PRIX || gModeSelection == VERSUS) && (player->type & PLAYER_CPU) &&
+        !(player->type & PLAYER_HUMAN) && kartVisibilityRadius < 0x898) {
+        kartVisibilityRadius = 0x898;
+    }
+#endif
+    if (check_player_camera_collision(player, camera, (f32) (kartVisibilityRadius + sp30),
+                                      (f32) (D_8016557A + sp2C)) == 1) {
         player->unk_002 |= UNK_002_UNKNOWN_0x2 << (screenId * 4);
     }
     if (check_player_camera_collision(player, camera, (f32) D_80165580, (f32) D_80165582) == 1) {

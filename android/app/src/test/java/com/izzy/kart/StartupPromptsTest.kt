@@ -38,6 +38,24 @@ class StartupPromptsTest {
         assertFalse(StartupPrompts(store).tutorialDue(calmModes))
     }
 
+    @Test fun firstLaunchAdvancesOnlyFromAReadyTitleAndReturningLaunchStaysOnTitle() {
+        val prompts = StartupPrompts(MapStore())
+        assertTrue(prompts.tutorialPending())
+        assertFalse(prompts.advanceToTutorial(StartupPrompts.Moment(TourState.INTRO, calm = true)))
+        assertFalse(prompts.advanceToTutorial(StartupPrompts.Moment(TourState.TITLE, calm = false)))
+        assertTrue(prompts.advanceToTutorial(calmTitle))
+        assertFalse(prompts.advanceToTutorial(calmModes))
+        prompts.tutorialOffered()
+        assertFalse(prompts.tutorialPending())
+        assertFalse(prompts.advanceToTutorial(calmTitle))
+    }
+
+    @Test fun existingPlayersWhoSawTutorialOfferAreNotReOnboarded() {
+        val store = MapStore()
+        store.putBoolean("tutorialOffered", true)
+        assertFalse(StartupPrompts(store).tutorialDue(calmModes))
+    }
+
     @Test fun updateChecksOnlyInTesterBuildsWithATokenAndNotTooOften() {
         val prompts = StartupPrompts(MapStore())
         val t = 1_000_000_000L

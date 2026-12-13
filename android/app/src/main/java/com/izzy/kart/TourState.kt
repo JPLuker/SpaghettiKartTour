@@ -44,6 +44,8 @@ internal class TourState(private val slots: IntArray) {
     val lapTime get() = at(LAP_TIME)
     /** Speed on the speedometer's scale. */
     val speed get() = at(SPEED)
+    val quickRace get() = at(QUICK_RACE) != 0
+    val backingUp get() = at(BACKING_UP) != 0
     /** Grand Prix results: what the game's own results are doing (RESULTS_*). */
     val resultsPhase get() = at(RESULTS_PHASE)
     /** Starting lights shown so far: 0 none, 1-2 red, 3 green. */
@@ -80,7 +82,9 @@ internal class TourState(private val slots: IntArray) {
         const val USABLE_ITEM = STANDINGS + 8 * STANDING_FIELDS; const val ITEM_COUNT = USABLE_ITEM + 1
         const val ITEM_ROLLING = USABLE_ITEM + 2
         const val PRACTICE_LOADING = USABLE_ITEM + 3
-        const val SLOT_COUNT = USABLE_ITEM + 4
+        const val BACKING_UP = USABLE_ITEM + 4
+        const val QUICK_RACE = USABLE_ITEM + 5
+        const val SLOT_COUNT = USABLE_ITEM + 6
         // Grand Prix results phases (TOUR_RESULTS_* in TourNextRace.h)
         const val RESULTS_NONE = 0; const val RESULTS_FINISHING = 1; const val RESULTS_COUNTING = 2
         const val RESULTS_READY = 3; const val RESULTS_ADVANCING = 4; const val RESULTS_LOST = 5
@@ -91,7 +95,7 @@ internal class TourState(private val slots: IntArray) {
 
         const val OTHER = 0; const val RACE = 1; const val PAUSED = 2; const val TITLE = 3
         const val MODE_MENU = 4; const val DRIVER = 5; const val COURSE_MENU = 6; const val RESULTS = 7
-        const val INTRO = 8
+        const val INTRO = 8; const val PODIUM = 9
 
         // Goals the game thread walks the stock menus toward.
         const val GOAL_PRESS = 1; const val GOAL_PLAYERS = 2; const val GOAL_MODE = 3; const val GOAL_SUB = 4
@@ -102,6 +106,9 @@ internal class TourState(private val slots: IntArray) {
         // Direct game actions (TOUR_GOAL_START etc.): no stock cursor walking.
         const val GOAL_START = 13; const val GOAL_DRIVER_START = 14; const val GOAL_COURSE_START = 15
         const val GOAL_NEXT_RACE = 16 // Grand Prix results: next race / cup end, once
+
+        const val GOAL_EXIT_PODIUM = 18; const val GOAL_PREVIEW_PODIUM = 19
+        const val GOAL_QUICK_RACE = 20; const val GOAL_QUICK_RETRY = 21
 
         /** Time Trials end-menu options, in the game's order (TOUR_SLOT_RESULT_OPTIONS bits). */
         val RESULT_OPTION_NAMES = listOf("Retry", "Change course", "Change driver", "Quit", "Replay", "Save ghost")
@@ -117,6 +124,7 @@ internal class TourState(private val slots: IntArray) {
 
         // Game modes (gModeSelection)
         const val GRAND_PRIX = 0; const val TIME_TRIALS = 1; const val VERSUS = 2; const val BATTLE = 3
+        const val QUICK_RACE_MENU = 4 // Android mode picker only; engine runs the solo GP grid
 
         // N64 buttons
         const val A = 0x8000; const val B = 0x4000; const val START = 0x1000

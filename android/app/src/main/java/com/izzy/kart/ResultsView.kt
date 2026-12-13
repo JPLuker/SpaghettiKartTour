@@ -29,7 +29,10 @@ internal class ResultsView(context: Context) : View(context) {
     private var standings: List<TourState.Standing> = emptyList()
     private var place = 0
     private var lost = false
+    private var standalone = false
     private var settled = false
+    private var enteredAt = 0L
+    private var boardAt = 0L
     private var revealedAt = 0L
     private var cupRace = 0
     var cup = ""
@@ -39,13 +42,16 @@ internal class ResultsView(context: Context) : View(context) {
     var actionsHeight = 0
 
     fun show(state: TourState) {
+        if (enteredAt == 0L) enteredAt = android.os.SystemClock.uptimeMillis()
         if (place == 0 && state.place in 1..8) place = state.place
         cupRace = state.cupRace
+        standalone = state.quickRace
         lost = state.resultsPhase == TourState.RESULTS_LOST
         val rows = state.standings()
         val valid = rows.count { it.human } == 1 && rows.map { it.character }.distinct().size == 8
         if (valid && !settled) {
             standings = rows
+            if (boardAt == 0L && state.resultsPhase != TourState.RESULTS_FINISHING) boardAt = android.os.SystemClock.uptimeMillis()
             if (state.resultsPhase in listOf(TourState.RESULTS_READY, TourState.RESULTS_ADVANCING) && rows.any { it.cupPoints > 0 }) {
                 settled = true
                 revealedAt = android.os.SystemClock.uptimeMillis()
@@ -55,6 +61,8 @@ internal class ResultsView(context: Context) : View(context) {
     }
 
     fun leave() {
+        enteredAt = 0L
+        boardAt = 0L
         place = 0
         standings = emptyList()
         settled = false
@@ -69,7 +77,12 @@ internal class ResultsView(context: Context) : View(context) {
         get() = if (place in 1..8) "You finished ${ordinal(place)}" else "Race results"
 
     override fun onDraw(canvas: Canvas) {
-        Brand.menuFallback(canvas, width, height)
+        // This view is above SDL: leave the moving finish camera visible.
+        val now = android.os.SystemClock.uptimeMillis()
+        fun opacity(start: Long) = ((now - start) * 255L / 250L).coerceIn(0L, 255L).toInt()
+        val headingAlpha = opacity(enteredAt)
+        if (headingAlpha < 255) postInvalidateOnAnimation()
+        val headingLayer = canvas.saveLayerAlpha(null, headingAlpha)
         val portrait = height > width
         val m = kit.dp(16f)
         val left = insets.left + m
@@ -83,7 +96,9 @@ internal class ResultsView(context: Context) : View(context) {
         val headSize = kit.dp(if (portrait) 34f else 26f)
         kit.heading(canvas, placementTitle, headLeft, top + headSize, headSize)
         top += headSize + kit.dp(4f)
-        val where = listOf(cup, course.takeIf { it.isNotBlank() }?.let { CourseNames.display(it) }, "Race ${cupRace + 1} of 4")
+        val where = listOf(if (standalone) "Quick Race" else cup,
+            course.takeIf { it.isNotBlank() }?.let { CourseNames.display(it) },
+            if (standalone) null else "Race ${cupRace + 1} of 4")
             .filter { !it.isNullOrBlank() }.joinToString("  ·  ")
         kit.label(canvas, where, headLeft, top + kit.dp(16f), kit.dp(if (portrait) 16f else 14f), 0xd9ffffff.toInt())
         top += kit.dp(24f)
@@ -92,12 +107,17 @@ internal class ResultsView(context: Context) : View(context) {
                 top + kit.dp(16f), kit.dp(15f), Brand.GOLD, kit.textBold)
             top += kit.dp(24f)
         }
+        canvas.restoreToCount(headingLayer)
+        if (boardAt == 0L) return
         top += kit.dp(8f)
 
         val bottom = height - insets.bottom - m - actionsHeight
         if (bottom - top < kit.dp(100f)) return
-        val gap = kit.dp(14f)
-        if (lost) {
+        val boardAlpha = opacity(boardAt)
+        if (boardAlpha < 255) postInvalidateOnAnimation()
+        val boardLayer = canvas.saveLayerAlpha(null, boardAlpha)
+        val gap = maxOf(kit.dp(14f), if (portrait) (bottom - top) * .12f else (right - left) * .15f)
+        if (lost || standalone) {
             list(canvas, RectF(left, top, right, bottom), "This race", standings, race = true)
         } else if (portrait) {
             val mid = top + (bottom - top) / 2
@@ -108,6 +128,7 @@ internal class ResultsView(context: Context) : View(context) {
             list(canvas, RectF(left, top, mid - gap / 2, bottom), "This race", standings, race = true)
             cupList(canvas, RectF(mid + gap / 2, top, right, bottom))
         }
+        canvas.restoreToCount(boardLayer)
     }
 
     private fun cupList(canvas: Canvas, box: RectF) {

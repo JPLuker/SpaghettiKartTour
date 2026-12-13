@@ -23,6 +23,7 @@
 #include "TourDiag.h"
 #include "replays.h"
 #include "racing/race_logic.h"
+#include "ending/code_80281C40.h"
 #include "code_80057C60.h"
 #include "code_80005FD0.h"
 #include "update_objects.h"
@@ -191,7 +192,8 @@ static int tour_screen(void) {
 }
 
 static int menu_screen(void) {
-    if (gGamestate == ENDING || gGamestate == CREDITS_SEQUENCE) return TOUR_SCREEN_OTHER;
+    if (gGamestate == ENDING) return TOUR_SCREEN_PODIUM;
+    if (gGamestate == CREDITS_SEQUENCE) return TOUR_SCREEN_OTHER;
     switch (gMenuSelection) {
         case HARBOUR_MASTERS_MENU:
         case LOGO_INTRO_MENU:
@@ -241,6 +243,8 @@ const char* android_tour_cup_name(void) {
 // the drive ends after two of the three laps, so no time, record or ghost is
 // saved.
 int gTourPractice = 0;
+int gTourQuickRace = 0;
+static int sQuickRaceEntered = 0;
 // Practice Drive teaches items in its own lesson (PracticeCoach's throw steps):
 // until then it holds back Time Trials' starting mushrooms, so no item box or
 // item window shows before the lesson. Practice Drive only; never other races.
@@ -381,6 +385,11 @@ static int result_options(MenuItem** found) {
 static int sNextRaceAdvanced = 0;
 
 static int results_phase(void) {
+    if (gTourQuickRace) {
+        if (gGamestate != RACING || gRaceState < RACE_CALCULATE_RANKS) return TOUR_RESULTS_NONE;
+        if (gIsInQuitToMenuTransition) return TOUR_RESULTS_ADVANCING;
+        return gRaceState == RACE_CALCULATE_RANKS ? TOUR_RESULTS_FINISHING : TOUR_RESULTS_READY;
+    }
     int grandPrix = gGamestate == RACING && gModeSelection == GRAND_PRIX && !gTourPractice && !gTourScenery &&
                     gRaceState >= RACE_CALCULATE_RANKS;
     MenuItem* board = grandPrix ? find_menu_items(MENU_ITEM_TYPE_0AB) : NULL;
@@ -467,7 +476,7 @@ static void fill_standings(int* s, int screen) {
         return;
     }
     if (screen != TOUR_SCREEN_RESULTS || gGamestate != RACING || gModeSelection != GRAND_PRIX || gTourPractice) return;
-    const int scored = gGPCurrentRaceRankByPlayerId[0] < 4;
+    const int scored = !gTourQuickRace && gGPCurrentRaceRankByPlayerId[0] < 4;
     s[TOUR_SLOT_PLACE] = gGPCurrentRaceRankByPlayerId[0] + 1;
     for (int rank = 0; rank < 8; rank++) {
         int player = gGPCurrentRacePlayerIdByRank[rank];
@@ -477,7 +486,7 @@ static void fill_standings(int* s, int screen) {
         row[0] = character;
         row[1] = (player < gPlayerCount ? TOUR_STANDING_HUMAN : 0) | (scored ? TOUR_STANDING_SCORED : 0);
         row[2] = (scored && rank < 4) ? gGPPointRewards[rank] : 0;
-        row[3] = (character >= 0 && character < 8) ? gGPPointsByCharacterId[character] : 0;
+        row[3] = (!gTourQuickRace && character >= 0 && character < 8) ? gGPPointsByCharacterId[character] : 0;
     }
 }
 
@@ -514,6 +523,7 @@ static void fill_snapshot(int* s, int screen) {
         s[TOUR_SLOT_TIME] = (int) hud->someTimer;
         s[TOUR_SLOT_LAP_TIME] = (hud->blinkTimer != 0) ? (int) hud->someTimer1 : -1;
         s[TOUR_SLOT_SPEED] = (int) ((gPlayerOne->speed / 18.0f) * 216.0f + 0.5f);
+        s[TOUR_SLOT_BACKING_UP] = (gPlayerOne->kartProps & BACK_UP) != 0;
     } else {
         s[TOUR_SLOT_SPEED] = 0;
         s[TOUR_SLOT_LAP] = 0;
@@ -531,6 +541,7 @@ static void fill_snapshot(int* s, int screen) {
     s[TOUR_SLOT_RESULTS_PHASE] = (screen == TOUR_SCREEN_RESULTS) ? results_phase() : TOUR_RESULTS_NONE;
     s[TOUR_SLOT_LIGHTS] = (gGamestate == RACING) ? gTourCountdownLights : 0;
     s[TOUR_SLOT_SCENERY] = gTourScenery;
+    s[TOUR_SLOT_QUICK_RACE] = gTourQuickRace;
     fill_standings(s, screen);
     switch (screen) {
         case TOUR_SCREEN_MODE:
@@ -569,12 +580,54 @@ static void mode_sound(int mode) {
 static int next_race_possible(void); // Next Race, below
 static void next_race_tap(void);
 
+#ifdef TOUR_ENABLE_TESTER_TOOLS
+static int sPodiumPreview;
+static s8 sPreviousPodiumOrder[NUM_PLAYERS];
+static int sPreviewOldPlayerCount, sPreviewOldPlayerCountSelection;
+
+static void preview_podium(void) {
+    // Never replace an active race, results or an existing game transition.
+    if (gGamestate < START_MENU_FROM_QUIT || gGamestate > COURSE_SELECT_MENU_FROM_QUIT ||
+        gGamestateNext != gGamestate || gMenuSelection != START_MENU) return;
+    int selected = gCharacterSelections[0];
+    if (selected < 0 || selected >= NUM_PLAYERS) return;
+    sPreviewOldPlayerCount = gPlayerCount;
+    sPreviewOldPlayerCountSelection = gPlayerCountSelection1;
+    gPlayerCount = gPlayerCountSelection1 = 1;
+    memcpy(sPreviousPodiumOrder, gCharacterIdByGPOverallRank, sizeof sPreviousPodiumOrder);
+    gCharacterIdByGPOverallRank[0] = selected;
+    for (int cid = 0, slot = 1; cid < NUM_PLAYERS; ++cid) {
+        if (cid != selected) gCharacterIdByGPOverallRank[slot++] = cid;
+    }
+    // Enter the actual scene directly, bypassing GP points, trophies and awards.
+    sPodiumPreview = 1;
+    gGamestateNext = ENDING;
+}
+#endif
+
+static void exit_podium(void) {
+    if (gGamestate != ENDING || gGotoMenu != 0xFFFF) return;
+    // The race completed before ENDING. Use the ceremony's own exit transition.
+    gMenuSelection = MAIN_MENU;
+    gGotoMenu = MAIN_MENU_FROM_QUIT;
+}
+
 static void apply_goal(int kind, int value, int confirm) {
     int p = players_index();
     switch (kind) {
         case TOUR_GOAL_PRESS:
             android_tour_press((uint16_t) value);
             return;
+
+        case TOUR_GOAL_EXIT_PODIUM:
+            exit_podium();
+            return;
+
+#ifdef TOUR_ENABLE_TESTER_TOOLS
+        case TOUR_GOAL_PREVIEW_PODIUM:
+            preview_podium();
+            return;
+#endif
 
         case TOUR_GOAL_PLAYERS:
             // Touch-only Android plays single-player.
@@ -650,7 +703,7 @@ static void apply_goal(int kind, int value, int confirm) {
         }
 
         case TOUR_GOAL_COURSE: {
-            if (gMenuSelection != COURSE_SELECT_MENU || gModeSelection == GRAND_PRIX) return;
+            if (gMenuSelection != COURSE_SELECT_MENU || (gModeSelection == GRAND_PRIX && !gTourQuickRace)) return;
             if (value < 0 || value >= (int) GetCupSize()) return;
             if (gSubMenuSelection != SUB_MENU_MAP_SELECT_BATTLE_COURSE) gSubMenuSelection = SUB_MENU_MAP_SELECT_COURSE;
             if ((int) GetCupCursorPosition() != value) {
@@ -704,8 +757,24 @@ static void apply_goal(int kind, int value, int confirm) {
             practice_item_goal(value);
             return;
 
+        case TOUR_GOAL_QUICK_RACE:
+            if (gMenuSelection == MAIN_MENU && !is_screen_being_faded() && start_mode(GRAND_PRIX, value, 1)) {
+                gTourQuickRace = 1;
+                sQuickRaceEntered = 0;
+                func_8009E1C0();
+            }
+            return;
+
+        case TOUR_GOAL_QUICK_RETRY:
+            if (gTourQuickRace && gGamestate == RACING && gRaceState == RACE_FINISHED &&
+                !gIsInQuitToMenuTransition) {
+                func_802903B0();
+            }
+            return;
+
         case TOUR_GOAL_START: {
             if (gMenuSelection != MAIN_MENU) return;
+            gTourQuickRace = 0;
             int mode = value >> 4, sub = value & 15;
             if (mode == TIME_TRIALS && sub == 1) {
                 // Records: the stock Data screen, as Time Trials' Data entry opens it.
@@ -743,7 +812,7 @@ static void apply_goal(int kind, int value, int confirm) {
             // The stock course screen's OK: the cup (and course outside Grand
             // Prix) set, then the fade into the race.
             if (gMenuSelection != COURSE_SELECT_MENU) return;
-            int cup = value >> 4, course = (gModeSelection == GRAND_PRIX) ? TRACK_ONE : (value & 15);
+            int cup = value >> 4, course = (gModeSelection == GRAND_PRIX && !gTourQuickRace) ? TRACK_ONE : (value & 15);
             if (cup < 0 || cup >= android_tour_cup_count()) return;
             if ((int) GetCupIndex() != cup) android_tour_select_cup(cup);
             if (course < 0 || course >= (int) GetCupSize()) return;
@@ -785,7 +854,7 @@ static void apply_goal(int kind, int value, int confirm) {
 // at any other moment is ignored, never remembered for later.
 
 static int next_race_possible(void) {
-    return gGamestate == RACING && gModeSelection == GRAND_PRIX && !gTourPractice &&
+    return gGamestate == RACING && gModeSelection == GRAND_PRIX && !gTourPractice && !gTourQuickRace &&
            gRaceState >= RACE_CALCULATE_RANKS && !gIsInQuitToMenuTransition;
 }
 
@@ -840,7 +909,7 @@ static void walk_menus(void) {
     if (kind == TOUR_GOAL_NONE) return;
     // Next Race acts (or is ignored) in the frame it arrives: never held
     // behind a menu press or a screen fade, so nothing is ever left queued.
-    if (kind == TOUR_GOAL_NEXT_RACE) {
+    if (kind == TOUR_GOAL_NEXT_RACE || kind == TOUR_GOAL_EXIT_PODIUM) {
         apply_goal(kind, value, confirm);
         android_tour_goal_done();
         return;
@@ -873,8 +942,31 @@ void android_tour_apply_volumes(void) {
 }
 
 void android_tour_frame(void) {
+#ifdef TOUR_ENABLE_TESTER_TOOLS
+    if (sPodiumPreview) {
+        if (gGamestate == ENDING && gGotoMenu != 0xFFFF) {
+            // A preview must never launch the Special Cup credits path.
+            gMenuSelection = MAIN_MENU;
+            gGotoMenu = MAIN_MENU_FROM_QUIT;
+        } else if (gGamestate != ENDING) {
+            memcpy(gCharacterIdByGPOverallRank, sPreviousPodiumOrder, sizeof sPreviousPodiumOrder);
+            gPlayerCount = sPreviewOldPlayerCount;
+            gPlayerCountSelection1 = sPreviewOldPlayerCountSelection;
+            sPodiumPreview = 0;
+        }
+    }
+#endif
     TourFrame frame = { 0 };
     int screen = tour_screen();
+    if (gTourQuickRace) {
+        // The opening fade still reports Game Select for a few frames. Clear
+        // only after actually entering driver/course selection or the race.
+        if (screen == TOUR_SCREEN_DRIVER || screen == TOUR_SCREEN_COURSE || gGamestate == RACING) {
+            sQuickRaceEntered = 1;
+        }
+        if (sQuickRaceEntered && gGamestate != RACING &&
+            (screen == TOUR_SCREEN_MODE || screen == TOUR_SCREEN_TITLE)) gTourQuickRace = 0;
+    }
     s32 first = D_800F0B50[gModeSelection];
     s32 last = D_800F0B54[gModeSelection];
     MenuItem* pause = (screen == TOUR_SCREEN_PAUSED) ? find_menu_items(PAUSE_MENU_ITEM) : NULL;

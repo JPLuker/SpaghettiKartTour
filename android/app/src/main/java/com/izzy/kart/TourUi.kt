@@ -32,7 +32,7 @@ internal class TourUi(context: Context, private val host: Host) {
         fun openSettings()
         fun manualDrift(held: Boolean)
         fun swipeDrift()
-        fun reverse(held: Boolean) {}
+        fun pedal(held: Boolean, wantsReverse: Boolean = false) {}
         /** Rocket start: held during the countdown, the accelerator; nothing after GO. */
         fun rev(held: Boolean) {}
         fun openAchievements() {}
@@ -77,7 +77,7 @@ internal class TourUi(context: Context, private val host: Host) {
     private val pauseButton = HudPauseButton(context)
     private val driftButton = HudControlView(context, HudControlView.Icon.DRIFT, "DRIFT")
     private val driftZone = DriftZone(context) { host.swipeDrift() }
-    private val reverseButton = HudControlView(context, HudControlView.Icon.REVERSE, "REVERSE")
+    private val reverseButton = HudControlView(context, HudControlView.Icon.REVERSE, "BRAKE")
     /**
      * The held item, at the right safe edge just above Drift: the game draws
      * its own item window inside it, and a gesture starting in it uses the
@@ -119,8 +119,6 @@ internal class TourUi(context: Context, private val host: Host) {
     // Intro banner timing: shown while the race loads, gone before the countdown.
     private var bannerRace = false
     private var stagingAt = 0L
-    // Reverse appears when the kart is (nearly) stopped and stays while held.
-    private var reverseHeld = false
 
     fun attach(surface: GestureSurface) {
         this.surface = surface
@@ -136,8 +134,12 @@ internal class TourUi(context: Context, private val host: Host) {
         // area to Drift's left with a clear gap, so a thumb aimed at one can't
         // start another.
         reverseButton.onHold = { held ->
-            reverseHeld = held
-            host.reverse(held)
+            host.pedal(held)
+            coach.pedalGesture(held, wantsReverse = false)
+        }
+        reverseButton.onQuickRepeat = {
+            host.pedal(true, wantsReverse = true)
+            coach.pedalGesture(true, wantsReverse = true)
         }
         root.addView(reverseButton, FrameLayout.LayoutParams(dp(REVERSE_W), dp(REVERSE_H), Gravity.BOTTOM or Gravity.RIGHT))
         root.addView(driftButton, FrameLayout.LayoutParams(dp(DRIFT), dp(DRIFT), Gravity.BOTTOM or Gravity.RIGHT))
@@ -153,7 +155,12 @@ internal class TourUi(context: Context, private val host: Host) {
         genericLayer.addView(genericBack, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
         // Results: one obvious way on, and Time Trials' end menu as direct taps.
         resultsNext.setOnClickListener {
-            if (state.mode == S.GRAND_PRIX) {
+            if (state.quickRace) {
+                if (state.resultsPhase != S.RESULTS_READY || nextTappedAt != 0L) return@setOnClickListener
+                nextTappedAt = SystemClock.uptimeMillis()
+                host.goal(S.GOAL_QUICK_RETRY, 0)
+                resultsNext.visibility = View.GONE
+            } else if (state.mode == S.GRAND_PRIX) {
                 // Only ever shown when the game's results wait for the player
                 // (RESULTS_READY), so this one tap moves on at once (TourMenu.c,
                 // next_race_tap). Nothing is queued or repeated.
@@ -292,6 +299,7 @@ internal class TourUi(context: Context, private val host: Host) {
 
     /** The Reverse control's state and place (for tests). */
     internal val reverseShown get() = reverseButton.visibility == View.VISIBLE
+    internal val reverseCaption get() = reverseButton.caption
     internal fun reverseBounds(): Rect = Rect().also { reverseButton.getHitRect(it) }
     internal fun driftButtonBounds(): Rect = Rect().also { driftButton.getHitRect(it) }
     internal fun itemBoxBounds(): Rect = Rect().also { itemBox.getHitRect(it) }
@@ -316,7 +324,6 @@ internal class TourUi(context: Context, private val host: Host) {
         reverseButton.release()
         driftButton.release()
         itemBox.cancel()
-        reverseHeld = false
     }
 
     /** Practice Drive's prompts, fed every refresh with the live steering value. */
@@ -326,7 +333,9 @@ internal class TourUi(context: Context, private val host: Host) {
             host.driftButton -> "Hold DRIFT while you turn; let go to stop."
             else -> "Swipe down in the lit area while you turn. It lets go when you straighten out."
         }
+        coach.revCenter(revButton.left + revButton.width / 2f, revButton.top + revButton.height / 2f)
         coach.driftCenter(driftButton.left + driftButton.width / 2f, driftButton.top + driftButton.height / 2f)
+        coach.brakeCenter(reverseButton.left + reverseButton.width / 2f, reverseButton.top + reverseButton.height / 2f)
         coach.itemCenter(itemBox.left + itemBox.width / 2f, itemBox.top + itemBox.height / 2f, itemBox.height.toFloat())
         coach.update(next, steer, host.driftButton || host.driftSwipe, label)
         // Practice reveals where the swipe starts, and lights it when the drift registers.
@@ -343,13 +352,13 @@ internal class TourUi(context: Context, private val host: Host) {
     fun announce(unlocks: List<Achievement>) = unlockToast.queue(unlocks)
 
     /** Called on the UI thread every refresh with the game's latest snapshot. */
-    fun update(reported: TourState, driving: Boolean) {
+    fun update(reported: TourState, driving: Boolean, holdStartup: Boolean = false) {
         // Until the game has shown its first menu (the title), it is still
         // starting: hold the branded intro screen, never a black screen with
         // a lone Back over whatever the engine has (not) drawn yet.
         if (reported.screen != S.OTHER && reported.screen != S.INTRO) startedUp = true
-        val next = if (!startedUp && reported.screen == S.OTHER) STARTING else reported
-        menus.loading = !startedUp
+        val next = if (holdStartup || (!startedUp && reported.screen == S.OTHER)) STARTING else reported
+        menus.loading = holdStartup || !startedUp
         val screen = next.screen
         val race = screen == S.RACE
         state = next
@@ -365,7 +374,7 @@ internal class TourUi(context: Context, private val host: Host) {
         // Practice Drive on its way in: the menus' loading cover holds the whole screen.
         val practiceLoading = next.practiceLoading && !race
         surface.visibility = visible(!practiceLoading &&
-            (driving || screen == S.OTHER || (screen == S.RESULTS && options == 0 && !grandPrixResults)))
+            (driving || screen == S.OTHER || screen == S.PODIUM || (screen == S.RESULTS && options == 0 && !grandPrixResults)))
         pauseButton.visibility = visible(race)
         // The course intro (Grand Prix) has the top of the screen
         // until the first countdown light: LAP and TIME wait; Pause stays.
@@ -393,12 +402,12 @@ internal class TourUi(context: Context, private val host: Host) {
         itemBox.visibility = visible(driving && itemsOpen && (usable || next.itemRolling))
         itemBox.armed = driving && usable
         itemBox.count = if (driving && usable) next.itemCount else 0
-        genericLayer.visibility = visible(!practiceLoading && (screen == S.OTHER || screen == S.RESULTS && !finishing))
+        genericLayer.visibility = visible(!practiceLoading && (screen == S.OTHER || screen == S.PODIUM || screen == S.RESULTS && !finishing))
         updateResults(next, screen, grandPrixResults, phase, options)
         resultsShare.visibility = visible(screen == S.RESULTS && host.raceDiagnostics)
         // On Grand Prix results, Back ends the cup: it says so, and asks first.
         // A lost race has its own QUIT CUP button instead.
-        val backLabel = if (grandPrixResults) "Quit Cup" else "Back"
+        val backLabel = if (grandPrixResults && !next.quickRace) "Quit Cup" else "Back"
         if (genericBack.text != backLabel) genericBack.text = backLabel
         genericBack.visibility = visible(!lost)
 
@@ -428,9 +437,7 @@ internal class TourUi(context: Context, private val host: Host) {
         // still waiting on the same results (the tap never reached it).
         if (!ready || SystemClock.uptimeMillis() - nextTappedAt > NEXT_REOFFER_MS) nextTappedAt = 0L
 
-        // One opaque placement screen from the finish through the standings.
-        // The stock scoreboard still runs underneath, but its transitions
-        // must never show through, and Next Race stays behind its ready gate.
+        // Keep one transparent results overlay above the native finish camera.
         val showResults = grandPrixResults && phase in S.RESULTS_FINISHING..S.RESULTS_LOST
         if (!grandPrixResults && resultsNamed) {
             resultsNamed = false
@@ -450,7 +457,11 @@ internal class TourUi(context: Context, private val host: Host) {
 
         resultsNext.visibility = visible(
             if (grandPrixResults) ready && nextTappedAt == 0L else screen == S.RESULTS && options == 0)
-        resultsNext.label = if (next.mode == S.GRAND_PRIX && next.cupRace < 3) "NEXT RACE" else "CONTINUE"
+        resultsNext.label = when {
+            next.quickRace -> "RETRY"
+            next.mode == S.GRAND_PRIX && next.cupRace < 3 -> "NEXT RACE"
+            else -> "CONTINUE"
+        }
         resultsNext.sub = null
         resultsNext.style = UiKit.Style.PRIMARY
         resultsNext.isEnabled = true
@@ -472,6 +483,7 @@ internal class TourUi(context: Context, private val host: Host) {
             banner.title = if (next.practice) "Practice Drive" else CourseNames.display(names.getOrElse(0) { "" })
             banner.subtitle = when {
                 next.practice -> "Time Trials · nothing counts"
+                next.quickRace -> "Quick Race"
                 next.mode == S.GRAND_PRIX -> names.getOrElse(1) { "" }
                 next.mode == S.TIME_TRIALS -> "Time Trials"
                 else -> ""
@@ -501,10 +513,14 @@ internal class TourUi(context: Context, private val host: Host) {
     }
 
     private fun updateReverse(driving: Boolean) {
-        if (!driving && reverseHeld) releaseHeld()
+        if (!driving || !state.started) reverseButton.release()
         reverseButton.visibility = visible(driving)
         // Shown from the grid so the thumb learns where it is; dimmed until GO, when it starts to act.
         reverseButton.dimmed = !state.started
+        val label = if (driving && state.started && state.backingUp) "Reverse" else "Brake"
+        reverseButton.caption = label.uppercase()
+        val description = if (label == "Brake") "Brake. Double-tap and hold to reverse." else "Reverse"
+        if (reverseButton.contentDescription != description) reverseButton.contentDescription = description
     }
 
     private fun visible(show: Boolean) = if (show) View.VISIBLE else View.GONE
@@ -564,7 +580,9 @@ internal class TourUi(context: Context, private val host: Host) {
     fun back() {
         val s = state
         when {
+            s.screen == S.PODIUM -> host.goal(S.GOAL_EXIT_PODIUM, 0)
             s.screen != S.RESULTS -> host.press(S.B)
+            s.quickRace -> host.goal(S.GOAL_QUIT, 0)
             // A lost Grand Prix race: Back is QUIT CUP, which asks first.
             s.mode == S.GRAND_PRIX && !s.practice && s.resultsPhase == S.RESULTS_LOST -> confirmLostQuit()
             s.resultOptions and (1 shl S.RESULT_QUIT) != 0 -> host.goal(S.GOAL_RESULT_OPTION, S.RESULT_QUIT)

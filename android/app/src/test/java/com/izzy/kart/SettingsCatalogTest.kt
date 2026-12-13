@@ -66,6 +66,21 @@ class SettingsCatalogTest {
         assertTrue(GameSettings.deferred.any { it.key == "gShellsShootStraight" })
     }
 
+    @Test fun modernIsDefaultAndClassicHidesTheIndependentCpuLevel() {
+        val style = options.single { it.key == "gTourCpuRules" }
+        val level = options.single { it.key == "gTourCpuLevel" }
+        assertEquals(0f, style.default)
+        assertEquals(1f, level.default)
+        assertEquals(GameSettings.NEXT_RACE, style.note)
+        assertEquals(GameSettings.NEXT_RACE, level.note)
+        fun values(rules: Float) = object : GameSettings.Values {
+            override fun get(option: GameSettings.Option) = get(option.key)
+            override fun get(key: String) = if (key == style.key) rules else level.default
+        }
+        assertEquals(true, level.shownIf?.invoke(values(0f)))
+        assertEquals(false, level.shownIf?.invoke(values(1f)))
+    }
+
     @Test fun entriesAreUniqueAndInRange() {
         assertEquals(options.size, options.map { it.key }.toSet().size)
         for (option in options) {

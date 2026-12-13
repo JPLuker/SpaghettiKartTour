@@ -140,7 +140,7 @@ int android_tour_poll(const TourFrame* frame, uint16_t* buttons, int8_t* x, int8
         namedCup = frame->snapshot[TOUR_SLOT_CUP];
     }
     int chosen = tourPad.poll(frame->racing && !portMenuVisible, frame->started, frame->pauseReady && !portMenuVisible,
-                              *buttons, *x, *y);
+                              *buttons, *x, *y, frame->snapshot[TOUR_SLOT_SPEED]);
     if (inputTrace && frame->racing) {
         // Settings > Advanced > Developer > Log race input: one logcat line per
         // change in what the game receives, plus whether the game reports a drift
@@ -222,9 +222,9 @@ JNIEXPORT jboolean JNICALL Java_com_izzy_kart_MainActivity_isTourRace(JNIEnv*, j
 
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_updateTour(JNIEnv*, jobject, jboolean enabled,
                                                                   jint steer, jboolean drift, jint item,
-                                                                  jboolean reverse, jboolean rev) {
+                                                                  jboolean pedal, jboolean rev, jboolean wantsReverse) {
     std::lock_guard lock(tourMutex);
-    tourPad.update(enabled, steer, drift, item, reverse, rev);
+    tourPad.update(enabled, steer, drift, item, pedal, rev, wantsReverse);
 }
 
 JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_backgroundPause(JNIEnv*, jobject) {

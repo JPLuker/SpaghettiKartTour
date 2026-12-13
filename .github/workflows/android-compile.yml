@@ -129,19 +129,21 @@ jobs:
         "$RUNNER_TEMP/tour-next-race-test"
         gcc -std=c11 -Wall android/tests/tour_minimap_test.c -o "$RUNNER_TEMP/tour-minimap-test"
         "$RUNNER_TEMP/tour-minimap-test"
+        bash android/tests/check_cup_trophies.sh
+        python3 android/tests/tour_cpu_visibility_test.py
         # The game's own results and ranking code, copied out of the sources
         # verbatim, run against simulated Grands Prix (no ROM data needed).
         grep -q 'case TOUR_GOAL_NEXT_RACE:' src/port/android/TourMenu.c
         grep -Pzq 'case TOUR_GOAL_NEXT_RACE:\n\s*next_race_tap\(\);' src/port/android/TourMenu.c
         python3 android/tests/extract_c_function.py "$RUNNER_TEMP/next_race_engine.inc" \
-          src/menu_items.c func_800AC458 -- src/port/android/TourMenu.c next_race_possible next_race_tap next_race_step
+          src/menu_items.c func_800A3A10 func_800A9208 func_800AC324 func_800AC458 -- src/port/android/TourMenu.c next_race_possible next_race_tap next_race_step
         gcc -std=gnu11 -Wall -Wno-unused-function -I"$RUNNER_TEMP" android/tests/tour_next_race_engine_test.c \
           -o "$RUNNER_TEMP/tour-next-race-engine-test"
         "$RUNNER_TEMP/tour-next-race-engine-test"
         python3 android/tests/extract_c_function.py "$RUNNER_TEMP/gp_place_engine.inc" \
           src/code_80005FD0.c set_places update_player_rankings func_80009258 update_player_completion \
           -- src/racing/race_logic.c func_8028EEF0 func_8028E298 func_8028EF28 update_race_position_data \
-          -- src/menu_items.c func_800AC458
+          -- src/menu_items.c func_800A3A10 func_800AC458
         # The HUD's own copy of the rank, refreshed on every 16th frame, and the
         # opt-in race log's place check (TourPlaceCheck.h) fed from both.
         grep -qF 'D_80165590 = temp_t7 & 0xF;' src/code_80057C60.c

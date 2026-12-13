@@ -2,18 +2,17 @@ package com.izzy.kart
 
 /**
  * The two things the game may ask on its own after setup, and when: the
- * one-time tutorial offer, and a tester update the quiet startup check found.
+ * one-time race onboarding, and a tester update the quiet startup check found.
  * Only decisions live here (StartupPromptsTest); MainActivity runs the check
  * on a worker thread and shows the dialogs.
  *
  * Both wait for a calm moment: setup and course art over, the app in front,
- * on the title or Game Select, no race, no other dialog up. Neither blocks
- * anything: nothing is waited on, and saying no costs nothing.
+ * on the title or Game Select, no race, no other dialog up. New players see
+ * the loading cover until onboarding; returning players are not held.
  *
- * Tutorial: offered once per install, the first time Game Select is reached
- * after setup (where Practice Drive, the tutorial, lives: starting it from
- * there is the same tested path as its button). Start tutorial or Not now,
- * it isn't offered again; Practice Drive stays in Game Select.
+ * Onboarding: opens on the first stable Game Select after setup, until the
+ * player completes it or backs out. Keep the old tutorialOffered key so
+ * upgrades don't re-onboard existing players. Practice Drive stays in Game Select.
  *
  * Tester updates: in a tester build (feed configured) with a saved token
  * only; otherwise nothing is sent, as before. At most one check per
@@ -37,10 +36,14 @@ internal class StartupPrompts(private val store: Store) {
 
     // ---- Tutorial ----------------------------------------------------------
 
-    fun tutorialDue(moment: Moment) = moment.calm && moment.screen == TourState.MODE_MENU &&
-        !store.getBoolean(TUTORIAL_OFFERED)
+    fun tutorialPending() = !store.getBoolean(TUTORIAL_OFFERED)
 
-    /** Shown: whatever the answer, it isn't offered again. */
+    /** The title advances under the first-run cover, without requiring a stray tap. */
+    fun advanceToTutorial(moment: Moment) = moment.calm && moment.screen == TourState.TITLE && tutorialPending()
+
+    fun tutorialDue(moment: Moment) = moment.calm && moment.screen == TourState.MODE_MENU && tutorialPending()
+
+    /** Completed or declined: it isn't offered again. */
     fun tutorialOffered() = store.putBoolean(TUTORIAL_OFFERED, true)
 
     // ---- Tester updates ----------------------------------------------------

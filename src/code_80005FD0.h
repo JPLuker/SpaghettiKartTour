@@ -114,6 +114,7 @@ s32 is_path_point_in_range(u16, u16, u16, u16, u16);
 void func_80007D04(s32, Player*);
 void func_80007FA4(s32, Player*, f32);
 
+bool tour_uses_managed_gp_difficulty(void);
 void regulate_cpu_speed(s32, f32, Player*);
 bool func_800088D8(s32, s16, s16);
 void set_current_path(s32);

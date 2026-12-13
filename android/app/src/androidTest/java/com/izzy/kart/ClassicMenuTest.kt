@@ -56,6 +56,43 @@ class ClassicMenuTest {
         bitmap.recycle()
     }
 
+    @Test fun firstLaunchCoverHidesBothTitleAndGameSelectUntilOnboardingHandsOff() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val ui = TourUi(context, host)
+            ui.attach(GestureSurface(context, TourGesture(), { false }, {}, {}))
+            val menu = (0 until ui.root.childCount).map(ui.root::getChildAt)
+                .filterIsInstance<ClassicMenuView>().single()
+            for ((width, height) in listOf(1080 to 2400, 2400 to 1080)) {
+                for (screen in listOf(S.OTHER, S.INTRO, S.TITLE, S.MODE_MENU)) {
+                    ui.update(state(TourState.SCREEN to screen), false, holdStartup = true)
+                    layout(menu, width, height)
+                    assertTrue("Only a noninteractive loading cover at screen $screen", menu.hitTargets().isEmpty())
+                    tap(menu, width / 2f, height / 2f)
+                    assertTrue(goals.isEmpty())
+                }
+                ui.update(state(TourState.SCREEN to S.TITLE), false)
+                layout(menu, width, height)
+                assertTrue("Returning players still see Tap to Start", menu.hitTargets().isNotEmpty())
+            }
+        }
+    }
+
+    @Test fun podiumBackRoutesToNativeCeremonyExit() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val ui = TourUi(context, host)
+            ui.attach(GestureSurface(context, TourGesture(), { false }, {}, {}))
+            ui.update(state(TourState.SCREEN to S.PODIUM), false)
+            ui.back()
+            assertEquals(listOf(Triple(S.GOAL_EXIT_PODIUM, 0, false)), goals)
+            goals.clear()
+            ui.update(state(TourState.SCREEN to S.OTHER), false)
+            ui.back()
+            assertEquals(listOf(Triple(S.GOAL_PRESS, S.B, false)), goals)
+        }
+    }
+
     @Test fun tappingANonAdjacentDriverSelectsOnlyThatDriverOnce() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -81,15 +118,17 @@ class ClassicMenuTest {
                 TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
                 emptyArray(), emptyArray(), Rect())
             layout(view, 1080, 2400)
-            // No legacy L Option / R Data entries: Back, the two modes, Practice Drive, then
-            // Achievements and Settings in their own labelled row under it.
-            assertEquals(6, view.hitTargets().size)
+            // No legacy L Option / R Data entries. Multiplayer is visual only:
+            // Back, two modes, Practice Drive, Quick Race, Achievements, Settings.
+            assertEquals(7, view.hitTargets().size)
             val practice = view.hitTargets()[3]
             assertTrue("Practice Drive sits under Time Trials", practice.top > view.hitTargets()[2].top)
-            val achievements = view.hitTargets()[4]
-            val settings = view.hitTargets()[5]
-            assertTrue("Achievements and Settings sit under Practice Drive",
-                achievements.top > practice.bottom && settings.top > practice.bottom)
+            val quickRace = view.hitTargets()[4]
+            assertTrue("Quick Race sits under Practice Drive", quickRace.top > practice.bottom)
+            val achievements = view.hitTargets()[5]
+            val settings = view.hitTargets()[6]
+            assertTrue("Achievements and Settings sit under Quick Race",
+                achievements.top > quickRace.bottom && settings.top > quickRace.bottom)
             assertEquals("one row", achievements.top, settings.top, 1f)
             assertTrue(achievements.right < settings.left)
             tap(view, practice.centerX(), practice.centerY())
@@ -137,41 +176,57 @@ class ClassicMenuTest {
         }
     }
 
-    /**
-     * 1103 brief: Quick Race and Multiplayer appear in Game Select as clearly
-     * labelled Coming Soon placeholders, with one Multiplayer entry (Local and
-     * Online belong in its future submenu). Nothing about them can be started.
-     */
-    @Test fun gameSelectShowsComingSoonQuickRaceAndOneMultiplayer() {
+    @Test fun quickRaceSelectsClassAndOneCourseWhileMultiplayerStaysComingSoon() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             for ((width, height) in listOf(1080 to 2400, 2400 to 1080)) {
                 goals.clear()
                 val view = ClassicMenuView(context, host)
-                view.show(state(TourState.SCREEN to S.MODE_MENU, TourState.STEP to S.MAIN_PLAYERS,
-                    TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
-                    emptyArray(), emptyArray(), Rect())
+                val menu = state(TourState.SCREEN to S.MODE_MENU, TourState.STEP to S.MAIN_PLAYERS,
+                    TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX,
+                    (TourState.MODE_ID0 + 1) to S.TIME_TRIALS)
+                view.show(menu, emptyArray(), emptyArray(), Rect())
                 layout(view, width, height)
-                val labels = view.drawnButtons.map { it.first }
-                assertEquals(listOf("QUICK RACE", "MULTIPLAYER"), view.comingSoonTags)
-                assertEquals("one Multiplayer entry", 1, labels.count { it == "MULTIPLAYER" })
-                assertTrue("no top-level Local or Online: $labels",
-                    labels.none { it.contains("LOCAL") || it.contains("ONLINE") })
-                // Playable modes still first, placeholders after them.
+                val labels = view.drawnButtons.map { it.label }
+                val styles = view.drawnButtons.associate { it.label to it.style }
+                assertEquals(UiKit.Style.PRIMARY, styles["GRAND PRIX"])
+                assertEquals(UiKit.Style.LIGHT, styles["TIME TRIALS"])
+                assertEquals(UiKit.Style.GLASS, styles["PRACTICE DRIVE"])
+                assertEquals(UiKit.Style.GLASS, styles["QUICK RACE"])
+                assertEquals(UiKit.Style.DISABLED, styles["MULTIPLAYER"])
+                assertEquals(listOf("MULTIPLAYER"), view.comingSoonTags)
                 assertEquals(listOf("GRAND PRIX", "TIME TRIALS", "PRACTICE DRIVE", "QUICK RACE", "MULTIPLAYER",
                     "ACHIEVEMENTS", "SETTINGS"), labels)
-                // Back, Grand Prix, Time Trials, Practice Drive, Achievements, Settings: placeholders take no taps.
-                assertEquals(6, view.hitTargets().size)
+                assertEquals(7, view.hitTargets().size)
                 view.hitTargets().forEach {
                     assertTrue("on screen: $it", it.left >= 0 && it.top >= 0 && it.right <= width && it.bottom <= height)
                 }
-                // Tapping where they are drawn does nothing.
-                val practice = view.hitTargets()[3]
-                val settingsRow = view.hitTargets()[4]
-                val between = (practice.bottom + settingsRow.top) / 2
-                tap(view, width * 0.3f, between)
-                tap(view, width * 0.2f, between)
-                assertEquals(emptyList<Triple<Int, Int, Boolean>>(), goals)
+                val quick = view.hitTargets()[4]
+                tap(view, quick.centerX(), quick.centerY())
+                layout(view, width, height)
+                assertTrue("150cc offered", view.drawnButtons.any { it.label == "150CC" })
+                val cc150 = view.hitTargets().last()
+                tap(view, cc150.centerX(), cc150.centerY())
+                assertEquals(listOf(Triple(S.GOAL_QUICK_RACE, 2, false)), goals)
+
+                goals.clear()
+                val cups = arrayOf("Mushroom Cup")
+                val courses = arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert")
+                fun showCourse(index: Int) {
+                    view.show(state(TourState.SCREEN to S.COURSE_MENU, TourState.STEP to S.COURSE_LIST,
+                        TourState.MODE to S.GRAND_PRIX, TourState.QUICK_RACE to 1, TourState.CUP_COUNT to 1,
+                        TourState.COURSE_COUNT to courses.size, TourState.COURSE to index), cups, courses, Rect())
+                    layout(view, width, height)
+                }
+                showCourse(0)
+                val desert = view.hitTargets().dropLast(1).last()
+                tap(view, desert.centerX(), desert.centerY())
+                assertEquals(listOf(Triple(S.GOAL_COURSE, 3, false)), goals)
+                showCourse(3)
+                val start = view.hitTargets().last()
+                assertTrue(view.drawnButtons.any { it.label == "START" })
+                tap(view, start.centerX(), start.centerY())
+                assertEquals(listOf(Triple(S.GOAL_COURSE, 3, false), Triple(S.GOAL_COURSE_START, 3, false)), goals)
             }
         }
     }
@@ -186,17 +241,17 @@ class ClassicMenuTest {
                     view.show(state(TourState.SCREEN to S.DRIVER, TourState.STEP to S.DRIVER_GRID,
                         TourState.GRID_CURSOR to driver), emptyArray(), emptyArray(), Rect())
                     layout(view, width, height)
-                    val go = view.drawnButtons.single { it.first == "GO" }
-                    assertEquals("GO has no subtitle", null, go.second)
-                    val words = view.drawnButtons.joinToString(" ") { "${it.first} ${it.second}" }.lowercase()
+                    val go = view.drawnButtons.single { it.label == "GO" }
+                    assertEquals("GO has no subtitle", null, go.subtitle)
+                    val words = view.drawnButtons.joinToString(" ") { "${it.label} ${it.subtitle}" }.lowercase()
                     assertTrue("no weight class: $words", listOf("weight", "light", "medium", "middle", "heavy").none { it in words })
                 }
                 view.show(state(TourState.SCREEN to S.COURSE_MENU, TourState.STEP to S.COURSE_CUP, TourState.MODE to S.GRAND_PRIX,
                     TourState.CUP_COUNT to 4), arrayOf("Mushroom Cup", "Flower Cup", "Star Cup", "Special Cup"),
                     arrayOf("Luigi Raceway", "Moo Moo Farm", "Koopa Troopa Beach", "Kalimari Desert"), Rect())
                 layout(view, width, height)
-                val start = view.drawnButtons.single { it.first == "START CUP" }
-                assertEquals("Start Cup has no subtitle", null, start.second)
+                val start = view.drawnButtons.single { it.label == "START CUP" }
+                assertEquals("Start Cup has no subtitle", null, start.subtitle)
             }
         }
     }
@@ -297,6 +352,57 @@ class ClassicMenuTest {
         }
     }
 
+    @Test fun marioRacewayCloudReadsStockI4NibblesFromItsIa8Container() {
+        val data = ByteArray(80 + 4096)
+        java.nio.ByteBuffer.wrap(data).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply {
+            putInt(64, 8); putInt(68, 32); putInt(72, 128); putInt(76, 4096)
+        }
+        data[80 + 3 * 1024 + 5 * 32 + 10] = 0xf8.toByte()
+        assertNull(MenuArt.decodeRacewayCloud(data, 0))
+        assertNull(MenuArt.decodeRacewayCloud(data.copyOf(100), 3))
+        val cloud = checkNotNull(MenuArt.decodeRacewayCloud(data, 3))
+        assertEquals(4, cloud.width)
+        assertEquals(3, cloud.height)
+        assertEquals(255, android.graphics.Color.alpha(cloud.getPixel(1, 1)))
+        assertEquals(136, android.graphics.Color.alpha(cloud.getPixel(2, 1)))
+        cloud.recycle()
+    }
+
+    @Test fun shippedTitleUsesOneWayCloudsAndLowerStartPrompt() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            for ((w, h) in listOf(540 to 1200, 1200 to 540)) {
+                var time = 100L
+                val view = ClassicMenuView(context, host, now = { time }, titleMotionEnabled = { true })
+                view.show(state(TourState.SCREEN to S.TITLE), emptyArray(), emptyArray(), Rect())
+                layout(view, w, h)
+                val start = checkNotNull(view.shownSkyOffsets)
+                assertTrue(!view.shownTitlePicture)
+                val prompt = checkNotNull(view.shownStartPrompt)
+                assertTrue(prompt.centerY() in h * .74f..h * .82f)
+                assertTrue(kotlin.math.abs(prompt.centerX() - w * .5f) < 2f)
+                assertTrue(checkNotNull(view.shownTitleGroup).top < h * .37f)
+                time += 1_000L
+                layout(view, w, h)
+                val moved = checkNotNull(view.shownSkyOffsets)
+                assertTrue("both layers move right", moved.first > start.first && moved.second > start.second)
+                time += 1_000L
+                layout(view, w, h)
+                val later = checkNotNull(view.shownSkyOffsets)
+                assertTrue(later.first > moved.first && later.second > moved.second)
+                time += 10_000L
+                layout(view, w, h)
+                assertEquals("same phase after a complete loop", start, view.shownSkyOffsets)
+                val reduced = ClassicMenuView(context, host, now = { time }, titleMotionEnabled = { false })
+                reduced.show(state(TourState.SCREEN to S.TITLE), emptyArray(), emptyArray(), Rect())
+                layout(reduced, w, h)
+                time += 2_500L
+                layout(reduced, w, h)
+                assertEquals("reduced motion keeps the title still", start, reduced.shownSkyOffsets)
+            }
+        }
+    }
+
     /** The chosen picture: edge to edge in landscape; in portrait the whole width (no racer cut), colours extended. */
     @Test fun titlePictureIsCroppedForEachOrientation() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -320,6 +426,30 @@ class ClassicMenuTest {
             assertTrue("sky blue above: ${Integer.toHexString(above)}",
                 android.graphics.Color.blue(above) > android.graphics.Color.red(above) + 40)
             bitmap.recycle()
+        }
+    }
+
+    @Test fun alphaVersionSitsInsideTheBottomRightSafeArea() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            val shouldShow = BuildConfig.PUBLIC_ALPHA || BuildConfig.TESTER_FEED_URL.isNotBlank()
+            for ((w, h) in listOf(1080 to 2400, 2400 to 1080)) {
+                val view = ClassicMenuView(context, host, titleOverride = { null })
+                val insets = Rect(100, 80, 120, 90)
+                view.show(state(TourState.SCREEN to S.TITLE), emptyArray(), emptyArray(), insets)
+                layout(view, w, h)
+                if (!shouldShow) {
+                    assertNull(view.shownAlphaBadge)
+                } else {
+                    assertEquals("ALPHA · ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", view.alphaVersionLabel)
+                    val badge = checkNotNull(view.shownAlphaBadge)
+                    assertTrue(badge.left > w / 2)
+                    assertTrue(badge.right < w - insets.right)
+                    assertTrue(badge.bottom < h - insets.bottom && badge.top > (h - insets.bottom) * .9f)
+                    assertTrue(!RectF.intersects(badge, checkNotNull(view.shownTitleGroup)))
+                    assertTrue(view.contentDescription.toString().contains(view.alphaVersionLabel!!))
+                }
+            }
         }
     }
 
@@ -484,6 +614,10 @@ class ClassicMenuTest {
                 frame(*mushroom, started = false)                    // "Your kart goes on its own at GO"
                 assertEquals(PracticeCoach.Step.READY, ui.coachStep)
                 assertFalse("no item box on the opening panel", ui.itemBoxShown)
+                frame(*mushroom, TourState.RACE_STATE to S.RACE_STAGING, TourState.LIGHTS to 1, started = false)
+                assertEquals("REV lesson starts with the countdown lights", PracticeCoach.Step.REV, ui.coachStep)
+                assertTrue("REV control is visible during its lesson", ui.revShown)
+                assertFalse("no item box during the boost lesson", ui.itemBoxShown)
                 frame(*mushroom)                                     // GO: steering lesson
                 assertEquals(PracticeCoach.Step.STEER, ui.coachStep)
                 frame(*mushroom, steer = -80); frame(*mushroom, steer = 80)
@@ -495,6 +629,34 @@ class ClassicMenuTest {
                     goals.contains(Triple(S.GOAL_PRACTICE_ITEM, S.ITEM_GREEN_SHELL, false)))
                 frame(TourState.HELD_ITEM to S.ITEM_GREEN_SHELL, TourState.USABLE_ITEM to S.ITEM_GREEN_SHELL)
                 assertTrue("the lesson's green shell shows in the item box", ui.itemBoxShown)
+                ui.itemGesture(1)
+                frame()
+                assertEquals(PracticeCoach.Step.BACK, ui.coachStep)
+                frame(TourState.HELD_ITEM to S.ITEM_GREEN_SHELL, TourState.USABLE_ITEM to S.ITEM_GREEN_SHELL)
+                ui.itemGesture(-1)
+                frame()
+                assertEquals(PracticeCoach.Step.BRAKE, ui.coachStep)
+                ui.root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+                ui.root.layout(0, 0, w, h)
+                val r = ui.reverseBounds()
+                fun press(at: Long, action: Int, delta: Long = 0) {
+                    val event = MotionEvent.obtain(at, at + delta, action,
+                        r.exactCenterX(), r.exactCenterY(), 0)
+                    ui.root.dispatchTouchEvent(event)
+                    event.recycle()
+                }
+                press(100, MotionEvent.ACTION_DOWN)
+                press(100, MotionEvent.ACTION_UP, 50)
+                frame()
+                assertEquals("first press teaches braking", PracticeCoach.Step.REVERSE, ui.coachStep)
+                press(220, MotionEvent.ACTION_DOWN)
+                frame(TourState.SPEED to 25)
+                assertEquals("waits for actual reverse", PracticeCoach.Step.REVERSE, ui.coachStep)
+                frame(TourState.SPEED to 0, TourState.BACKING_UP to 1)
+                assertEquals(PracticeCoach.Step.DONE, ui.coachStep)
+                press(220, MotionEvent.ACTION_UP, 400)
+
             }
         }
     }
