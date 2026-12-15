@@ -22,7 +22,7 @@ For 1106, the Gameplay rows below describe the earlier catalogue. See [Android r
 
 | Old menu | Old entry | New place |
 |---|---|---|
-| (Android) | Steering sensitivity, Hold Drift button, Swipe down to drift | Controls (Practice Drive is on Game Select) |
+| (Android) | Steering sensitivity, Drift style (Classic default, or Tour), Hold Drift button, Swipe down to drift (Classic only) | Controls (Practice Drive is on Game Select) |
 | (Android) | Screen orientation, Road guide | Display |
 | Settings › Audio | Master, Main Music, Sound Effects, Environment volume | Audio (music/effects/environment volumes apply immediately) |
 | Game's Options screen | Sound mode (save file) | Audio › Sound mode |

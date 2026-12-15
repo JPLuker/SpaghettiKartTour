@@ -140,6 +140,20 @@ jobs:
         gcc -std=gnu11 -Wall -Wno-unused-function -I"$RUNNER_TEMP" android/tests/tour_next_race_engine_test.c \
           -o "$RUNNER_TEMP/tour-next-race-engine-test"
         "$RUNNER_TEMP/tour-next-race-engine-test"
+        # Quick Race results: Race Again (stock Retry) and Change Track (stock
+        # Course Change, which ends on course select), each once, only on results.
+        grep -Pzq 'case TOUR_GOAL_QUICK_RETRY:\n\s*if \(quick_race_results_open\(\)\) func_802903B0\(\);' src/port/android/TourMenu.c
+        grep -Pzq 'case TOUR_GOAL_QUICK_COURSE:\n(\s*//[^\n]*\n)*\s*if \(quick_race_results_open\(\)\) func_80290388\(\);' src/port/android/TourMenu.c
+        grep -Pzq 'case COURSE_SELECT_MENU_FROM_QUIT:\n\s*gMenuSelection = COURSE_SELECT_MENU;' src/racing/skybox_and_splitscreen.c
+        python3 android/tests/extract_c_function.py "$RUNNER_TEMP/quick_race_engine.inc" \
+          src/port/android/TourMenu.c quick_race_results_open -- src/racing/race_logic.c func_80290388 func_802903B0
+        gcc -std=gnu11 -Wall -Wno-unused-function -I"$RUNNER_TEMP" android/tests/tour_quick_race_test.c \
+          -o "$RUNNER_TEMP/tour-quick-race-test"
+        "$RUNNER_TEMP/tour-quick-race-test"
+        # Time Trial splits: the snapshot's lap splits and race-rules signature.
+        grep -qF 'tour_lap_splits(hud->alsoLapCount, hud->lapCompletionTimes, &s[TOUR_SLOT_SPLIT1]);' src/port/android/TourMenu.c
+        gcc -std=gnu11 -Wall android/tests/tour_splits_test.c -o "$RUNNER_TEMP/tour-splits-test"
+        "$RUNNER_TEMP/tour-splits-test"
         python3 android/tests/extract_c_function.py "$RUNNER_TEMP/gp_place_engine.inc" \
           src/code_80005FD0.c set_places update_player_rankings func_80009258 update_player_completion \
           -- src/racing/race_logic.c func_8028EEF0 func_8028E298 func_8028EF28 update_race_position_data \

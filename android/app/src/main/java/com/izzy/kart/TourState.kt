@@ -54,6 +54,13 @@ internal class TourState(private val slots: IntArray) {
     val scenery get() = at(SCENERY) != 0
     /** The player's finishing place this race, 1-8, on the results. */
     val place get() = at(PLACE)
+    /**
+     * Lap splits: the game clock (hundredths) when each lap completed, for
+     * the laps completed so far. Empty outside a race or before lap 1 ends.
+     */
+    val splits: IntArray get() = (0 until 3).map { at(SPLIT1 + it) }.takeWhile { it > 0 }.toIntArray()
+    /** The race rules in effect (TourSplits.h): runs compare only under the same rules. */
+    val rules get() = at(RULES)
 
     /** The engine's results by this race's finishing order (index 0 = 1st). */
     class Standing(val character: Int, val human: Boolean, val scored: Boolean, val racePoints: Int, val cupPoints: Int) {
@@ -84,7 +91,9 @@ internal class TourState(private val slots: IntArray) {
         const val PRACTICE_LOADING = USABLE_ITEM + 3
         const val BACKING_UP = USABLE_ITEM + 4
         const val QUICK_RACE = USABLE_ITEM + 5
-        const val SLOT_COUNT = USABLE_ITEM + 6
+        const val SPLIT1 = USABLE_ITEM + 6; const val SPLIT2 = USABLE_ITEM + 7; const val SPLIT3 = USABLE_ITEM + 8
+        const val RULES = USABLE_ITEM + 9
+        const val SLOT_COUNT = USABLE_ITEM + 10
         // Grand Prix results phases (TOUR_RESULTS_* in TourNextRace.h)
         const val RESULTS_NONE = 0; const val RESULTS_FINISHING = 1; const val RESULTS_COUNTING = 2
         const val RESULTS_READY = 3; const val RESULTS_ADVANCING = 4; const val RESULTS_LOST = 5
@@ -108,7 +117,7 @@ internal class TourState(private val slots: IntArray) {
         const val GOAL_NEXT_RACE = 16 // Grand Prix results: next race / cup end, once
 
         const val GOAL_EXIT_PODIUM = 18; const val GOAL_PREVIEW_PODIUM = 19
-        const val GOAL_QUICK_RACE = 20; const val GOAL_QUICK_RETRY = 21
+        const val GOAL_QUICK_RACE = 20; const val GOAL_QUICK_RETRY = 21; const val GOAL_QUICK_COURSE = 22
 
         /** Time Trials end-menu options, in the game's order (TOUR_SLOT_RESULT_OPTIONS bits). */
         val RESULT_OPTION_NAMES = listOf("Retry", "Change course", "Change driver", "Quit", "Replay", "Save ghost")

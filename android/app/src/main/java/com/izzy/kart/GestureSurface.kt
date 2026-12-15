@@ -15,7 +15,7 @@ import kotlin.math.abs
  */
 internal class GestureSurface(
     context: Context,
-    private val gesture: TourGesture,
+    internal val gesture: TourGesture,
     private val driving: () -> Boolean,
     private val send: (Int) -> Unit,
     private val menuAction: (Int) -> Unit
@@ -55,7 +55,7 @@ internal class GestureSurface(
                     if (gesture.isSteering(id)) gesture.move(id, x / scale, y / scale, t)
                     item = gesture.up(id, x / scale, y / scale, t)
                 }
-                MotionEvent.ACTION_CANCEL -> gesture.reset()
+                MotionEvent.ACTION_CANCEL -> gesture.cancelSurface()
             }
             send(item)
         } else when (e.actionMasked) {

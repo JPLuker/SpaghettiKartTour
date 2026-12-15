@@ -20,6 +20,7 @@
 #include "TourBridge.h"
 #include "TourNextRace.h"
 #include "TourPlaceCheck.h"
+#include "TourSplits.h"
 #include "TourDiag.h"
 #include "replays.h"
 #include "racing/race_logic.h"
@@ -524,7 +525,9 @@ static void fill_snapshot(int* s, int screen) {
         s[TOUR_SLOT_LAP_TIME] = (hud->blinkTimer != 0) ? (int) hud->someTimer1 : -1;
         s[TOUR_SLOT_SPEED] = (int) ((gPlayerOne->speed / 18.0f) * 216.0f + 0.5f);
         s[TOUR_SLOT_BACKING_UP] = (gPlayerOne->kartProps & BACK_UP) != 0;
+        tour_lap_splits(hud->alsoLapCount, hud->lapCompletionTimes, &s[TOUR_SLOT_SPLIT1]);
     } else {
+        tour_lap_splits(0, NULL, &s[TOUR_SLOT_SPLIT1]);
         s[TOUR_SLOT_SPEED] = 0;
         s[TOUR_SLOT_LAP] = 0;
         s[TOUR_SLOT_TIME] = 0;
@@ -542,6 +545,9 @@ static void fill_snapshot(int* s, int screen) {
     s[TOUR_SLOT_LIGHTS] = (gGamestate == RACING) ? gTourCountdownLights : 0;
     s[TOUR_SLOT_SCENERY] = gTourScenery;
     s[TOUR_SLOT_QUICK_RACE] = gTourQuickRace;
+    s[TOUR_SLOT_RULES] = tour_rules_signature(CVarGetInteger("gTourCpuRules", 0), CVarGetInteger("gEnableCustomCC", 0),
+                                              CVarGetFloat("gCustomCC", 150.0f), CVarGetInteger("gNoWallColision", 0),
+                                              CVarGetFloat("gMinHeight", 0.0f), CVarGetInteger("gEnableMoonJump", 0));
     fill_standings(s, screen);
     switch (screen) {
         case TOUR_SCREEN_MODE:
@@ -578,6 +584,13 @@ static void mode_sound(int mode) {
 // press (A), so the original confirm steps, sounds and transitions still run.
 // Nothing is walked through intermediate entries.
 static int next_race_possible(void); // Next Race, below
+
+// Quick Race results, once the race is over and before any way out has begun:
+// Race Again and Change Track act at most once (the first starts the quit
+// transition, which closes this for the second).
+static int quick_race_results_open(void) {
+    return gTourQuickRace && gGamestate == RACING && gRaceState == RACE_FINISHED && !gIsInQuitToMenuTransition;
+}
 static void next_race_tap(void);
 
 #ifdef TOUR_ENABLE_TESTER_TOOLS
@@ -766,10 +779,14 @@ static void apply_goal(int kind, int value, int confirm) {
             return;
 
         case TOUR_GOAL_QUICK_RETRY:
-            if (gTourQuickRace && gGamestate == RACING && gRaceState == RACE_FINISHED &&
-                !gIsInQuitToMenuTransition) {
-                func_802903B0();
-            }
+            if (quick_race_results_open()) func_802903B0();
+            return;
+
+        case TOUR_GOAL_QUICK_COURSE:
+            // The stock Course Change (the Versus end menu's): course select
+            // again with the same driver and class; Quick Race stays on, so
+            // the course picker still offers every course of the cup.
+            if (quick_race_results_open()) func_80290388();
             return;
 
         case TOUR_GOAL_START: {

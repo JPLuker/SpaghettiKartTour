@@ -59,20 +59,54 @@ class ResultsTest {
         else -> null
     }
 
-    @Test fun quickRaceOffersRetryAndBackWithoutCupStandings() {
+    @Test fun quickRaceOffersRaceAgainChangeTrackAndBackWithoutCupStandings() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val ui = ui()
-            ui.update(gp(S.RESULTS_READY, 3, TourState.QUICK_RACE to 1, TourState.PLACE to 7), false)
+            fun quick(phase: Int) = gp(phase, 3, TourState.QUICK_RACE to 1, TourState.PLACE to 7)
+            // While the game still ranks the field: neither choice yet.
+            ui.update(quick(S.RESULTS_FINISHING), false)
+            assertTrue(buttons(ui.root).none { it.text in listOf("RACE AGAIN", "CHANGE TRACK") })
+            ui.update(quick(S.RESULTS_READY), false)
             val shown = buttons(ui.root)
             val results = resultsView(ui.root)!!
             assertEquals("You finished 7th", results.placementTitle)
             assertTrue(results.cupOrder().isEmpty())
-            assertTrue(shown.none { it.text in listOf("Quit Cup", "NEXT RACE", "CONTINUE") })
-            val retry = shown.single { it.text == "RETRY" }
-            repeat(3) { retry.performClick() }
+            assertTrue(shown.none { it.text in listOf("Quit Cup", "NEXT RACE", "CONTINUE", "RETRY") })
+            // Side by side, inside the screen, not overlapping.
+            val again = shown.single { it.text == "RACE AGAIN" }
+            val change = shown.single { it.text == "CHANGE TRACK" }
+            ui.root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(2400, View.MeasureSpec.EXACTLY))
+            ui.root.layout(0, 0, 1080, 2400)
+            assertTrue(change.view.right <= again.view.left)
+            assertTrue(change.view.left >= 0 && again.view.right <= 1080)
+            // One tap on either sends one goal; both buttons go at once.
+            repeat(3) { again.performClick() }
+            change.performClick()
             assertEquals(listOf(S.GOAL_QUICK_RETRY to 0), goals)
+            assertTrue(buttons(ui.root).none { it.text in listOf("RACE AGAIN", "CHANGE TRACK") })
             shown.single { it.text == "Back" }.performClick()
             assertEquals(listOf(S.GOAL_QUICK_RETRY to 0, S.GOAL_QUIT to 0), goals)
+        }
+    }
+
+    @Test fun quickRaceChangeTrackOnce() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val ui = ui()
+            ui.update(gp(S.RESULTS_READY, 0, TourState.QUICK_RACE to 1, TourState.PLACE to 1), false)
+            val change = buttons(ui.root).single { it.text == "CHANGE TRACK" }
+            val again = buttons(ui.root).single { it.text == "RACE AGAIN" }
+            repeat(3) { change.performClick() }
+            again.performClick()
+            assertEquals(listOf(S.GOAL_QUICK_COURSE to 0), goals)
+            // The game is leaving: nothing offered while it goes.
+            ui.update(gp(S.RESULTS_ADVANCING, 0, TourState.QUICK_RACE to 1), false)
+            assertTrue(buttons(ui.root).none { it.text in listOf("RACE AGAIN", "CHANGE TRACK") })
+            // A Grand Prix cup never offers Change Track.
+            goals.clear()
+            ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX), false)
+            ui.update(gp(S.RESULTS_READY, 1), false)
+            assertTrue(buttons(ui.root).none { it.text == "CHANGE TRACK" })
         }
     }
 

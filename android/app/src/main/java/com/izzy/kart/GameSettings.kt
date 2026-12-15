@@ -140,11 +140,18 @@ internal object GameSettings {
                     "the kart's handling doesn't change.",
                 min = 50f, max = 200f, step = 5f, unit = "%"),
             Header("Drifting"),
+            Option("driftStyle", "Drift style", Store.PREF_INT, Kind.CHOICE, TourSettings.DRIFT_CLASSIC.toFloat(),
+                help = "Classic: steer anywhere, drift with the Drift button or a swipe down beside it. " +
+                    "Tour: swipe left or right on the road and hold to drift, lift to stop; " +
+                    "a small Steer control at the bottom left turns. Practice Drive teaches either.",
+                choices = listOf(TourSettings.DRIFT_CLASSIC to "Classic", TourSettings.DRIFT_TOUR to "Tour")),
             toggle("driftButton", "Hold Drift button", true, store = Store.PREF_BOOL,
-                help = "Hold to hop and drift; let go to end it."),
+                help = "Hold to hop and drift; let go to end it.",
+                shownIf = { it.get("driftStyle") == TourSettings.DRIFT_CLASSIC.toFloat() }),
             toggle("driftSwipe", "Swipe down to drift", true, store = Store.PREF_BOOL,
                 help = "Swipe down in the area to the left of the Drift button (Practice Drive on Game Select " +
-                    "shows where): the drift holds itself and ends when your kart straightens out."),
+                    "shows where): the drift holds itself and ends when your kart straightens out.",
+                shownIf = { it.get("driftStyle") == TourSettings.DRIFT_CLASSIC.toFloat() }),
         )),
         Section("Display", listOf(
             Option("orientation", "Screen orientation", Store.PREF_INT, Kind.CHOICE, TourSettings.FOLLOW_DEVICE.toFloat(),

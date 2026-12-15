@@ -13,6 +13,13 @@ internal class TourSettings(private val activity: Activity) {
     val driftButton get() = prefs.getBoolean("driftButton", true)
     /** Swipe down beside the Drift button for a drift that ends when the kart straightens out. */
     val driftSwipe get() = prefs.getBoolean("driftSwipe", true)
+    /**
+     * Drift style: 0 Classic (the Drift button and swipe-down area, steering
+     * anywhere; the default), 1 Tour (a held horizontal swipe on the road
+     * drifts, a small Steer control turns).
+     */
+    val driftStyle get() = prefs.getInt("driftStyle", DRIFT_CLASSIC).coerceIn(DRIFT_CLASSIC, DRIFT_TOUR)
+    val tourDrift get() = driftStyle == DRIFT_TOUR
     val drivingGuide get() = prefs.getBoolean("drivingGuide", true)
     /** Developer: log what the game receives each poll to logcat (tag TourInput). */
     val inputTrace get() = prefs.getBoolean("inputTrace", false)
@@ -35,5 +42,7 @@ internal class TourSettings(private val activity: Activity) {
 
     companion object {
         const val FOLLOW_DEVICE = 2
+        const val DRIFT_CLASSIC = 0
+        const val DRIFT_TOUR = 1
     }
 }

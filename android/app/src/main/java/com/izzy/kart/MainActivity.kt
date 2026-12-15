@@ -225,8 +225,11 @@ class MainActivity : SDLActivity() {
     private fun send(item: Int = TourGesture.NONE) {
         if (item != TourGesture.NONE && driving) ui.itemGesture(item)
         // R (hop/drift) only comes from the Drift button or a swipe in the
-        // drift area beside it (latched natively, see swipeDrift); never from steering.
-        updateTour(driving, gesture.steer, settings.driftButton && manualHeld && !pedalHeld, item, driving && pedalHeld,
+        // drift area beside it (latched natively, see swipeDrift); never from
+        // steering. Tour-style drift: only from a held horizontal swipe on the road.
+        val drift = if (gesture.tourDrift) gesture.drifting && !pedalHeld
+            else settings.driftButton && manualHeld && !pedalHeld
+        updateTour(driving, gesture.steer, drift, item, driving && pedalHeld,
             driving && revHeld && !state.started, driving && reverseRequested)
     }
 
@@ -264,6 +267,13 @@ class MainActivity : SDLActivity() {
     internal fun onSettingsChanged() {
         setDrivingGuide(settings.drivingGuide)
         gesture.sensitivity = settings.steeringSensitivity / 100f
+        if (gesture.tourDrift != settings.tourDrift) {
+            // A switch of drift style drops every held touch, so nothing carries over.
+            gesture.reset()
+            if (::ui.isInitialized) ui.releaseHeld()
+            manualHeld = false
+            gesture.tourDrift = settings.tourDrift
+        }
         setInputTrace(settings.inputTrace)
         setRaceDiagnostics(settings.raceDiagnostics)
     }
@@ -308,8 +318,10 @@ class MainActivity : SDLActivity() {
         }
 
         override fun swipeDrift() {
-            if (driving && settings.driftSwipe) latchDrift()
+            if (driving && settings.driftSwipe && !settings.tourDrift) latchDrift()
         }
+
+        override fun steerChanged() = send()
 
         override fun openAchievements() {
             AchievementsScreen(this@MainActivity, achievements.unlocked).show()
@@ -346,6 +358,7 @@ class MainActivity : SDLActivity() {
         override val raceDiagnostics get() = settings.raceDiagnostics
         override val driftButton get() = settings.driftButton
         override val driftSwipe get() = settings.driftSwipe
+        override val tourDrift get() = settings.tourDrift
     }
 
     // ---- Back --------------------------------------------------------------

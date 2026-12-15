@@ -40,6 +40,7 @@ class ScreenshotTest {
         override fun minimapPlaced(left: Float, top: Float) { minimapSpot = left to top }
         override val driftButton = true
         override val driftSwipe = true
+        override var tourDrift = false
     }
     /** Where the game would draw its minimap (top-left, fractions), for the stand-in. */
     private var minimapSpot: Pair<Float, Float>? = null
@@ -232,6 +233,80 @@ class ScreenshotTest {
                 save("18b_practice_item_lesson_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
                 ui.update(state(TourState.SCREEN to S.MODE_MENU), false)
                 ui.coach(state(TourState.SCREEN to S.MODE_MENU), 0)
+            }
+        }
+    }
+
+    /**
+     * This alpha's additions: Tour-style drift (Steer control, Practice
+     * Drive's steer and drift lessons), a Time Trial split, and Quick Race's
+     * Race Again / Change Track results, in both orientations.
+     */
+    @Test fun captureTourDriftSplitsAndQuickRace() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val prefs = context.getSharedPreferences("com.izzy.kart.splits", android.content.Context.MODE_PRIVATE)
+            val track = Color.rgb(0x3a, 0x44, 0x52)
+            try {
+                for ((label, size) in sizes) {
+                    val (w, h) = size
+                    host.tourDrift = true
+                    val ui = TourUi(context, host)
+                    ui.attach(GestureSurface(context, TourGesture().apply { tourDrift = true }, { true }, {}, {}))
+                    ui.root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+                    ui.root.layout(0, 0, w, h)
+                    val racing = arrayOf(TourState.SCREEN to S.RACE, TourState.STARTED to 1, TourState.MODE to S.GRAND_PRIX,
+                        TourState.RACE_STATE to S.RACE_IN_PROGRESS, TourState.LAP to 2, TourState.TIME to 8345,
+                        TourState.PLACE to 3, TourState.USABLE_ITEM to S.ITEM_GREEN_SHELL)
+                    ui.update(state(*racing), true)
+                    assertTrue(ui.steerPadShown && !ui.driftButtonShown)
+                    saveWithItem("19_tour_drift_race_$label", ui, w, h)
+
+                    val practicing = arrayOf(TourState.SCREEN to S.RACE, TourState.MODE to S.TIME_TRIALS,
+                        TourState.PRACTICE to 1, TourState.RACE_STATE to S.RACE_IN_PROGRESS, TourState.STARTED to 1)
+                    fun lesson(steer: Int = 0, vararg extra: Pair<Int, Int>) {
+                        ui.update(state(*practicing, *extra), true)
+                        ui.coach(state(*practicing, *extra), steer)
+                    }
+                    lesson()
+                    assertEquals(PracticeCoach.Step.STEER, ui.coachStep)
+                    save("19b_tour_drift_lesson_steer_$label", ui.root, w, h, track)
+                    lesson(-80); lesson(80)
+                    assertEquals(PracticeCoach.Step.DRIFT, ui.coachStep)
+                    save("19c_tour_drift_lesson_drift_$label", ui.root, w, h, track)
+                    ui.update(state(TourState.SCREEN to S.MODE_MENU), false)
+                    ui.coach(state(TourState.SCREEN to S.MODE_MENU), 0)
+                    host.tourDrift = false
+
+                    // Time Trials: a lap ahead of the best run, then one behind.
+                    prefs.edit().clear().putString(SplitBook.key("Luigi Raceway", 0), "3000,6000,9000").commit()
+                    fun tt(vararg splits: Int) = state(TourState.SCREEN to S.RACE, TourState.STARTED to 1,
+                        TourState.MODE to S.TIME_TRIALS, TourState.RACE_STATE to S.RACE_IN_PROGRESS,
+                        TourState.LAP to splits.size + 1, TourState.TIME to splits.last() + 120,
+                        TourState.SPLIT1 to splits.getOrElse(0) { -1 }, TourState.SPLIT2 to splits.getOrElse(1) { -1 },
+                        TourState.SPLIT3 to splits.getOrElse(2) { -1 })
+                    ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.TIME_TRIALS,
+                        TourState.RACE_STATE to S.RACE_STAGING), true)
+                    ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.TIME_TRIALS,
+                        TourState.RACE_STATE to S.RACE_IN_PROGRESS, TourState.STARTED to 1), true)
+                    ui.update(tt(2958), true)
+                    assertEquals("LAP 1  -0.42 AHEAD", ui.splitText)
+                    save("20_tt_split_ahead_$label", ui.root, w, h, track)
+                    ui.update(tt(2958, 6105), true)
+                    assertEquals("LAP 2  +1.05 BEHIND", ui.splitText)
+                    save("20b_tt_split_behind_$label", ui.root, w, h, track)
+                    ui.update(state(TourState.SCREEN to S.MODE_MENU), false)
+
+                    // Quick Race results: Race Again and Change Track.
+                    ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.GRAND_PRIX, TourState.QUICK_RACE to 1), true)
+                    ui.update(state(TourState.SCREEN to S.RESULTS, TourState.MODE to S.GRAND_PRIX, TourState.QUICK_RACE to 1,
+                        TourState.RESULTS_PHASE to S.RESULTS_READY, TourState.PLACE to 2, *standings(2)), false)
+                    save("21_quick_race_results_$label", ui.root, w, h, track)
+                    ui.update(state(TourState.SCREEN to S.MODE_MENU), false)
+                }
+            } finally {
+                host.tourDrift = false
+                prefs.edit().clear().commit()
             }
         }
     }

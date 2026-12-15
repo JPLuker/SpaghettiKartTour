@@ -108,6 +108,20 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
     private var driftX = -1f
     private var driftY = -1f
 
+    /** Tour-style drift: steering is the Steer control's, drifting a swipe on the road. */
+    var tourDrift = false
+        set(value) { if (field != value) { field = value; shown = null } }
+    private var steerX = -1f
+    private var steerY = -1f
+    private var steerW = 0f
+
+    /** Where the Steer control sits (Tour-style drift), so the steer step can point at it. */
+    fun steerCenter(x: Float, y: Float, width: Float) {
+        steerX = x
+        steerY = y
+        steerW = width
+    }
+
     /** Where the Drift button sits, so the drift step can point at it. */
     fun driftCenter(x: Float, y: Float) {
         driftX = x
@@ -213,7 +227,8 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
         val (t, b) = when (step) {
             Step.READY -> "Practice Drive" to "When the lights come on, you can try a boost with REV. At GO the kart accelerates on its own. Nothing here counts toward records."
             Step.REV -> "Start boost" to "Try holding REV late in the second red light, just before green. Too early can spin you out. You can continue without a boost."
-            Step.STEER -> "Steer" to "Drag left and right, anywhere on the screen."
+            Step.STEER -> "Steer" to if (tourDrift) "Drag the STEER control at the bottom left, left and right."
+                else "Drag left and right, anywhere on the screen."
             Step.DRIFT -> "Drift" to driftLabel
             Step.FORWARD -> "Throw forward" to "Here's a green shell. Tap the item box, or swipe up on it, to throw it ahead."
             Step.BACK -> "Throw behind" to "Swipe down on the item box to throw it behind you. Use a second finger while you steer."
@@ -247,12 +262,22 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
                 Step.REV -> if (revX > 0 && revY > 0) {
                     canvas.drawCircle(revX, revY, (35 + 10 * pulse) * density, paint)
                 }
-                Step.STEER -> {
+                Step.STEER -> if (tourDrift && steerX > 0 && steerY > 0) {
+                    // Along the Steer control, both ways.
+                    val reach = steerW * 0.45f
+                    arrow(canvas, steerX - reach * 0.2f, steerY, steerX - reach, steerY)
+                    arrow(canvas, steerX + reach * 0.2f, steerY, steerX + reach, steerY)
+                } else {
                     val y = h * 0.66f
                     arrow(canvas, w / 2 - s * 0.05f, y, w / 2 - s * 0.3f, y)
                     arrow(canvas, w / 2 + s * 0.05f, y, w / 2 + s * 0.3f, y)
                 }
-                Step.DRIFT -> {
+                Step.DRIFT -> if (tourDrift) {
+                    // A swipe across the road, either way.
+                    val y = h * 0.55f
+                    arrow(canvas, w / 2 - s * 0.04f, y, w / 2 - s * 0.24f, y)
+                    arrow(canvas, w / 2 + s * 0.04f, y, w / 2 + s * 0.24f, y)
+                } else {
                     // A ring around the Drift button; the swipe area lights itself (DriftZone).
                     val r = 46 * density + 12 * density * pulse
                     val cx = if (driftX > 0) driftX else w - 80 * density

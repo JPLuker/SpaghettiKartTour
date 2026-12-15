@@ -50,6 +50,13 @@ internal class TourUi(context: Context, private val host: Host) {
         fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float)
         val driftButton: Boolean
         val driftSwipe: Boolean
+        /**
+         * Tour-style drift (Settings › Controls): a horizontal swipe on the road
+         * drifts, the small Steer control turns, and neither Drift control shows.
+         */
+        val tourDrift: Boolean get() = false
+        /** The Steer control moved (Tour-style drift): send the new steering. */
+        fun steerChanged() {}
     }
 
     private val kit = UiKit.get(context)
@@ -71,8 +78,17 @@ internal class TourUi(context: Context, private val host: Host) {
      * and lifting the Drift finger arrived as a POINTER_UP, so the drift held
      * until the last finger lifted.
      */
-    private val raceControls get() = listOf<View>(reverseButton, driftButton, driftZone, itemBox)
+    private val raceControls get() = listOf<View>(reverseButton, driftButton, driftZone, itemBox, steerPad)
+    /** Tour-style drift's Steer control, bottom left (made in [attach], from the surface's gesture). */
+    private lateinit var steerPad: SteerPadView
     private val hud = RaceHudView(context)
+    /** Time Trials: each lap's delta to the best comparable run (Splits.kt). */
+    private val splitBadge = SplitBadgeView(context)
+    private val splits = SplitTracker(SplitBook(PrefsSplitStore(context))) {
+        runCatching { host.names(2) }.getOrDefault(emptyArray()).getOrElse(0) { "" }
+    }
+    private var splitShownAt = 0L
+    private var splitShown: SplitTracker.Delta? = null
     private val banner = IntroBannerView(context)
     private val pauseButton = HudPauseButton(context)
     private val driftButton = HudControlView(context, HudControlView.Icon.DRIFT, "DRIFT")
@@ -98,6 +114,8 @@ internal class TourUi(context: Context, private val host: Host) {
     private val genericLayer = FrameLayout(context)
     private val genericBack = chip(context, "Back")
     private val resultsNext = AngledButtonView(context, "NEXT RACE")
+    /** Quick Race results only: back to course select, keeping driver, class and rules. */
+    private val resultsChange = AngledButtonView(context, "CHANGE TRACK", UiKit.Style.LIGHT)
     /** Grand Prix results in the app's own layout, over the stock split screens (ResultsView). */
     private val resultsView = ResultsView(context)
     private var resultsNamed = false
@@ -122,9 +140,11 @@ internal class TourUi(context: Context, private val host: Host) {
 
     fun attach(surface: GestureSurface) {
         this.surface = surface
+        steerPad = SteerPadView(root.context, surface.gesture) { host.steerChanged() }
         root.addView(surface, FrameLayout.LayoutParams(-1, -1))
         root.addView(hud, FrameLayout.LayoutParams(-1, -1))
         root.addView(banner, FrameLayout.LayoutParams(-1, -1))
+        root.addView(splitBadge, FrameLayout.LayoutParams(-1, -1))
 
         pauseButton.setOnClickListener { host.press(S.START) }
         root.addView(pauseButton, FrameLayout.LayoutParams(dp(PAUSE_SIZE), dp(PAUSE_SIZE), Gravity.TOP or Gravity.START))
@@ -145,6 +165,7 @@ internal class TourUi(context: Context, private val host: Host) {
         root.addView(driftButton, FrameLayout.LayoutParams(dp(DRIFT), dp(DRIFT), Gravity.BOTTOM or Gravity.RIGHT))
         root.addView(driftZone, FrameLayout.LayoutParams(dp(84), dp(DRIFT), Gravity.BOTTOM or Gravity.RIGHT))
         root.addView(itemBox, FrameLayout.LayoutParams(dp(ITEM_W), dp(ITEM_H), Gravity.BOTTOM or Gravity.RIGHT))
+        root.addView(steerPad, FrameLayout.LayoutParams(dp(STEER_W), dp(STEER_H), Gravity.BOTTOM or Gravity.LEFT))
         placeControls(dp(10))
         root.addView(revButton, FrameLayout.LayoutParams(dp(104), dp(70), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         root.addView(coach.layer, FrameLayout.LayoutParams(-1, -1))
@@ -156,10 +177,7 @@ internal class TourUi(context: Context, private val host: Host) {
         // Results: one obvious way on, and Time Trials' end menu as direct taps.
         resultsNext.setOnClickListener {
             if (state.quickRace) {
-                if (state.resultsPhase != S.RESULTS_READY || nextTappedAt != 0L) return@setOnClickListener
-                nextTappedAt = SystemClock.uptimeMillis()
-                host.goal(S.GOAL_QUICK_RETRY, 0)
-                resultsNext.visibility = View.GONE
+                quickRaceChoice(S.GOAL_QUICK_RETRY)
             } else if (state.mode == S.GRAND_PRIX) {
                 // Only ever shown when the game's results wait for the player
                 // (RESULTS_READY), so this one tap moves on at once (TourMenu.c,
@@ -174,6 +192,10 @@ internal class TourUi(context: Context, private val host: Host) {
             }
         }
         genericLayer.addView(resultsNext, FrameLayout.LayoutParams(dp(NEXT_W), dp(NEXT_H), Gravity.BOTTOM or Gravity.END))
+        resultsChange.setOnClickListener { quickRaceChoice(S.GOAL_QUICK_COURSE) }
+        resultsChange.contentDescription = "Change Track"
+        resultsChange.visibility = View.GONE
+        genericLayer.addView(resultsChange, FrameLayout.LayoutParams(dp(NEXT_W), dp(NEXT_H), Gravity.BOTTOM or Gravity.START))
         resultsShare.setOnClickListener { host.shareRaceLog() }
         genericLayer.addView(resultsShare, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END))
         genericLayer.addView(resultsOptions, FrameLayout.LayoutParams(dp(280), -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
@@ -225,6 +247,7 @@ internal class TourUi(context: Context, private val host: Host) {
         }
         hud.rowTop = top + size * 0.08f
         hud.rowHeight = size * 0.84f
+        splitBadge.badgeTop = (top + size + dp(10)).toFloat()
         hud.lapLeft = (left + size + dp(10)).toFloat()
         hud.timeRight = (width - insets.right - m).toFloat()
         hud.invalidate()
@@ -292,6 +315,15 @@ internal class TourUi(context: Context, private val host: Host) {
         set(driftButton, bottom + dp(REVERSE_H + CLUSTER_GAP), right + dp((REVERSE_W - DRIFT) / 2))
         set(driftZone, bottom + dp(REVERSE_H + CLUSTER_GAP), right + dp((REVERSE_W - DRIFT) / 2 + DRIFT + ZONE_GAP))
         set(itemBox, bottom + dp(REVERSE_H + CLUSTER_GAP + DRIFT) + itemGap, right)
+        // The Steer control: bottom left, clear of the right column.
+        (steerPad.layoutParams as FrameLayout.LayoutParams).let {
+            val left = insets.left + m
+            if (it.bottomMargin != bottom || it.leftMargin != left) {
+                it.bottomMargin = bottom
+                it.leftMargin = left
+                steerPad.layoutParams = it
+            }
+        }
     }
 
     /** The swipe-drift area, in root coordinates (for tests). */
@@ -302,6 +334,10 @@ internal class TourUi(context: Context, private val host: Host) {
     internal val reverseCaption get() = reverseButton.caption
     internal fun reverseBounds(): Rect = Rect().also { reverseButton.getHitRect(it) }
     internal fun driftButtonBounds(): Rect = Rect().also { driftButton.getHitRect(it) }
+    internal fun steerPadBounds(): Rect = Rect().also { steerPad.getHitRect(it) }
+    internal val steerPadShown get() = steerPad.visibility == View.VISIBLE
+    internal val driftButtonShown get() = driftButton.visibility == View.VISIBLE
+    internal val driftZoneShown get() = driftZone.visibility == View.VISIBLE
     internal fun itemBoxBounds(): Rect = Rect().also { itemBox.getHitRect(it) }
     internal val itemBoxShown get() = itemBox.visibility == View.VISIBLE
     /** Practice Drive's current lesson (for tests). */
@@ -315,7 +351,7 @@ internal class TourUi(context: Context, private val host: Host) {
     internal val revShown get() = revButton.visibility == View.VISIBLE
 
     fun hideAll() {
-        (listOf(surface, hud, banner, pauseButton, coach.layer, resultsView, genericLayer, menus, revButton) + raceControls).forEach { it.visibility = View.GONE }
+        (listOf(surface, hud, banner, splitBadge, pauseButton, coach.layer, resultsView, genericLayer, menus, revButton) + raceControls).forEach { it.visibility = View.GONE }
     }
 
     /** Drops held controls (pause, restart, background). */
@@ -323,12 +359,14 @@ internal class TourUi(context: Context, private val host: Host) {
         revButton.release()
         reverseButton.release()
         driftButton.release()
+        steerPad.release()
         itemBox.cancel()
     }
 
     /** Practice Drive's prompts, fed every refresh with the live steering value. */
     fun coach(next: TourState, steer: Int) {
         val label = when {
+            host.tourDrift -> "Swipe left or right on the road and keep your finger down to drift that way. Lift to stop."
             host.driftButton && host.driftSwipe -> "Hold DRIFT, or swipe down in the lit area beside it, while you turn."
             host.driftButton -> "Hold DRIFT while you turn; let go to stop."
             else -> "Swipe down in the lit area while you turn. It lets go when you straighten out."
@@ -337,9 +375,11 @@ internal class TourUi(context: Context, private val host: Host) {
         coach.driftCenter(driftButton.left + driftButton.width / 2f, driftButton.top + driftButton.height / 2f)
         coach.brakeCenter(reverseButton.left + reverseButton.width / 2f, reverseButton.top + reverseButton.height / 2f)
         coach.itemCenter(itemBox.left + itemBox.width / 2f, itemBox.top + itemBox.height / 2f, itemBox.height.toFloat())
-        coach.update(next, steer, host.driftButton || host.driftSwipe, label)
+        coach.steerCenter(steerPad.left + steerPad.width / 2f, steerPad.top + steerPad.height / 2f, steerPad.width.toFloat())
+        coach.tourDrift = host.tourDrift
+        coach.update(next, steer, host.tourDrift || host.driftButton || host.driftSwipe, label)
         // Practice reveals where the swipe starts, and lights it when the drift registers.
-        driftZone.reveal = coach.step == PracticeCoach.Step.DRIFT && next.practice
+        driftZone.reveal = coach.step == PracticeCoach.Step.DRIFT && next.practice && !host.tourDrift
         driftZone.registered = driftZone.reveal && next.drifting
     }
 
@@ -384,6 +424,7 @@ internal class TourUi(context: Context, private val host: Host) {
         if (race) hud.set(next.lap, next.time, next.lapTime,
             if (next.mode == S.GRAND_PRIX && !next.practice) next.place else 0)
         updateBanner(next, race)
+        updateSplits(next)
         unlockToast.allowed = screen != S.RACE && screen != S.PAUSED
         unlockToast.topInset = insets.top + dp(12)
         updateReverse(driving)
@@ -391,8 +432,13 @@ internal class TourUi(context: Context, private val host: Host) {
 
         // Either drift control, both, or neither. Neither moves: the swipe
         // area keeps its own place even when the button is off.
-        driftButton.visibility = visible(driving && host.driftButton)
-        driftZone.visibility = visible(driving && host.driftSwipe)
+        // Tour-style drift has neither: the road is the drift control, and the
+        // Steer control (bottom left) turns.
+        val tour = host.tourDrift
+        driftButton.visibility = visible(driving && host.driftButton && !tour)
+        driftZone.visibility = visible(driving && host.driftSwipe && !tour)
+        if (!driving || !tour) steerPad.release()
+        steerPad.visibility = visible(driving && tour)
         // The item control is there while something can still be used (orbiting
         // triple shells and a trailing bunch included) or the roulette spins,
         // and takes touches only when there is something to use.
@@ -457,8 +503,22 @@ internal class TourUi(context: Context, private val host: Host) {
 
         resultsNext.visibility = visible(
             if (grandPrixResults) ready && nextTappedAt == 0L else screen == S.RESULTS && options == 0)
+        // Quick Race: Race Again and Change Track side by side, each half the
+        // row at most, gone together after either is tapped.
+        val quick = grandPrixResults && next.quickRace
+        resultsChange.visibility = visible(quick && ready && nextTappedAt == 0L)
+        if (quick) {
+            val row = genericLayer.width - genericLayer.paddingLeft - genericLayer.paddingRight
+            val w = if (row > 0) minOf(dp(NEXT_W), (row - dp(QUICK_GAP)) / 2) else dp(NEXT_W)
+            for (b in listOf(resultsNext, resultsChange)) {
+                val lp = b.layoutParams as FrameLayout.LayoutParams
+                if (lp.width != w) { lp.width = w; b.layoutParams = lp }
+            }
+        } else (resultsNext.layoutParams as? FrameLayout.LayoutParams)?.let {
+            if (it.width != dp(NEXT_W)) { it.width = dp(NEXT_W); resultsNext.layoutParams = it }
+        }
         resultsNext.label = when {
-            next.quickRace -> "RETRY"
+            next.quickRace -> "RACE AGAIN"
             next.mode == S.GRAND_PRIX && next.cupRace < 3 -> "NEXT RACE"
             else -> "CONTINUE"
         }
@@ -472,6 +532,42 @@ internal class TourUi(context: Context, private val host: Host) {
             showOptions(options, next.resultCursor, lost)
         }
     }
+
+    /**
+     * Quick Race results: Race Again or Change Track, once. Only while the
+     * game's results wait (RESULTS_READY) and nothing was tapped yet; both
+     * buttons go at once, so a second tap on either can't send a second goal.
+     */
+    private fun quickRaceChoice(goal: Int) {
+        if (state.resultsPhase != S.RESULTS_READY || nextTappedAt != 0L) return
+        nextTappedAt = SystemClock.uptimeMillis()
+        host.goal(goal, 0)
+        resultsNext.visibility = View.GONE
+        resultsChange.visibility = View.GONE
+    }
+
+    /**
+     * Time Trials: after each lap, "LAP n  -0.42 AHEAD" (or BEHIND) against
+     * the best complete run on this course under the same rules, for a few
+     * seconds, on the race and on the results it ends in. Nothing without a
+     * comparable run.
+     */
+    private fun updateSplits(next: TourState) {
+        splits.update(next)
+        val latest = splits.latest
+        val now = SystemClock.uptimeMillis()
+        if (latest !== splitShown) {
+            splitShown = latest
+            splitShownAt = now
+        }
+        val onScreen = next.screen == S.RACE || next.screen == S.RESULTS
+        val show = latest != null && onScreen && now - splitShownAt < SPLIT_SHOW_MS
+        splitBadge.delta = if (show) latest else null
+        splitBadge.visibility = visible(show)
+    }
+
+    /** The split badge's text while it shows (for tests), else null. */
+    internal val splitText get() = if (splitBadge.visibility == View.VISIBLE) splitBadge.delta?.text else null
 
     private fun updateBanner(next: TourState, race: Boolean) {
         val now = SystemClock.uptimeMillis()
@@ -649,6 +745,7 @@ internal class TourUi(context: Context, private val host: Host) {
         const val PAUSE_SIZE = 52
         const val NEXT_REOFFER_MS = 1500L
         const val BANNER_STAGING_MS = 900L
+        const val SPLIT_SHOW_MS = 3500L
         /** Stand-in snapshot while the game starts: the branded intro screen. */
         private val STARTING = TourState(IntArray(TourState.SLOT_COUNT).also { it[TourState.SCREEN] = S.INTRO })
         // Bottom-right cluster, in dp.
@@ -657,6 +754,9 @@ internal class TourUi(context: Context, private val host: Host) {
         const val DRIFT = 76
         const val CLUSTER_GAP = 14
         const val ZONE_GAP = 24
+        // Tour-style drift's Steer control, bottom left, in dp.
+        const val STEER_W = 168
+        const val STEER_H = 60
         // The item box above Drift, at the right safe edge, in dp: the stock
         // item window's 5:4, about 1.75x its old size on a Pixel in landscape.
         const val ITEM_W = 136
@@ -672,6 +772,7 @@ internal class TourUi(context: Context, private val host: Host) {
         // Results actions, in dp.
         const val NEXT_W = 260
         const val NEXT_H = 76
+        const val QUICK_GAP = 12
         const val LOST_W = 440
         const val LOST_H = 64
     }

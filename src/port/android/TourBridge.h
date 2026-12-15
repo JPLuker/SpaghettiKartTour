@@ -75,6 +75,13 @@ enum TourSlot {
     TOUR_SLOT_PRACTICE_LOADING,
     TOUR_SLOT_BACKING_UP,      // the game has actually engaged reverse
     TOUR_SLOT_QUICK_RACE,     // single race using the GP grid, not a cup
+    // Player one's lap splits this race: the game clock (hundredths) when each
+    // of laps 1..3 was completed, as the game records it (lapCompletionTimes);
+    // -1 for a lap not completed yet, and outside a race.
+    TOUR_SLOT_SPLIT1,
+    TOUR_SLOT_SPLIT2,
+    TOUR_SLOT_SPLIT3,
+    TOUR_SLOT_RULES,          // the race rules in effect (tour_rules_signature, TourSplits.h)
     TOUR_SLOT_COUNT
 };
 
@@ -114,6 +121,7 @@ enum TourGoalKind {
     TOUR_GOAL_PREVIEW_PODIUM = 19, // private tester only, from the title
     TOUR_GOAL_QUICK_RACE = 20,     // pick class, then driver and one course
     TOUR_GOAL_QUICK_RETRY = 21,    // retry the same standalone race
+    TOUR_GOAL_QUICK_COURSE = 22,   // standalone race results: back to course select, same driver and class
 };
 
 // Local Achievements facts (TourAchievements.c, Achievements.kt): 16 trophies
