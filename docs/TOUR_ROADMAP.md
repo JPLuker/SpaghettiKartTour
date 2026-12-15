@@ -16,13 +16,17 @@
 ## Release order
 
 1. **Alpha 1** is live. **Next public alpha** targets Tour-style Manual Drift, faster Quick Race rematches, and Time Trial splits.
-2. **Later updates:** further touch and tutorial improvements, plus Time Trial ghosts if they miss the next alpha.
+2. **Later updates:** further touch and tutorial improvements, plus Time Trial ghosts if they miss the next alpha. **Random Prix** is planned as an additional mode.
 3. **Multiplayer:** prove nearby racing on two Android phones first, then work toward private online rooms through a relay. Both players must use the same Classic/Modern ruleset. No release date yet.
 4. **By 1.0:** aim to support compatible community track packs, with creator permission and Android testing before distribution.
 5. **After 1.0:** add individual courses already ported to the engine, working through the Mario Kart games in release order. Additional content depends on permissions and compatibility.
    - Include **Mario Kart Arcade GP**, **Arcade GP 2**, **Arcade GP DX**, and **Arcade GP VR** in the course audit. Record shared layouts once and track distinct variants separately. List ports as candidates only after confirming they target MK64/SpaghettiKart; verify Android compatibility and redistribution permissions before inclusion. VR is a course research entry, not planned VR support.
 
 The notes below describe longer-term scope, not features promised for the next alpha. Keep the original cups, saves, and manually installed mods intact.
+
+## Additional modes
+
+- **Random Prix:** race a four-course cup drawn from the available courses, with no repeats within a cup. Use normal Grand Prix scoring and standings, and keep the original cups unchanged.
 
 ## Downloadable expansions
 
