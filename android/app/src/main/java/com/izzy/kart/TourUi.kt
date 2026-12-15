@@ -508,7 +508,9 @@ internal class TourUi(context: Context, private val host: Host) {
         val quick = grandPrixResults && next.quickRace
         resultsChange.visibility = visible(quick && ready && nextTappedAt == 0L)
         if (quick) {
-            val row = genericLayer.width - genericLayer.paddingLeft - genericLayer.paddingRight
+            // The root's width: the results layer may only just have become
+            // visible and not been laid out yet (width 0).
+            val row = root.width - genericLayer.paddingLeft - genericLayer.paddingRight
             val w = if (row > 0) minOf(dp(NEXT_W), (row - dp(QUICK_GAP)) / 2) else dp(NEXT_W)
             for (b in listOf(resultsNext, resultsChange)) {
                 val lp = b.layoutParams as FrameLayout.LayoutParams
