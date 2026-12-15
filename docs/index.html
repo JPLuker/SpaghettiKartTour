@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="SpaghettiKartTour is an unofficial, touch-first Android fork of SpaghettiKart, the native Mario Kart 64 port.">
+<meta name="description" content="Spaghetti Kart Tour is a touch-first kart racer for Android. Download the free Android alpha and learn how to set up your game.">
 <meta name="theme-color" content="#ba1933">
-<title>SpaghettiKartTour | Mario Kart 64 on Android</title>
+<title>Spaghetti Kart Tour | Kart racing on Android</title>
+<link rel="icon" type="image/png" sizes="32x32" href="./assets/brand/sk-tour-tab-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="./assets/brand/sk-tour-tab-16.png">
 <style>
 :root{color-scheme:light;--ink:#15294a;--muted:#3b5275;--blue:#074fae;--red:#bf1b35;--red-dark:#8e1428;--paper:#fffefa;--gold:#fff090;font:100%/1.5 system-ui,sans-serif}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--paper);color:var(--ink)}a{color:#0846a9;text-underline-offset:.2em}a:focus-visible,summary:focus-visible{outline:3px solid currentColor;outline-offset:4px}.wrap{width:min(72rem,calc(100% - 2.4rem));margin-inline:auto}.skip{position:absolute;top:-5rem;left:1rem;padding:.7rem;background:#fff;color:var(--ink);z-index:9}.skip:focus{top:.6rem}
 header{background:var(--red);color:white;border-bottom:3px solid var(--red-dark)}header .wrap{display:flex;align-items:center;justify-content:space-between;gap:.8rem;min-height:3.5rem}.mark{display:inline-flex;align-items:center;gap:.55rem;color:inherit;font-weight:900;text-decoration:none;letter-spacing:-.03em}.flag{width:1.34rem;height:1.34rem;display:inline-block;border:1px solid currentColor;background:conic-gradient(currentColor 25%,transparent 0 50%,currentColor 0 75%,transparent 0) 0 0/.65rem .65rem;transform:skew(-10deg);flex:none}nav{display:flex;gap:clamp(.65rem,3vw,1.5rem)}nav a{font-size:.9rem;font-weight:800;color:white;text-decoration:none;padding:.6rem 0}nav a:hover{text-decoration:underline}
@@ -13,44 +15,413 @@ header{background:var(--red);color:white;border-bottom:3px solid var(--red-dark)
 .cover-title{padding-block:3.4rem 5rem}.title{margin:0;font-size:clamp(2.9rem,6.2vw,6.2rem);font-weight:1000;font-style:italic;letter-spacing:-.085em;line-height:.86;color:#162148;text-shadow:.04em .05em 0 #fffcde}.tour{display:table;background:#c61834;color:white;padding:.05em .32em .11em .24em;margin:.22em 0 0 .08em;font-size:1.1em;letter-spacing:-.055em;line-height:.87;transform:skew(-6deg);box-shadow:.05em .07em 0 #861427;text-shadow:none}.cover-title p{font-weight:750;font-size:clamp(1rem,1.8vw,1.3rem);margin:1.1rem 0 0;color:#15294a}
 .action-bar{position:relative;margin-top:-.6rem;z-index:1;background:repeating-conic-gradient(#0755bf 0 25%,#094ca9 0 50%) 0 0/44px 44px;color:#fff;border-block:4px solid white}.action-bar .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-block:1rem}.action-note{font-size:clamp(1.02rem,2.6vw,1.45rem);font-weight:900;letter-spacing:-.02em}.btns{display:flex;gap:.65rem;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;min-height:2.65rem;background:#fff;color:#143660;border:2px solid #132c58;box-shadow:0 .22rem 0 #102148;border-radius:.45rem;padding:.55rem .85rem;font-size:.9rem;font-weight:850;text-decoration:none;text-align:center}.btn:hover{background:#e9f4ff}.btn.primary{background:#c51e37;color:white;border-color:#8b172c;box-shadow:0 .22rem 0 #7c1227}.btn.primary:hover{background:#a81731}
 h2{font-size:clamp(1.8rem,4.4vw,3.35rem);line-height:1.05;letter-spacing:-.045em;margin:0 0 1rem}p{margin:.4rem 0 1rem}.section-track{position:absolute;z-index:-2;overflow:hidden;pointer-events:none}.section-track img{position:absolute;display:block;max-width:none;width:115%;height:125%;left:-8%;top:-13%;object-fit:cover}.section-track::after{content:"";position:absolute;inset:0}
-#setup,#roadmap{position:relative;isolation:isolate;overflow:hidden}#setup{background:#fffdf1}#setup .wrap,#roadmap .wrap{min-height:22rem;display:grid;align-items:center;padding-block:clamp(2.3rem,6vw,4.6rem)}.setup-copy{width:min(31.5rem,51%)}.jungle-track{inset:0 0 0 49%;background:#55834e}.jungle-track img{object-position:50% 62%}.jungle-track::after{background:linear-gradient(95deg,#fffdf1,transparent 34%)}#setup .steps{margin:.7rem 0 1.2rem;padding-inline-start:1.4rem;color:var(--muted)}.step{padding:.31rem 0 .31rem .2rem}.step strong{color:var(--ink)}.step::marker{font-weight:950;color:#074fae}
+#about,#roadmap{position:relative;isolation:isolate;overflow:hidden}#about{background:#fffdf1}#about .wrap,#roadmap .wrap{min-height:22rem;display:grid;align-items:center;padding-block:clamp(2.3rem,6vw,4.6rem)}.setup-copy{width:min(31.5rem,51%)}.jungle-track{inset:0 0 0 49%;background:#55834e}.jungle-track img{object-position:50% 62%}.jungle-track::after{background:linear-gradient(95deg,#fffdf1,transparent 34%)}#about .steps{margin:.7rem 0 1.2rem;padding-inline-start:1.4rem;color:var(--muted)}.step{padding:.31rem 0 .31rem .2rem}.step strong{color:var(--ink)}.step::marker{font-weight:950;color:#074fae}
 #roadmap{background:#121b3b;color:#fff}.roadmap-copy{justify-self:end;width:min(35rem,55%)}.night-track{inset:0 46% 0 0;background:#14213f}.night-track img{object-position:47% 59%}.night-track::after{background:linear-gradient(90deg,#121b3b26 15%,#121b3b 98%)}details{border-top:1px solid #cfdaeb;padding:.65rem 0}summary{cursor:pointer;font-weight:850}details p{margin:.5rem 0 .2rem;color:var(--muted)}#roadmap details{border-color:#8293b881}#roadmap details p{color:#e3ebff}
 #faq{padding:clamp(2.35rem,6vw,4rem) 0;background:#f1f6ff}.columns{display:grid;grid-template-columns:.7fr 1.3fr;gap:1.4rem}footer{background:#112144;color:#e8eeff;font-size:.84rem;padding:1.25rem 0}footer a{color:#ffe16f}footer p{margin:0}code{overflow-wrap:anywhere}
-@media(max-width:48rem){.cover-plate{min-height:0;align-items:start}.cover-title{padding-block:1.7rem 0;min-height:clamp(23rem,83vw,35rem);text-align:center}.title{font-size:clamp(2.5rem,9.8vw,4.8rem)}.tour{margin:.18em auto 0;display:table;font-size:.92em}.cover-title p{margin:.7rem 0 0}.cover-photo{inset:30% 0 0}.cover-photo img{width:139%;height:135%;left:-19.5%;top:-18%;object-position:49% 60%;transform:none}.cover-wash{background:linear-gradient(180deg,#fff090 0%,#fff090 28%,#fff090e9 34%,#fff09025 44%,transparent 55%)}.cover-wash::after{inset:0 0 53%;mask-image:linear-gradient(#000,transparent)}.action-bar .wrap{display:block;text-align:center;padding-block:.85rem 1rem}.action-note{margin-bottom:.5rem}.action-bar .btns{justify-content:center}.jungle-track,.night-track{inset:0 0 auto;height:clamp(8.2rem,30vw,12rem)}.jungle-track img,.night-track img{object-position:50% 61%}.jungle-track::after{background:linear-gradient(0deg,#fffdf1,transparent 53%)}.night-track::after{background:linear-gradient(0deg,#121b3b,transparent 53%)}#setup .wrap,#roadmap .wrap{min-height:0;padding-top:clamp(7.8rem,28vw,11.6rem)}.setup-copy,.roadmap-copy{width:100%}.columns{grid-template-columns:1fr}}
+@media(max-width:48rem){.cover-plate{min-height:0;align-items:start}.cover-title{padding-block:1.7rem 0;min-height:clamp(23rem,83vw,35rem);text-align:center}.title{font-size:clamp(2.5rem,9.8vw,4.8rem)}.tour{margin:.18em auto 0;display:table;font-size:.92em}.cover-title p{margin:.7rem 0 0}.cover-photo{inset:30% 0 0}.cover-photo img{width:139%;height:135%;left:-19.5%;top:-18%;object-position:49% 60%;transform:none}.cover-wash{background:linear-gradient(180deg,#fff090 0%,#fff090 28%,#fff090e9 34%,#fff09025 44%,transparent 55%)}.cover-wash::after{inset:0 0 53%;mask-image:linear-gradient(#000,transparent)}.action-bar .wrap{display:block;text-align:center;padding-block:.85rem 1rem}.action-note{margin-bottom:.5rem}.action-bar .btns{justify-content:center}.jungle-track,.night-track{inset:0 0 auto;height:clamp(8.2rem,30vw,12rem)}.jungle-track img,.night-track img{object-position:50% 61%}.jungle-track::after{background:linear-gradient(0deg,#fffdf1,transparent 53%)}.night-track::after{background:linear-gradient(0deg,#121b3b,transparent 53%)}#about .wrap,#roadmap .wrap{min-height:0;padding-top:clamp(7.8rem,28vw,11.6rem)}.setup-copy,.roadmap-copy{width:100%}.columns{grid-template-columns:1fr}}
 @media(max-width:25rem){.wrap{width:calc(100% - 1.4rem)}header .wrap{gap:.45rem}.mark{font-size:.78rem}.flag{width:1.04rem;height:1.04rem}nav{gap:.56rem}nav a{font-size:.76rem}.btn{font-size:.84rem;padding:.5rem .64rem}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-html.has-scroll-nav header{position:fixed;inset:0 0 auto;z-index:15;visibility:hidden;opacity:0;transform:translateY(-100%);transition:transform .2s ease,opacity .2s ease,visibility 0s linear .2s}html.has-scroll-nav.past-hero header{visibility:visible;opacity:1;transform:translateY(0);transition-delay:0s}#setup,#roadmap,#faq{scroll-margin-top:4.25rem}.skip{z-index:20}@media(prefers-reduced-motion:reduce){html.has-scroll-nav header{transition:none}}.cover-photo img{object-position:56% 57%}@media(max-width:48rem){.cover-photo img{object-position:58% 62%}}</style>
+html.has-scroll-nav header{position:fixed;inset:0 0 auto;z-index:15;visibility:hidden;opacity:0;transform:translateY(-100%);transition:transform .2s ease,opacity .2s ease,visibility 0s linear .2s}html.has-scroll-nav.past-hero header{visibility:visible;opacity:1;transform:translateY(0);transition-delay:0s}#about,#roadmap,#faq{scroll-margin-top:4.25rem}.skip{z-index:20}@media(prefers-reduced-motion:reduce){html.has-scroll-nav header{transition:none}}.cover-photo img{object-position:56% 57%}@media(max-width:48rem){.cover-photo img{object-position:58% 62%}}.legacy-anchor{display:block;height:0;scroll-margin-top:4.25rem}.launch-steps{padding-inline-start:1.25rem;margin:.9rem 0 0}.launch-steps li{padding:.38rem 0;color:#e3ebff}.launch-steps strong,.launch-status strong{color:#fff}.launch-status{color:#e3ebff}#about p{max-width:34ch}/* Crop the actual Android finish capture to the karts; leave the HUD outside the decorative panel. */
+.night-track img{inset:0;width:100%;height:100%;object-position:50% 49%}
+.launch-steps{list-style:none;margin:.85rem 0 0;padding:0;display:grid;gap:.3rem}
+.launch-steps li{display:grid;grid-template-columns:1.65rem minmax(0,1fr) auto;gap:.55rem;align-items:start;padding:.4rem .5rem;border-radius:.55rem}
+.launch-steps li[aria-current="step"]{background:#26395d;box-shadow:inset 3px 0 #ffdb49}
+.launch-number{display:grid;place-items:center;width:1.5rem;height:1.5rem;border-radius:50%;background:#283a5c;color:#fff;font-size:.8rem;font-weight:900}
+[aria-current="step"] .launch-number{background:#ffdb49;color:#121b3b}
+.launch-steps p{margin:0;font-size:.86rem;line-height:1.3}
+.launch-badge{padding:.15rem .38rem;border-radius:.3rem;font-size:.7rem;font-weight:850;white-space:nowrap}
+.launch-done{background:#274744;color:#d4ffec}.launch-now{background:#ffdb49;color:#121b3b}
+@media(max-width:25rem){.launch-steps li{grid-template-columns:1.5rem minmax(0,1fr);column-gap:.45rem;row-gap:.24rem}.launch-badge{grid-column:2;justify-self:start}}
+/* What is Spaghetti Kart Tour? A checkerboard pennant and scenic course ribbon. */
+#about.course-showcase{background:#fbfcff;padding:clamp(2.65rem,5vw,4.9rem) 0 1.5rem}
+#about.course-showcase::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--track-print) 0 0/244px 162px,#fbfcff}
+:root{--track-print:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='244' height='162' viewBox='0 0 244 162'%3E%3Cg fill='%23ecf0f6'%3E%3Cpath d='M12 43l25-12 13 24-24 13zM23 42l5 8 8-4-4-8zm13 4 4 8 8-4-4-8zm-8 4-8 4 4 8 8-4z' fill-rule='evenodd'/%3E%3Cpath d='M82 110l20-8 10 7-20 8zm12 13 20-8 10 7-20 8zm-24-25 20-8 10 7-20 8zM178 30l22-7 4 10-22 7zm13 14 22-7 4 10-22 7zM210 120l7-14 7 14 15 3-11 10 3 15-14-8-13 8 2-15-11-10zM28 121h25v5H28zm9-8h5v21h-5z'/%3E%3C/g%3E%3C/svg%3E")}
+#about .course-title{max-width:calc(100% - 2rem);margin:0 auto clamp(1.65rem,4vw,3rem);text-align:center;color:var(--blue);font-size:clamp(1.85rem,4vw,3.55rem);font-weight:950;font-style:italic;letter-spacing:-.065em;line-height:1.03}
+.course-lead{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(1.15rem,3vw,2.5rem)}
+.course-banner{clip-path:polygon(0 0,100% 0,calc(100% - 2rem) 100%,0 100%);background:repeating-conic-gradient(#0755bf 0 25%,#164b9c 0 50%) 0 0/2.4rem 2.4rem;color:#fff;padding:.77em 2.85rem .77em 1rem;text-align:right;font-size:clamp(1.3rem,3.15vw,2.75rem);font-weight:950;font-style:italic;letter-spacing:-.055em;line-height:1.03}
+#about .course-lead p{max-width:33ch;margin:0;padding:0 1.2rem 0 0;font-size:clamp(1rem,1.65vw,1.28rem);font-weight:800;line-height:1.33;font-style:italic}
+.course-art{position:relative;display:flow-root;margin-top:clamp(2.15rem,4vw,4.25rem);padding:clamp(1.5rem,3.9vw,4.5rem) 0 clamp(2.65rem,8vw,7.6rem)}
+.course-ribbon{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:104%;margin:0 -2%;transform:skewY(-5deg);box-shadow:0 .55rem 0 #101f4c17;background:#172f54}
+.course-ribbon figure{position:relative;overflow:hidden;margin:0;min-width:0;height:clamp(11.5rem,25vw,27rem)}
+.course-ribbon figure+figure{border-inline-start:.15rem solid #fff}
+.course-ribbon svg{display:block;position:absolute;width:100%;height:100%;inset:0;transform:skewY(5deg) scale(1.14)}
+.course-mario{display:block;position:absolute;pointer-events:none;width:clamp(9rem,29vw,30rem);height:auto;right:clamp(1rem,13vw,13rem);bottom:0;filter:drop-shadow(0 .65rem .45rem #11224635)}
+footer .art-credit{color:#e8eeff}
+@media(max-width:40rem){
+ .course-lead{grid-template-columns:1fr;gap:.65rem}
+ .course-banner{width:calc(100% - 1.2rem);text-align:left;padding-inline-start:1.2rem}
+ #about .course-lead p{padding-inline:1.2rem;max-width:38ch}
+ .course-art{padding-bottom:3.8rem}
+ .course-ribbon{width:108%;margin-inline:-4%;grid-template-columns:1.12fr 1fr 1fr}
+ .course-mario{right:3%}
+}
+
+.course-ribbon{display:block;overflow:hidden}
+.course-reel{width:100%;display:flex}
+.course-frames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:0 0 100%;min-width:0}
+.course-caption{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.course-reel[data-motion]{width:200%;animation:course-slide 28s linear infinite;animation-play-state:paused}
+.course-reel[data-motion] .course-frames{flex-basis:50%}
+.course-reel[data-playing="true"]{animation-play-state:running}
+.course-ribbon:focus .course-reel{animation-play-state:paused}
+.course-ribbon:focus-visible{outline:3px solid var(--blue);outline-offset:-5px}
+@media(hover:hover){.course-ribbon:hover .course-reel{animation-play-state:paused}}
+@keyframes course-slide{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){.course-reel[data-motion]{animation:none}}
+
+/* Match the checkerboards and angled artwork across the launch page. */
+.action-bar{background:repeating-conic-gradient(#0755bf 0 25%,#0a4aa0 0 50%) 0 0/2.4rem 2.4rem;border-bottom-width:.3rem}
+.action-status{display:inline-block;padding:.37rem .8rem;background:#102751;border:1px solid #8bb5f8;border-radius:3rem;letter-spacing:.08em;font-size:.72rem;font-weight:900;text-transform:uppercase;vertical-align:middle}
+.action-bar .btn.primary{border-color:#fff;box-shadow:0 .18rem 0 #772037}
+#roadmap.launch-board{background:var(--track-print) 0 0/244px 162px,#f8faff;color:var(--ink);border-top:.38rem solid #f4bd3e}
+#roadmap .launch-band{background:repeating-conic-gradient(#0755bf 0 25%,#184b9c 0 50%) 0 0/2.4rem 2.4rem;color:#fff}
+#roadmap .launch-band .wrap{display:flex;justify-content:space-between;min-height:0;padding-block:clamp(.8rem,2.25vw,1.45rem);gap:.8rem;align-items:center}
+.launch-band h2{margin:0;color:#fff;font-weight:950;font-style:italic;font-size:clamp(1.65rem,3.85vw,2.85rem)}
+.launch-band p{margin:0;color:#fff;font-weight:760;font-size:.9rem}
+#roadmap .launch-layout{display:grid;grid-template-columns:.9fr 1.1fr;gap:clamp(1rem,4vw,4rem);padding-block:clamp(1.7rem,5vw,4rem);align-items:center}
+.launch-art{position:relative;isolation:isolate;margin:0;min-width:0}
+.launch-art::before{content:"";position:absolute;inset:2% 1% -1% -1%;transform:rotate(-4deg);background:#ffd65d;z-index:-1;border-radius:.5rem}
+.launch-art svg{display:block;width:100%;aspect-ratio:1.23;transform:rotate(-4deg);border:.35rem solid #fff;border-radius:.5rem;box-shadow:0 .65rem 1.2rem #15294a36;background:#171b42}
+.launch-art-note{display:inline-block;position:absolute;bottom:-.4rem;left:1.15rem;padding:.28rem .65rem;background:#14264d;color:white;font-size:.78rem;font-weight:850;transform:rotate(-4deg)}
+#roadmap .roadmap-copy{width:100%;background:#fff;border:1px solid #d7e3f4;box-shadow:0 .45rem 0 #dbe5f6;border-radius:.8rem;padding:clamp(.75rem,2vw,1.25rem)}
+#roadmap .launch-steps{margin:0}
+#roadmap .launch-steps li{color:var(--muted);padding:.5rem .55rem}
+#roadmap .launch-steps strong{color:var(--ink)}
+#roadmap .launch-steps li[aria-current="step"]{background:#fff3bd;box-shadow:inset .25rem 0 #e5a718}
+#roadmap .launch-number{background:#e6effc;color:#1552a4}
+#roadmap [aria-current="step"] .launch-number{background:#ffda62;color:#15294a}
+#roadmap .launch-done{background:#d9f4e7;color:#125741}
+#roadmap .launch-now{background:#ffdb69;color:#483300}
+#faq{position:relative;isolation:isolate;background:#111f3d;color:white;padding-block:clamp(2.2rem,5.5vw,4.6rem);border-top:4px solid #fff}
+#faq::before{content:"";position:absolute;inset:0;z-index:-1;background:conic-gradient(#fff 25%,transparent 0 50%,#fff 0 75%,transparent 0) 0 0/2.5rem 2.5rem;opacity:.045}
+#faq .columns{grid-template-columns:.65fr 1.35fr;gap:clamp(1.3rem,4vw,3rem)}
+#faq h2{color:#ffdf63;font-style:italic;font-weight:950;margin:.5rem 0 0}
+#faq .faq-list{background:#fff;color:var(--ink);border:1px solid #b4cff1;box-shadow:0 .35rem 0 #091431;border-radius:.65rem;padding:.2rem 1.05rem}
+#faq details:first-child{border-top:0}
+#faq details p{color:var(--muted)}
+.site-footer{background:repeating-conic-gradient(#141f34 0 25%,#192740 0 50%) 0 0/2.2rem 2.2rem;text-align:center;border-top:1px solid #71819a}
+@media(max-width:47rem){
+ #roadmap .launch-band .wrap{display:block}
+ .launch-band p{margin-top:.38rem}
+ #roadmap .launch-layout{grid-template-columns:1fr;gap:1.1rem}
+ .launch-art{margin-inline:1%;order:2}
+ .launch-art svg{width:100%;aspect-ratio:2.35}
+ #faq .columns{grid-template-columns:1fr}
+}
+/* Frame the classic racing illustration for wide and narrow displays. */
+.cover-photo{inset:0 0 0 30%}
+.cover-photo img{inset:0;width:100%;height:100%;object-position:63% 52%;transform:none;filter:saturate(1.04)}
+@media(max-width:48rem){
+ .cover-photo{inset:30% 0 0}
+ .cover-photo img{object-position:67% 45%}
+}
+/* Approved wordmark: stacked on the cover, single line on the sticky bar. */
+.hero-wordmark{width:clamp(20rem,47vw,38rem);max-width:100%;height:auto;display:block;overflow:hidden}
+.mark{min-width:0;gap:.28rem}
+.nav-wordmark-main,.nav-wordmark-tour{height:clamp(.78rem,2.4vw,1.5rem);width:auto;display:block;flex:none;overflow:hidden}
+header nav{flex:none}
+@media(max-width:48rem){.hero-wordmark{width:min(100%,30rem);margin-inline:auto}}
+@media(max-width:27rem){.mark{gap:.13rem}.nav-wordmark-main,.nav-wordmark-tour{height:clamp(.72rem,3.55vw,.94rem)}}
+
+/* Keep the tagline under the logo and the character art off readable copy. */
+.hero-heading{width:min(100%,clamp(20rem,47vw,38rem));text-align:center}
+.hero-heading .hero-wordmark{width:100%}
+.hero-heading .hero-play{margin-top:.8rem;min-height:44px;padding:.55rem 1.4rem;font-size:1rem}
+.hero-heading .hero-play:focus-visible{outline:3px solid #132c58;outline-offset:4px}
+@media(max-width:48rem){.hero-play{margin-bottom:.5rem}.cover-photo{inset-block-start:36%}.cover-wash{background:linear-gradient(180deg,#fff090 0%,#fff090 34%,#fff090e9 38%,#fff09025 48%,transparent 57%)}}
+.cover-title .hero-heading p{margin:.62rem 0 0;font-size:clamp(.95rem,1.65vw,1.24rem);font-weight:850;font-style:italic;letter-spacing:-.025em}
+.course-showcase{border-top:.3rem solid #fff}
+#roadmap .launch-band .wrap{justify-content:flex-start}
+.launch-art{margin-bottom:clamp(1.3rem,4vw,3rem)}
+.roadmap-racer,.faq-racer{display:block;pointer-events:none;height:auto}
+.roadmap-racer{position:absolute;right:-1%;bottom:-12%;width:clamp(8rem,19vw,16rem);transform:rotate(5deg);filter:drop-shadow(.2rem .55rem .42rem #17284d66)}
+.faq-heading{position:relative;min-width:0}
+.faq-racer{width:min(82%,12.75rem);margin:1rem 0 0 .35rem;transform:rotate(-7deg);filter:drop-shadow(.18rem .55rem .35rem #050d2490)}
+@media(max-width:48rem){.hero-heading{width:min(100%,30rem);margin-inline:auto}}
+@media(max-width:47rem){
+ .launch-art{margin:0 1% 1rem}
+ .roadmap-racer{width:clamp(5.5rem,25vw,9rem);bottom:-11%;right:0}
+ .faq-heading{display:flex;align-items:center;justify-content:space-between;min-height:5.2rem}
+ .faq-racer{position:absolute;right:.6rem;bottom:-.35rem;width:clamp(4rem,16vw,5.3rem);margin:0}
+}
+.social-strip{background:#fffdf1;border-top:4px solid #fff;color:var(--ink);text-align:center;padding:clamp(1.65rem,4vw,2.75rem) 0}
+.social-strip h2{font-weight:950;font-style:italic;margin:0 0 .85rem;font-size:clamp(1.45rem,4vw,2rem)}
+.social-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;max-width:100%;padding:.65rem 1.2rem;border-radius:.5rem;background:#0755bf;color:#fff;font-weight:850;text-decoration:none;box-shadow:0 .22rem 0 #08356f}
+.social-link:hover{background:#07479c}.social-link:focus-visible{outline:3px solid #243653;outline-offset:4px}
+
+/* Roadmap: racing timeline on wide displays, stacked checkpoints on phones. */
+#roadmap.tour-roadmap{color:#f4f7ff;background:#101e39;border-block-start:5px solid #f9cb45}
+#roadmap .road-banner{background:linear-gradient(95deg,#142746 8%,#142746f1 39%,#182a4aca 62%,#141c37a8),url("./assets/courses/rainbow-road.webp") 55% 44%/cover;border-bottom:1px solid #6a83af}
+#roadmap .road-intro{display:block;min-height:0;padding-block:clamp(1.7rem,5vw,3.65rem)}
+.road-kicker{margin:0 0 .2rem;color:#ffdc66;font-weight:850;letter-spacing:.12em;text-transform:uppercase;font-size:.79rem}
+#roadmap .road-intro h2{margin:0;color:#fff;font-style:italic;font-weight:950;font-size:clamp(2.2rem,6vw,4.25rem);line-height:1.06}
+.road-intro p:last-child{color:#e1eaff;margin:.7rem 0 0;max-width:43ch}
+#roadmap .road-body{display:block;min-height:0;padding-block:clamp(1.35rem,4.5vw,2.9rem)}
+.road-grid{position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(.65rem,1.65vw,1.3rem);padding:0;margin:0;list-style:none}
+.road-grid::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:1rem;height:.36rem;background:repeating-linear-gradient(90deg,#ffce52 0 .8rem,#9e7c34 .8rem 1.18rem);border-radius:1rem}
+.road-stage{--stage:#86d8b0;--stage-ink:#0d4b33;min-width:0;display:flex;align-items:center;flex-direction:column;gap:.6rem}
+.road-now{--stage:#ffd263;--stage-ink:#493400}.road-next{--stage:#a9c9ff;--stage-ink:#153a74}
+.road-marker{display:grid;place-items:center;flex:none;width:2.3rem;height:2.3rem;border:.18rem solid var(--stage);border-radius:50%;background:#15243f;color:var(--stage);font-weight:900;font-size:.79rem}
+.road-card{width:100%;flex:1;border:1px solid #567399;border-top:.28rem solid var(--stage);border-radius:.6rem;background:#1b3154;padding:.85rem clamp(.68rem,1.55vw,1.12rem) 1rem;box-shadow:0 .32rem 0 #090f20}
+.road-now .road-card{background:#26364e;border-color:#d5b257;border-top-color:var(--stage)}
+.road-status{display:inline-block;background:var(--stage);color:var(--stage-ink);border-radius:.24rem;padding:.2rem .46rem;font-size:.72rem;font-weight:850;line-height:1.3}
+.road-card h3{font-size:clamp(1.05rem,1.8vw,1.4rem);line-height:1.17;color:#fff;margin:.6rem 0 .58rem;overflow-wrap:anywhere}
+.road-card ul{margin:0;padding-left:1.08em;color:#edf3ff;font-size:.92rem;line-height:1.45}
+.road-card li+li{margin-top:.37rem}.road-card li::marker{color:var(--stage)}
+.road-note{margin:1.12rem 0 0;color:#bdcce7;font-size:.87rem}
+@media(max-width:53rem){
+ .road-grid{grid-template-columns:1fr;gap:.9rem}
+ .road-grid::before{top:1rem;bottom:1rem;left:.98rem;right:auto;height:auto;width:.28rem;background:repeating-linear-gradient(#ffce52 0 .8rem,#9e7c34 .8rem 1.18rem)}
+ .road-stage{display:grid;grid-template-columns:2.25rem minmax(0,1fr);align-items:start;gap:.65rem}
+ .road-marker{margin-top:.5rem;width:2.22rem;height:2.22rem}
+ .road-card{padding:.8rem .9rem .92rem}
+ .road-card h3{font-size:1.2rem}
+}
+.social-head{display:flex;gap:.85rem;justify-content:space-between;align-items:center;flex-wrap:wrap;margin:0 0 1.05rem}
+.social-head h2{margin:0;text-align:left}
+.social-feed{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;list-style:none;margin:0;padding:0;text-align:left}
+.social-feed[hidden]{display:none}
+.social-feed li{min-width:0;display:flex}
+.social-post{display:flex;flex:1;min-width:0;flex-direction:column;align-items:stretch;gap:.7rem;border:1px solid #bacdeb;border-top:4px solid #0755bf;border-radius:.65rem;padding:.9rem;background:#fff;box-shadow:0 .25rem 0 #e0e7f4}
+.social-post-meta{display:flex;justify-content:space-between;align-items:center;gap:.5rem .75rem;flex-wrap:wrap;color:#354d70;font-size:.78rem}
+.social-author{display:inline-flex;align-items:center;gap:.55rem;min-width:0;color:#172a47;font-size:.88rem;line-height:1.25}
+.social-avatar{width:2.15rem;height:2.15rem;flex:none;object-fit:cover;border-radius:50%;background:#e6effc;border:1px solid #d2e1f5}
+.social-post-meta time{white-space:nowrap}
+.social-post-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#172a47;line-height:1.45}
+.social-post-images{display:grid;grid-template-columns:repeat(auto-fit,minmax(5.5rem,1fr));gap:.36rem}
+.social-post-images img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#e8effa;border-radius:.3rem}
+.social-post-open{margin-top:auto;align-self:start;padding:.42rem 0;color:#0755bf;font-weight:800}
+.social-message{margin:0;color:#354d70;text-align:left}
+@media(max-width:49rem){.social-feed{grid-template-columns:1fr}.social-head{align-items:flex-start}}
+
+
+/* Full-width feature stories. Alternate artwork and copy without breaking the page's race-band rhythm. */
+#features,.feature-story{scroll-margin-top:4.25rem}
+.feature-story{--ink-band:#15294a;--body-band:#30496e;--band:#fff7cb;--glow:#ffdf64;--mark:#a21632;position:relative;isolation:isolate;overflow:hidden;border-top:4px solid #fff;background:var(--band);color:var(--ink-band)}
+.feature-story::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:repeating-conic-gradient(currentColor 0 25%,transparent 0 50%) 0 0/3rem 3rem;opacity:.045;mask-image:linear-gradient(110deg,#000,transparent 52%)}
+.feature-story .feature-shell{min-height:clamp(18rem,31vw,26rem);display:grid;grid-template-columns:minmax(16rem,.9fr) minmax(0,1.1fr);gap:clamp(.8rem,4.4vw,4.2rem);align-items:center;padding-block:clamp(1.6rem,5vw,3.2rem)}
+.feature-story.art-first .feature-shell{grid-template-columns:minmax(0,1.1fr) minmax(16rem,.9fr)}
+.feature-story.art-first .feature-visual{grid-column:1;grid-row:1}.feature-story.art-first .feature-copy{grid-column:2;grid-row:1}
+.feature-story h2{margin:0;font-size:clamp(2.2rem,5.1vw,4.6rem);font-weight:950;font-style:italic;color:var(--ink-band)}
+.feature-story p{max-width:35ch;margin:.78rem 0 0;font-size:clamp(1rem,1.65vw,1.24rem);font-weight:650;color:var(--body-band)}
+.feature-kicker{display:inline-block;color:var(--mark);font-size:.82rem;font-weight:950;letter-spacing:.1em;text-transform:uppercase;margin-bottom:.5rem}
+.feature-kicker.soon{color:#332300;background:#ffdc69;transform:skew(-7deg);padding:.15rem .48rem;border:1px solid #a36116;letter-spacing:.055em}
+.feature-visual{position:relative;display:grid;place-items:center;min-width:0;isolation:isolate;margin:0}
+.feature-visual::before{content:"";position:absolute;z-index:-1;inset:8% 4%;transform:skew(-13deg);background:repeating-linear-gradient(124deg,var(--glow) 0 .75rem,transparent .75rem 1.54rem);opacity:.75;mask-image:linear-gradient(120deg,transparent,#000 23% 78%,transparent)}
+.feature-visual img{display:block;max-width:100%;height:auto;border-radius:.45rem}
+.feature-visual.scene img{width:min(94%,32rem);max-height:21rem;object-fit:cover;border:.25rem solid #fff;box-shadow:0 .5rem 0 #15294a35,.3rem 1rem 1.65rem #14224430;transform:rotate(-2deg)}
+.art-first .feature-visual.scene img{transform:rotate(2deg)}
+.feature-visual.cutout img{width:auto;height:clamp(12rem,28vw,21rem);object-fit:contain;border-radius:0;filter:drop-shadow(.25rem .6rem .42rem #13274556);transform:rotate(4deg)}
+#achievements{--ink-band:#fff8df;--body-band:#fff0c3;--band:#181f4b;--glow:#f2c344;--mark:#ffdb6a}
+#quick-race{--band:#e4f2ff;--glow:#68b8f1;--mark:#074fae}
+#multiplayer{--ink-band:#fff;--body-band:#fff2f3;--band:#99192f;--glow:#e85062;--mark:#fff1aa}
+#discord{--band:#e8edff;--glow:#acb5fb;--mark:#1d377d}
+#discord .feature-visual img{height:clamp(8.5rem,21vw,13.5rem)}
+#discord .btn{margin-top:1.15rem}
+@media(max-width:44rem){
+ .feature-story .feature-shell,.feature-story.art-first .feature-shell{display:flex;flex-direction:column;align-items:stretch;gap:1.2rem;padding-block:1.85rem 2.25rem}
+ .feature-story .feature-copy{max-width:32rem}
+ .feature-story .feature-visual.scene img{max-height:16rem}
+ .feature-story .feature-visual.cutout img{height:clamp(10rem,43vw,14rem)}
+ #discord .feature-visual img{height:clamp(8.5rem,39vw,11.5rem)}
+}
+@media(max-width:27rem){header .wrap>nav{max-width:51%;justify-content:flex-end;flex-wrap:wrap;gap:0 .65rem}header .wrap>nav a{padding:.17rem 0}}
+</style>
 <script>document.documentElement.classList.add('has-scroll-nav');</script>
 </head>
 <body id="top">
 <a href="#content" class="skip">Skip to content</a>
-<header><div class="wrap"><a class="mark" href="#top"><span class="flag" aria-hidden="true"></span>SpaghettiKartTour</a><nav aria-label="Main navigation"><a href="#setup">Setup</a><a href="#roadmap">Roadmap</a><a href="#faq">FAQ</a></nav></div></header>
+<header><div class="wrap"><a class="mark" href="#top" aria-label="Spaghetti Kart Tour home"><svg class="nav-wordmark-main" viewBox="45 162 2085 218" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg><svg class="nav-wordmark-tour" viewBox="569 384 1001 249" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></a><nav aria-label="Main navigation"><a href="#about">About</a><a href="#features">Features</a><a href="#roadmap">Roadmap</a><a href="#faq">FAQ</a></nav></div></header>
 <main id="content">
-<section class="hero" aria-labelledby="hero-title">
+<section id="download" class="hero" aria-labelledby="hero-title">
  <div class="cover-plate">
-  <div class="cover-photo" aria-hidden="true"><img src="assets/classic/mario-jungle-race.jpg" alt="" width="1256" height="664" fetchpriority="high" decoding="async"></div>
+  <div class="cover-photo" aria-hidden="true"><img src="assets/courses/mk64-racing-scene.webp" alt="" width="1000" height="627" fetchpriority="high" decoding="async"></div>
   <div class="cover-wash" aria-hidden="true"></div>
-  <div class="wrap cover-title"><h1 id="hero-title" class="title">SpaghettiKart<span class="tour">Tour</span></h1><p>Mario Kart 64 for Android.</p></div>
+  <div class="wrap cover-title"><div class="hero-heading"><h1 id="hero-title" class="title" aria-label="Spaghetti Kart Tour"><svg class="hero-wordmark" viewBox="46 155 2084 485" aria-hidden="true" focusable="false"><image href="assets/brand/wordmark.webp" width="2172" height="724"/></svg></h1><p>Classic kart racing. Built for touch.</p><a class="btn primary hero-play" href="https://github.com/JPLuker/SpaghettiKartTour/releases/download/v0.1.0-alpha.1/spaghetti-kart-alpha-1-arm64.apk">Play Now</a></div></div>
  </div>
- <div class="action-bar"><div class="wrap"><div class="action-note">Tour-style touch controls</div><div class="btns"><a class="btn primary" href="#setup">Get the test build</a><a class="btn" href="https://github.com/JPLuker/SpaghettiKartTour">GitHub source ↗</a></div></div></div>
 </section>
-<section id="setup"><div class="wrap"><div class="setup-copy"><h2>Get the Android test build</h2>
-<ol class="steps"><li class="step"><strong>Download.</strong> Under Artifacts on a passing build, get the ARM64 APK ZIP.</li><li class="step"><strong>Install.</strong> Unzip it and open the APK.</li><li class="step"><strong>Play.</strong> Choose your own Mario Kart 64 (USA) <code>.z64</code> dump.</li></ol>
-<div class="btns"><a class="btn primary" href="https://github.com/JPLuker/SpaghettiKartTour/actions/workflows/android-compile.yml">Android builds ↗</a></div></div><div class="section-track jungle-track" aria-hidden="true"><img src="assets/classic/dk-jungle-parkway.jpg" alt="" width="904" height="672" loading="lazy" decoding="async"></div></div></section>
-<section id="roadmap" aria-labelledby="roadmap-title"><div class="wrap"><div class="section-track night-track" aria-hidden="true"><img src="assets/classic/toads-turnpike.jpg" alt="" width="639" height="480" loading="lazy" decoding="async"></div><div class="roadmap-copy"><h2 id="roadmap-title">Roadmap</h2>
-<div class="roadmap-details">
-<details open><summary>First: playable Android launch</summary><p>Touch-only racing, touch menus, portrait and landscape. Verify races, saves, and mods on a phone.</p></details>
-<details><summary>After launch: Quick Race</summary><p>Pick a track and race again without going through a cup. Later: Time Trial ghosts and splits, touch layouts, practice missions, and custom items.</p></details>
-<details><summary>Additional content</summary><p>Downloadable courses and cups, guest drivers, outfits, and local achievements.</p></details>
-<details><summary>Multiplayer</summary><p>Test nearby racing with two phones first, then private online rooms with join codes.</p></details>
-</div></div></div></section>
-<section id="faq"><div class="wrap columns"><div><h2>FAQ</h2><a href="https://github.com/JPLuker/SpaghettiKartTour/issues">Report a bug ↗</a></div><div>
-<details><summary>Does it include the game?</summary><p>No. Use your own US <code>.z64</code> dump. SHA-1: <code>579C48E211AE952530FFC8738709F078D5DD215E</code>.</p></details>
-<details><summary>Can I play with a controller?</summary><p>The Android release will be touch-only. Older test builds may still accept gamepads.</p></details>
-</div></div></section>
+<section id="about" class="course-showcase" aria-labelledby="about-title">
+ <span id="setup" class="legacy-anchor"></span>
+ <h2 id="about-title" class="course-title">What is Spaghetti Kart Tour?</h2>
+ <div class="course-lead">
+  <div class="course-banner">Race the classics</div>
+  <p>Spaghetti Kart Tour is free and open source. Race Mario Kart 64’s original courses on your Android phone, with controls made for touch.</p>
+ </div>
+ <div class="course-art">
+  <div class="course-ribbon" role="group" tabindex="0" aria-label="Featured Mario Kart 64 courses. Focus the strip to pause its motion.">
+   <div class="course-reel" id="course-reel"><div class="course-frames">
+   <figure><svg viewBox="141 468 1120 598" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/mario-raceway.webp" width="1400" height="1179"/></svg><figcaption class="course-caption">Mario Raceway</figcaption></figure>
+   <figure><svg viewBox="141 458 1118 592" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/kalimari-desert.webp" width="1400" height="1156"/></svg><figcaption class="course-caption">Kalimari Desert</figcaption></figure>
+   <figure><svg viewBox="160 416 1070 618" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><image href="assets/courses/koopa-troopa-beach.webp" width="1400" height="1137"/></svg><figcaption class="course-caption">Koopa Troopa Beach</figcaption></figure>
+   </div></div>
+  </div>
+  <img class="course-mario" src="assets/courses/mario-kart.webp" alt="" width="720" height="686" loading="lazy" decoding="async">
+ </div>
+</section>
+<div id="features" class="feature-stories">
+<section id="touch-controls" class="feature-story" aria-labelledby="touch-controls-title">
+ <div class="wrap feature-shell">
+  <div class="feature-copy">
+   <h2 id="touch-controls-title">Touch Controls</h2>
+   <p>Swipe to steer, drift around corners, and tap to throw a shell. Your kart takes care of the gas.</p>
+  </div>
+  <figure class="feature-visual cutout" aria-hidden="true">
+   <img src="assets/features/drift.webp" alt="" width="421" height="601" loading="lazy" decoding="async">
+  </figure>
+ </div>
+</section>
+<section id="achievements" class="feature-story art-first" aria-labelledby="achievements-title">
+ <div class="wrap feature-shell">
+  <div class="feature-copy">
+   <h2 id="achievements-title">Achievements</h2>
+   <p>Win cups and fill your trophy cabinet. Can you take gold at 150cc?</p>
+  </div>
+  <figure class="feature-visual scene" aria-hidden="true">
+   <img src="assets/features/victory.webp" alt="" width="400" height="380" loading="lazy" decoding="async">
+  </figure>
+ </div>
+</section>
+<section id="quick-race" class="feature-story" aria-labelledby="quick-race-title">
+ <div class="wrap feature-shell">
+  <div class="feature-copy">
+   <h2 id="quick-race-title">Quick Race</h2>
+   <p>One race, your choice of track. Pick a favorite and go.</p>
+  </div>
+  <figure class="feature-visual scene" aria-hidden="true">
+   <img src="assets/features/quick-grid.webp" alt="" width="900" height="675" loading="lazy" decoding="async">
+  </figure>
+ </div>
+</section>
+<section id="multiplayer" class="feature-story art-first" aria-labelledby="multiplayer-title">
+ <div class="wrap feature-shell">
+  <div class="feature-copy">
+   <span class="feature-kicker soon">Coming Soon</span>
+   <h2 id="multiplayer-title">Multiplayer</h2>
+   <p>Go head-to-head with friends.</p>
+  </div>
+  <figure class="feature-visual scene" aria-hidden="true">
+   <img src="assets/features/friends.webp" alt="" width="531" height="365" loading="lazy" decoding="async">
+  </figure>
+ </div>
+</section>
+</div>
+<section id="discord" class="feature-story" aria-labelledby="discord-title">
+ <div class="wrap feature-shell">
+  <div class="feature-copy">
+   <h2 id="discord-title">Join Discord</h2>
+   <p>Share a clip, talk favorite tracks, or just come say hi.</p>
+   <a class="btn primary" href="https://discord.gg/yxdYrFNqvN">Join the Spaghetti Kart Tour Discord</a>
+  </div>
+  <figure class="feature-visual cutout" aria-hidden="true">
+   <img src="assets/features/lakitu.webp" alt="" width="181" height="202" loading="lazy" decoding="async">
+  </figure>
+ </div>
+</section>
+<section class="social-strip" id="news" aria-labelledby="social-title">
+ <div class="wrap">
+  <div class="social-head">
+   <h2 id="social-title">Latest updates</h2>
+   <a class="social-link" href="https://bsky.app/profile/spaghettikarttour.bsky.social">Follow on Bluesky</a>
+  </div>
+  <p class="social-message" id="social-status" role="status" hidden></p>
+  <noscript><p>Open Bluesky to see the latest project posts.</p></noscript>
+  <ol class="social-feed" id="social-posts" aria-label="Latest Spaghetti Kart Tour posts" hidden></ol>
+ </div>
+</section>
+<section id="roadmap" class="tour-roadmap" aria-labelledby="roadmap-title">
+ <div class="road-banner">
+  <div class="wrap road-intro">
+   <p class="road-kicker">Spaghetti Kart Tour</p>
+   <h2 id="roadmap-title">Roadmap</h2>
+   <p>Solo racing first. More ways to race to come.</p>
+  </div>
+ </div>
+ <div class="wrap road-body">
+  <ol class="road-grid" aria-label="Plans for Spaghetti Kart Tour">
+   <li class="road-stage road-built">
+    <div class="road-marker" aria-hidden="true">01</div>
+    <div class="road-card">
+     <span class="road-status">Ready</span>
+     <h3>Classic races</h3>
+     <ul>
+      <li>Original cups and Time Trials</li>
+      <li>50cc, 100cc and 150cc racing</li>
+      <li>Swipe steering, automatic acceleration, drifting and items</li>
+     </ul>
+    </div>
+   </li>
+   <li class="road-stage road-built">
+    <div class="road-marker" aria-hidden="true">02</div>
+    <div class="road-card">
+     <span class="road-status">Ready</span>
+     <h3>Made for phones</h3>
+     <ul>
+      <li>Set up on your phone and race offline</li>
+      <li>Portrait and landscape play</li>
+      <li>Practice Drive to learn the touch controls</li>
+     </ul>
+    </div>
+   </li>
+   <li class="road-stage road-now" aria-current="step">
+    <div class="road-marker" aria-hidden="true">03</div>
+    <div class="road-card">
+     <span class="road-status">Available now</span>
+     <h3>Android Alpha 1</h3>
+     <ul>
+      <li>Grand Prix and cup trophies</li>
+      <li>Quick Race on any available course</li>
+      <li>Time Trials to beat your best time</li>
+      <li>Practice Drive to learn the touch controls</li>
+     </ul>
+    </div>
+   </li>
+   <li class="road-stage road-next">
+    <div class="road-marker" aria-hidden="true">04</div>
+    <div class="road-card">
+     <span class="road-status">Coming later</span>
+     <h3>Race with friends</h3>
+     <p>Challenge friends in local and online races.</p>
+    </div>
+   </li>
+  </ol>
+ </div>
+</section>
+<section id="faq" aria-labelledby="faq-title"><div class="wrap columns"><div class="faq-heading"><h2 id="faq-title">FAQ</h2><img class="faq-racer" src="assets/courses/toad-cutout.webp" alt="" loading="lazy" decoding="async"></div><div class="faq-list"><details><summary>Where can I download it?</summary><p>Use <a href="#download">Play Now</a> at the top of the page. Open the downloaded APK to install, then select your ROM when the game asks for it.</p></details>
+<details><summary>Is Spaghetti Kart Tour free?</summary><p>Yes. Spaghetti Kart Tour is completely free to download and play. You’ll still need a compatible ROM dump from your own legally acquired copy of Mario Kart 64.</p></details>
+<details><summary>What do I need to play?</summary><p>An Android phone and a compatible ROM dump from your own legally acquired copy of Mario Kart 64. Use a USA Mario Kart 64 ROM in <code>.z64</code> format. No ROM is included.</p></details>
+<details><summary>Will it work on my phone?</summary><p>The first alpha needs Android 7.0 or newer and a 64-bit ARM (arm64-v8a) phone. Performance can vary by device.</p></details>
+<details><summary>Do I need a computer or emulator?</summary><p>No separate emulator is needed. Once you have your ROM dump, setup happens on your phone.</p></details>
+<details><summary>Can I play with a controller?</summary><p>No. Spaghetti Kart Tour on Android is designed for touch controls only.</p></details>
+<details><summary>Can I play in portrait or landscape?</summary><p>Yes. You can race in portrait or landscape.</p></details>
+<details><summary>Can I play offline?</summary><p>The base game is designed for offline play after setup, with no account required.</p></details>
+<details><summary>Is it Mario Kart Tour?</summary><p>No. It’s a separate, unofficial fan project based on Mario Kart 64. Mario Kart Tour is an inspiration for the touch controls.</p></details>
+<details><summary>Can I race friends online?</summary><p>Not at launch. The first release focuses on single-player racing.</p></details>
+<details><summary>Is there an iPhone version?</summary><p>There’s no iPhone version announced. The project is focused on Android.</p></details></div></div></section>
 </main>
-<footer><div class="wrap"><p>Unofficial fan project. Built on <a href="https://github.com/HarbourMasters/SpaghettiKart">SpaghettiKart</a> and its <a href="https://github.com/izzy2lost/SpaghettiKart">Android port</a>. Not affiliated with Nintendo. Background imagery shows classic Mario Kart 64 courses.</p></div></footer>
+<footer class="site-footer"><div class="wrap"><p>Unofficial fan project. Not affiliated with Nintendo. Mario Kart 64 artwork: Nintendo, via the <a class="art-credit" href="https://www.mariowiki.com/Gallery:Mario_Kart_64#Artwork">Super Mario Wiki gallery</a>. <a class="art-credit" href="https://github.com/JPLuker/SpaghettiKartTour/blob/main/docs/assets/features/CREDITS.md">Feature artwork credits</a>.</p></div></footer>
 <script>
 (() => {
+ const reel = document.querySelector(".course-reel");
+ const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+ if (reel) {
+   const ribbon = reel.parentElement;
+   const duplicate = reel.firstElementChild.cloneNode(true);
+   duplicate.setAttribute("aria-hidden", "true");
+   reel.append(duplicate);
+   reel.dataset.motion = "";
+   let visible = !("IntersectionObserver" in window);
+   const syncMotion = () => {
+     reel.dataset.playing = String(visible && !reduceMotion.matches);
+     ribbon.tabIndex = reduceMotion.matches ? -1 : 0;
+   };
+   if ("IntersectionObserver" in window) {
+     new IntersectionObserver(([entry]) => {
+       visible = entry.isIntersecting;
+       syncMotion();
+     }).observe(ribbon);
+   }
+   reduceMotion.addEventListener("change", syncMotion);
+   syncMotion();
+ }
  const hero = document.querySelector(".hero");
  if (!hero) return;
  const root = document.documentElement;
@@ -67,6 +438,115 @@ html.has-scroll-nav header{position:fixed;inset:0 0 auto;z-index:15;visibility:h
  addEventListener("pageshow", queue);
  addEventListener("load", queue);
  sync();
+})();
+</script>
+<script>
+(() => {
+ const section = document.getElementById("news");
+ const list = document.getElementById("social-posts");
+ const status = document.getElementById("social-status");
+ const account = "spaghettikarttour.bsky.social";
+ const base = "https://bsky.app/profile/" + account;
+ const endpoint = new URL("https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed");
+ endpoint.search = new URLSearchParams({actor: account, filter: "posts_no_replies", limit: "10"});
+ const label = (message) => { status.hidden = false; status.textContent = message; };
+ const node = (tag, className, text) => {
+   const el = document.createElement(tag);
+   if (className) el.className = className;
+   if (text) el.textContent = text;
+   return el;
+ };
+ const dateFormat = new Intl.DateTimeFormat("en", {year:"numeric", month:"short", day:"numeric"});
+ async function loadPosts() {
+   label("Loading the latest Bluesky posts…");
+   const timeout = new AbortController();
+   const timer = window.setTimeout(() => timeout.abort(), 6500);
+   try {
+     const response = await fetch(endpoint, {signal:timeout.signal, credentials:"omit", referrerPolicy:"no-referrer"});
+     if (!response.ok) throw Error("Feed unavailable");
+     const data = await response.json();
+     if (!Array.isArray(data.feed)) throw Error("Invalid feed");
+     const seen = new Set();
+     for (const entry of data.feed) {
+       const post = entry?.post;
+       const record = post?.record;
+       if (String(post?.author?.handle).toLowerCase() !== account || record?.reply ||
+           typeof record?.text !== "string" || typeof post?.uri !== "string") continue;
+       const match = /^at:\/\/[^/]+\/app\.bsky\.feed\.post\/([A-Za-z0-9_.~:-]+)$/.exec(post.uri);
+       if (!match || seen.has(match[1])) continue;
+       seen.add(match[1]);
+       const item = node("li");
+       const card = node("article","social-post");
+       const meta = node("div","social-post-meta");
+       const author = node("div","social-author");
+       const avatar = node("img","social-avatar");
+       const fallbackAvatar = "./assets/brand/sk-tour-tab-32.png";
+       const publicAvatar = post.author.avatar;
+       avatar.alt = "";
+       avatar.width = avatar.height = 36;
+       avatar.loading = "lazy";
+       avatar.referrerPolicy = "no-referrer";
+       if (typeof publicAvatar === "string" && publicAvatar.startsWith("https://cdn.bsky.app/")) {
+         avatar.addEventListener("error", () => { avatar.src = fallbackAvatar; }, {once:true});
+         avatar.src = publicAvatar;
+       } else {
+         avatar.src = fallbackAvatar;
+       }
+       author.append(avatar, node("strong",null,"Spaghetti Kart Tour"));
+       meta.append(author);
+       const date = new Date(record.createdAt);
+       if (Number.isFinite(date.getTime())) {
+         const time = node("time",null,dateFormat.format(date));
+         time.dateTime = date.toISOString();
+         meta.append(time);
+       }
+       card.append(meta, node("p","social-post-body",record.text));
+       const embed = post.embed?.media ?? post.embed;
+       if (Array.isArray(embed?.images)) {
+         const gallery = node("div","social-post-images");
+         for (const image of embed.images.slice(0,4)) {
+           if (typeof image.thumb !== "string" || !image.thumb.startsWith("https://cdn.bsky.app/")) continue;
+           const preview = node("img");
+           preview.src = image.thumb;
+           preview.alt = typeof image.alt === "string" ? image.alt : "";
+           preview.loading = "lazy";
+           preview.referrerPolicy = "no-referrer";
+           gallery.append(preview);
+         }
+         if (gallery.childElementCount) card.append(gallery);
+       }
+       const link = node("a","social-post-open","Open post");
+       link.href = base + "/post/" + encodeURIComponent(match[1]);
+       link.setAttribute("aria-label", Number.isFinite(date.getTime()) ?
+         "Open Bluesky post from " + dateFormat.format(date) : "Open post on Bluesky");
+       card.append(link);
+       item.append(card);
+       list.append(item);
+       if (list.childElementCount === 3) break;
+     }
+     if (!list.childElementCount) {
+       label("No recent project posts to show yet.");
+       return;
+     }
+     list.hidden = false;
+     status.hidden = true;
+   } catch {
+     label("The feed couldn’t load. You can still open the project profile on Bluesky.");
+   } finally {
+     window.clearTimeout(timer);
+   }
+ }
+ if ("IntersectionObserver" in window) {
+   const observer = new IntersectionObserver((entries) => {
+     if (entries.some(entry => entry.isIntersecting)) {
+       observer.disconnect();
+       void loadPosts();
+     }
+   }, {rootMargin:"350px"});
+   observer.observe(section);
+ } else {
+   void loadPosts();
+ }
 })();
 </script>
 </body>

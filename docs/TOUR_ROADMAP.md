@@ -1,6 +1,28 @@
-# SpaghettiKartTour roadmap
+# Spaghetti Kart Tour roadmap
 
-These are planned features, not features in a released APK. Finish and verify the touch-first Android build before starting expansions: normal installation, ROM import, steering in a real race, touch menus, and both orientations. SpaghettiKartTour on Android is touch-only by design. Preserve the original cups, racing physics, saves, and manually installed mods.
+## Available now: Android Alpha 1
+
+[Download Alpha 1](https://github.com/JPLuker/SpaghettiKartTour/releases/tag/v0.1.0-alpha.1). Play Grand Prix with cup trophies, Quick Race, Time Trials, and Practice Drive. Touch controls support portrait and landscape play. Android is the target; a compatible US Mario Kart 64 ROM is required and not included.
+
+## Next public alpha: Controls and replay
+
+- Add an **optional Tour-style Manual Drift** setting. Swipe left or right on the driving surface to start and hold a drift, then lift to end it. Use a separate **Steer** control to turn without drifting. There is no dedicated drift zone in this mode.
+- Keep existing touch controls as the default and preserve players’ current settings. Teach the new mode in Practice Drive.
+- **Quick Race rematches:** add Race Again and Change Track to the results screen. Keep the selected driver, engine class, and ruleset so players can start another race without repeating setup.
+- **Time Trial splits:** show how far ahead of or behind your personal best you are each lap, for the same course and ruleset. Show no comparison until a valid personal best exists.
+- **Stretch goal:** a saved personal-best ghost. Don’t hold the release for it.
+- **Private tester gate:** verify both orientations, drift start and release, normal steering, items, brake/reverse, rematches, and that existing saves and best times survive the update. Keep the stable public APK unchanged until the candidate is tested.
+
+## Release order
+
+1. **Alpha 1** is live. **Next public alpha** targets Tour-style Manual Drift, faster Quick Race rematches, and Time Trial splits.
+2. **Later updates:** further touch and tutorial improvements, plus Time Trial ghosts if they miss the next alpha.
+3. **Multiplayer:** prove nearby racing on two Android phones first, then work toward private online rooms through a relay. Both players must use the same Classic/Modern ruleset. No release date yet.
+4. **By 1.0:** aim to support compatible community track packs, with creator permission and Android testing before distribution.
+5. **After 1.0:** add individual courses already ported to the engine, working through the Mario Kart games in release order. Additional content depends on permissions and compatibility.
+   - Include **Mario Kart Arcade GP**, **Arcade GP 2**, **Arcade GP DX**, and **Arcade GP VR** in the course audit. Record shared layouts once and track distinct variants separately. List ports as candidates only after confirming they target MK64/SpaghettiKart; verify Android compatibility and redistribution permissions before inclusion. VR is a course research entry, not planned VR support.
+
+The notes below describe longer-term scope, not features promised for the next alpha. Keep the original cups, saves, and manually installed mods intact.
 
 ## Downloadable expansions
 
@@ -11,13 +33,20 @@ The goal is for a community track pack to feel like an expansion, not a collecti
 - **Quick Race.** Let a player pick any installed course, stock or expansion, and start one race without entering a cup. Show which pack a course is from; unavailable content should not appear playable.
 - **Start with one proven pack.** Verify one authorized SpaghettiKart-native custom course on Android, then build one small downloadable cup around known-good courses. Reuse [SpaghettiKart's mod formats and metadata](https://github.com/HarbourMasters/SpaghettiKart/blob/main/docs/modding.md); add the catalog and cup metadata separately. Don't assume ROM hacks are compatible. Give packs, cups, and courses stable IDs. Verify package integrity, stage installs so partial downloads never register, and keep the previous working version if an update fails. Removing a pack must not wipe stock saves or earned achievements.
 
-## Touch-only launch requirement
+## Touch-only requirement
 
-Physical controllers must not provide a racing input path in the Android fork. Block USB and Bluetooth gamepad driving at the Android input boundary, including both axes and buttons, and remove gamepad control options from the app. Do not change upstream desktop or Switch behavior or interfere with Android's system navigation. Before launch, verify on-device that connected gamepads cannot steer, accelerate, brake, drift, or use items, and that touch controls still work normally with a gamepad connected. This applies to solo play as well as future multiplayer.
+Physical controllers must not provide a racing input path in the Android fork. Block USB and Bluetooth gamepad driving at the Android input boundary, including both axes and buttons, and remove gamepad control options from the app. Do not change upstream desktop or Switch behavior or interfere with Android's system navigation. On each candidate, verify on-device that connected gamepads cannot steer, accelerate, brake, drift, or use items, and that touch controls still work normally with a gamepad connected. This applies to solo play as well as future multiplayer.
+
+## ROM compatibility
+
+The Android importer currently verifies the supported US `.z64` dump by its exact SHA-1 before extracting assets. Keep that baseline working. Players must supply a compatible dump from their own legally acquired copy of Mario Kart 64. Never distribute ROMs or game files.
+
+- **First: byte order, not region.** Recognize the raw N64 header rather than trusting the filename. Accept standard `.z64`, `.v64`, and `.n64` byte orders for the same supported US data only after normalizing a temporary copy to canonical big-endian and verifying the existing checksum. Do not modify the original or bypass validation. Test known-good variants plus misnamed, truncated, corrupt, and wrong-game inputs; verify extraction and a real race in each accepted format.
+- **Then: additional regions and revisions.** [The upstream decomp](https://github.com/n64decomp/mk64/blob/master/README.md) identifies European 1.0 and 1.1 ROMs, but upstream [SpaghettiKart's setup](https://github.com/HarbourMasters/SpaghettiKart/blob/main/README.md) is based on the supported USA dump. European and Japanese support needs separate verified extraction mappings, checksum allowlists, and compatibility tests. Verify import, menus/text, race behavior, and save/mod behavior for each revision before advertising it. Start with one European revision as the first region pilot; investigate Japanese and other known revisions separately. Keep regional expansion out of the next alpha’s critical path.
 
 ## Post-alpha quality of life
 
-Start with stock-track **Quick Race** and **Race Again**: pick one course, reuse the last driver and engine class, and offer Race Again and Change Track in the results screen. Keep Quick Race independent of downloadable packs and Grand Prix progress. Next consider autosaved Time Trial ghosts and live splits, left/right touch layouts and sensitivity, short DS-style practice missions, and optional Quick Race item presets. Keep Smart Steering and rewind out of this first batch.
+Stock-track **Quick Race** shipped in Alpha 1. The next alpha targets Race Again, Change Track, and Time Trial splits. Keep stock Quick Race independent of downloadable packs and Grand Prix progress. Later candidates include left/right touch layouts and sensitivity, short DS-style practice missions, and optional Quick Race item presets. Keep Smart Steering and rewind out of this first batch.
 
 ## Guest drivers and alternate outfits
 
@@ -26,19 +55,9 @@ Start with stock-track **Quick Race** and **Race Again**: pick one course, reuse
 - **Make unlocks visible and permanent.** The garage should show what earns each outfit or guest, such as completing a cup challenge or earning gold. Reuse Local Achievements for the unlock flags. No account, loot boxes, or timed availability. Installing a pack makes its cup and unlock goals available offline.
 - **Research before porting.** [Upstream SpaghettiKart](https://github.com/HarbourMasters/SpaghettiKart/blob/main/docs/modding.md) documents current custom drivers as replacements. [Mario Kart 64 PC Ultimate](https://github.com/Ricky69Gameplays69Caballo/Mario-Kart-64-PC-Ultimate) is a source-level lead; confirm that extra drivers can coexist with the stock eight rather than just switching sets. [Hooting Time](https://github.com/HootHootN64/HootingTime/blob/main/ChangeLog) documents 16 playable characters in an N64 ROM hack. Use it as a reference, not a drop-in mod. Verify code and asset permissions before adopting anything.
 
-## Themed expansions: Sonic Prix (working title)
+## Local achievements
 
-An optional expansion can pair a themed Grand Prix with a guest-driver roster, individual Quick Race tracks, and local challenges and rewards. **Sonic Prix** is the first candidate: Sonic first, then Tails, Knuckles, Amy, Shadow and Eggman, with room for more Sonic characters as compatible, cleared assets become available. These should all be distinct drivers, not skins over the stock roster. Start with one playable guest and one verified themed track; grow that into a four-course cup. Green Hill, Chemical Plant, Casino Night and Sky Sanctuary are design candidates, not confirmed ports. Consider a cup badge and a bonus outfit as rewards.
-
-No Android-compatible, drop-in Sonic Prix pack has been verified. Check existing mods for source, compatibility and redistribution permission for code, sprites, music, and tracks. Don't bundle ripped assets, ROMs, or content we don't have permission to distribute. Keep the pack optional; removing it must leave stock cups, drivers and saves intact.
-
-## Local achievements (before Android alpha)
-
-**Scheduled before the Android alpha**, independent of packs, multiplayer and any official RetroAchievements work. The first set is in (`Achievements.kt`, `TourAchievements.c`): gold trophies for the four stock cups at 50, 100 and 150cc, a sweep per class, a podium finish, a perfect 36-point Grand Prix, and Time Trials milestones (first record, a whole cup, all 16 courses, beating your own record). They are read from committed results only: the game's saved trophies and records, plus each finished cup as the game saves its trophy. Practice, quits, retries and unfinished cups award nothing, and each achievement unlocks once. There is an offline progress screen (trophy button on the title and Game Select) and one-time unlock banners outside races.
-
-Still to add once their game paths are verified on a device: Mirror trophies and an all-16-gold milestone; class- and driver-specific perfect cups; first rocket start and first earned mini-turbo (from real gameplay events, never from a button, swipe or animation); staff-ghost unlocks; per-course mushroom-free targets calibrated for this build. Deferred past alpha: zero-wall cups, reverse finishes, exploit shortcuts, camera tricks and rank-history challenges. The [Mario Kart 64 RetroAchievements set](https://retroachievements.org/game/10078) is a reference for ideas only; names, badges and rules are our own.
-
-Add an in-game Achievements screen and unlock notifications. An account or internet connection must not be required, and unlocks should persist across app restarts and normal updates. Start with a small set of game-native goals (for example, finishing a cup or earning gold) and leave room for achievements tied to particular expansion cups. Test that canceled races don't unlock finish goals and that replaying a milestone doesn't award it twice.
+Keep the in-game local achievements and cup trophies separate from online accounts. Preserve unlocks across restarts and normal updates, and leave room for achievements tied to expansion cups. Test that canceled races don't unlock finish goals and that replaying a milestone doesn't award it twice.
 
 The local system is the baseline even if it never reports to retroachievements.org. Keep it clearly labeled **Local Achievements**; don't claim official RetroAchievements support, website progress, leaderboards, or Hardcore mode. Official integration is a separate investigation, not a dependency for this work.
 
@@ -51,27 +70,10 @@ Keep Mario Kart 64 as the game. Mario Kart DS is the model for how friends find 
 - **Test the awkward cases.** Test two phones on a router and on a hotspot, stale lobbies, mismatched builds, a dropped phone, and inconsistent race state. Same-room ease matters; remote play is a separate milestone below, not a launch blocker for nearby play.
 - **Technical lead:** [mk64-online](https://github.com/gregoryjayuk/mk64-online) documents two-computer netplay and one full-screen view per player in a SpaghettiKart fork. Audit licensing, source compatibility, and Android behavior before adopting anything. It is evidence to investigate, not proof that our Android fork already supports it.
 
-## Private online rooms (self-hosted relay)
+## Private online rooms (relay)
 
 Support friends in different households as part of SpaghettiKartTour. The target is **Host Online → share room code → Join Online**, with each player using a compatible Android build and their own copy of the game. The relay forwards race traffic; it does not host a copy of the game, stream video, or eliminate latency. Use the existing two-player [mk64-online](https://github.com/gregoryjayuk/mk64-online#online-play-this-fork) relay as a technical reference and verify Android client compatibility before deploying anything.
 
-- **Private pilot:** Run the relay on LukerPlus or a dedicated guest on that machine. Use Tailscale with only the relay's UDP port allowed to invited test devices. Verify two players on genuinely different networks, including a mobile connection. Don't open a home router port for this test.
-- **Easier joining later:** Use a public UDP-capable relay endpoint so friends do not need a VPN app. A home host needs working inbound UDP and a reachable public address; if the ISP uses carrier-grade NAT or players are far apart, use a VPS in a region with good latency for the group. Expose only the relay, not home services.
+- **Private pilot:** Start with a dedicated relay and invited testers on separate networks, including mobile data. The goal is a publicly reachable relay with private room codes, not player-hosted port forwarding or public matchmaking.
 - **Acceptance:** Complete a stock-track race and rematch from separate networks, confirm matching race state and understandable disconnect behavior, and test steering under real-world latency. Verify larger rooms independently. Keep remote invites private by default; public matchmaking is not required.
 
-## Suggested order
-
-1. Finish the touch-first playable alpha, including Local Achievements, and verify it on an Android device through a whole cup.
-2. Ship stock Quick Race and Race Again; prove one custom course on Android.
-3. Add a small downloadable pack and play its Grand Prix end to end; pack cups can then add their own local achievements.
-4. Prove a true ninth driver and per-driver alternate outfits. After both the roster and cup paths work, pilot Sonic Prix with one guest and one track before expanding the set.
-5. Prototype nearby two-phone VS on stock tracks; expand the player count only after device tests pass.
-6. Test a private two-player relay across separate networks, then validate larger rooms and simplify joining.
-
-## Race modifiers
-
-The [Android modifier inventory](ANDROID_RACE_MODIFIERS.md) records the current CPU, engine-class, track and item behaviours, handling of saved settings, and possible future modes.
-
-### Post-alpha 200cc investigation
-
-The existing custom-CC calculation interpolates player kart parameters in `src/spawn_players.c` and CPU targets in `src/code_80005FD0.c`. A 200cc prototype would need touch braking and steering tests, CPU pacing and a sweep of the stock tracks. Design separate record and achievement eligibility before offering it. Stock classes and Mirror retain their current rules and unlocks.

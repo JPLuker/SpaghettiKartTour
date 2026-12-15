@@ -87,13 +87,16 @@ jobs:
       uses: gradle/actions/setup-gradle@v4
 
     - name: Update version
+      env:
+        RELEASE_VERSION: ${{ inputs.version }}
       run: |
+        [[ "$RELEASE_VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ ]] || { echo "::error::Invalid release version"; exit 1; }
         BUILD_FILE=android/app/build.gradle.kts
         CURRENT_CODE=$(grep -oP 'versionCode = \K[0-9]+' "$BUILD_FILE")
         NEW_CODE=$((CURRENT_CODE + 1))
         sed -i "s/versionCode = $CURRENT_CODE/versionCode = $NEW_CODE/" "$BUILD_FILE"
-        sed -i "s/versionName = \".*\"/versionName = \"${{ github.event.inputs.version }}\"/" "$BUILD_FILE"
-        echo "Updated to version ${{ github.event.inputs.version }} with code $NEW_CODE"
+        sed -i "s/versionName = \".*\"/versionName = \"$RELEASE_VERSION\"/" "$BUILD_FILE"
+        echo "Updated to version $RELEASE_VERSION with code $NEW_CODE"
 
     - name: Setup signing keystore
       run: |
@@ -126,6 +129,8 @@ jobs:
 
   create-release:
     needs: build-android
+    outputs:
+      new_release_url: ${{ steps.check-release.outputs.is_new == 'true' && steps.publish.outputs.url || '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -139,9 +144,50 @@ jobs:
         path: .
 
     - name: Rename APK
-      run: mv spaghettikart-release.apk SpaghettiKart-v${{ github.event.inputs.version }}-release.apk
+      env:
+        RELEASE_VERSION: ${{ inputs.version }}
+      run: |
+        [[ "$RELEASE_VERSION" =~ ^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$ ]] || { echo "::error::Invalid release version"; exit 1; }
+        mv -- spaghettikart-release.apk "SpaghettiKart-v${RELEASE_VERSION}-release.apk"
+
+    - name: Check whether the tag already has a published release
+      id: check-release
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        RELEASE_TAG: v${{ inputs.version }}
+      shell: bash
+      run: |
+        python3 - <<'PY'
+        import http.client, json, os
+        from urllib.parse import quote
+
+        tag = quote(os.environ['RELEASE_TAG'], safe='')
+        connection = http.client.HTTPSConnection('api.github.com', timeout=15)
+        try:
+            connection.request('GET', f'/repos/{os.environ["GITHUB_REPOSITORY"]}/releases/tags/{tag}', headers={
+                'Authorization': f'Bearer {os.environ["GH_TOKEN"]}',
+                'Accept': 'application/vnd.github+json',
+                'User-Agent': 'SpaghettiKartTour-GitHub-Actions/1.0',
+            })
+            with connection.getresponse() as response:
+                if response.status == 404:
+                    is_new = True
+                elif response.status == 200:
+                    is_new = bool(json.load(response)['draft'])
+                else:
+                    print(f'Could not determine whether the release exists (HTTP {response.status}); skipping announcement.')
+                    is_new = False
+        except (OSError, http.client.HTTPException, ValueError, KeyError):
+            print('Could not check for an existing release; skipping announcement.')
+            is_new = False
+        finally:
+            connection.close()
+        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+            print(f'is_new={str(is_new).lower()}', file=output)
+        PY
 
     - name: Create Release
+      id: publish
       uses: softprops/action-gh-release@v2
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -167,3 +213,15 @@ jobs:
 
           ### 🧩 Mods
           Put mods in `Android/data/com.izzy.kart/files/mods`. They are picked up on the next launch.
+
+  # Releases made with GITHUB_TOKEN do not emit a second Actions workflow run.
+  # Call the same notifier here only after a new release succeeded.
+  announce-release:
+    needs: create-release
+    if: ${{ needs.create-release.outputs.new_release_url != '' }}
+    permissions: {}
+    uses: ./.github/workflows/announce-discord-release.yml
+    with:
+      release_url: ${{ needs.create-release.outputs.new_release_url }}
+    secrets:
+      DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}

@@ -1,4 +1,6 @@
-# SpaghettiKartTour
+# Spaghetti Kart Tour
+
+![Spaghetti Kart Tour](docs/assets/brand/wordmark.webp)
 
 **Mario Kart 64 with touch controls built for Android.** SpaghettiKartTour is an unofficial, Android-focused fork of SpaghettiKart. The goal is to keep Mario Kart 64's tracks, gameplay, and racing physics while making it feel natural to play on a phone.
 
