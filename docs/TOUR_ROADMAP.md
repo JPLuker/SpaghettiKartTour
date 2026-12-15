@@ -4,16 +4,19 @@
 
 [Download Alpha 1](https://github.com/JPLuker/SpaghettiKartTour/releases/tag/v0.1.0-alpha.1). Play Grand Prix with cup trophies, Quick Race, Time Trials, and Practice Drive. Touch controls support portrait and landscape play. Android is the target; a compatible US Mario Kart 64 ROM is required and not included.
 
-## Next public alpha: Tour-style Manual Drift
+## Next public alpha: Controls and replay
 
 - Add an **optional Tour-style Manual Drift** setting. Swipe left or right on the driving surface to start and hold a drift, then lift to end it. Use a separate **Steer** control to turn without drifting. There is no dedicated drift zone in this mode.
 - Keep existing touch controls as the default and preserve players’ current settings. Teach the new mode in Practice Drive.
-- Verify on the private Android tester feed first: drift start and release, normal steering, items, brake/reverse, and behavior in portrait and landscape. Keep the stable public APK unchanged until the candidate is tested.
+- **Quick Race rematches:** add Race Again and Change Track to the results screen. Keep the selected driver, engine class, and ruleset so players can start another race without repeating setup.
+- **Time Trial splits:** show how far ahead of or behind your personal best you are each lap, for the same course and ruleset. Show no comparison until a valid personal best exists.
+- **Stretch goal:** a saved personal-best ghost. Don’t hold the release for it.
+- **Private tester gate:** verify both orientations, drift start and release, normal steering, items, brake/reverse, rematches, and that existing saves and best times survive the update. Keep the stable public APK unchanged until the candidate is tested.
 
 ## Release order
 
-1. **Alpha 1** is live. **Next public alpha** targets Tour-style Manual Drift.
-2. **Later updates:** Race Again, Time Trial ghosts and splits, and further touch and tutorial improvements are candidates, not promises for the next alpha.
+1. **Alpha 1** is live. **Next public alpha** targets Tour-style Manual Drift, faster Quick Race rematches, and Time Trial splits.
+2. **Later updates:** further touch and tutorial improvements, plus Time Trial ghosts if they miss the next alpha.
 3. **Multiplayer:** prove nearby racing on two Android phones first, then work toward private online rooms through a relay. Both players must use the same Classic/Modern ruleset. No release date yet.
 4. **By 1.0:** aim to support compatible community track packs, with creator permission and Android testing before distribution.
 5. **After 1.0:** add individual courses already ported to the engine, working through the Mario Kart games in release order. Additional content depends on permissions and compatibility.
@@ -42,7 +45,7 @@ The Android importer currently verifies the supported US `.z64` dump by its exac
 
 ## Post-alpha quality of life
 
-Stock-track **Quick Race** shipped in Alpha 1. A later **Race Again** improvement could reuse the last driver and engine class and offer Race Again and Change Track in the results screen. Keep stock Quick Race independent of downloadable packs and Grand Prix progress. Next consider autosaved Time Trial ghosts and live splits, left/right touch layouts and sensitivity, short DS-style practice missions, and optional Quick Race item presets. Keep Smart Steering and rewind out of this first batch.
+Stock-track **Quick Race** shipped in Alpha 1. The next alpha targets Race Again, Change Track, and Time Trial splits. Keep stock Quick Race independent of downloadable packs and Grand Prix progress. Later candidates include left/right touch layouts and sensitivity, short DS-style practice missions, and optional Quick Race item presets. Keep Smart Steering and rewind out of this first batch.
 
 ## Guest drivers and alternate outfits
 
