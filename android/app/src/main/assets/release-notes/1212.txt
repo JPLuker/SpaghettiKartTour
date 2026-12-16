@@ -1,0 +1,3 @@
+Single Player now lists Time Trials, Grand Prix, then Quick Race.
+Multiplayer is marked Coming Soon, with the planned lobby and race choices.
+Tutorial and Achievements are below the race modes.

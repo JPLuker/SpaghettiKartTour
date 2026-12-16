@@ -1,0 +1,233 @@
+diff --git a/include/fast/TourHud.h b/include/fast/TourHud.h
+new file mode 100644
+index 0000000..acbf5ac
+--- /dev/null
++++ b/include/fast/TourHud.h
+@@ -0,0 +1,41 @@
++#pragma once
++
++// SpaghettiKartTour (Android): portrait layout for explicitly tagged 2D groups.
++// Pure arithmetic so it can be tested on a host (android/tests/tour_hud_test.c).
++//
++// The game tags its HUD and on-screen text with display-list markers
++// (src/port/android/TourHudScope.h). Only tagged orthographic 2D work is laid
++// out here; sky, backgrounds, fills, the 3D scene and untagged screens keep
++// libultraship's stock coordinate space.
++
++// Display-list tag carried in a G_NOOP's second word: TOUR_HUD_TAG | anchor.
++#define TOUR_HUD_TAG 0x544F5500u
++#define TOUR_HUD_TAG_MASK 0xFFFFFF00u
++#define TOUR_HUD_END 0xFFu
++enum TourHudAnchor {
++    TOUR_HUD_CENTER = 0, // fitted to the width, centred (titles, results, menus)
++    TOUR_HUD_TOP = 1,    // fitted, and the whole group meets the safe top edge
++    TOUR_HUD_BOTTOM = 2, // fitted, and the whole group meets the safe bottom edge
++};
++
++// band:  height of the original 4:3 screen fitted to the window's width, in NDC
++//        half-heights (aspect * 0.75).
++// Returns the NDC y offset for every primitive of a group with this anchor, so
++// a group (a minimap and its racer dots, a timer and its digits) moves as one.
++static inline float TourHudOffset(int anchor, float band, float safeTop, float safeBottom) {
++    switch (anchor) {
++        case TOUR_HUD_TOP:
++            return (1.0f - 2.0f * safeTop) - band;
++        case TOUR_HUD_BOTTOM:
++            return (-1.0f + 2.0f * safeBottom) + band;
++        default:
++            return 0.0f;
++    }
++}
++
++// Inside a centred group, a primitive spanning (nearly) the whole 240-pixel
++// canvas height is a full-screen dimmer or backdrop: it should cover the
++// window, not just the fitted band. top/bottom are its fitted NDC y range.
++static inline int TourHudCoversScreen(int anchor, float top, float bottom, float band) {
++    return anchor == TOUR_HUD_CENTER && (top - bottom) >= 1.8f * band;
++}
+diff --git a/include/fast/interpreter.h b/include/fast/interpreter.h
+index 5d87f4e..e4af51d 100644
+--- a/include/fast/interpreter.h
++++ b/include/fast/interpreter.h
+@@ -219,6 +219,9 @@ struct LoadedVertex {
+     float u, v;
+     struct RGBA color;
+     uint8_t clip_rej;
++#ifdef __ANDROID__
++    bool tour2d = false; // SpaghettiKartTour: tagged 2D group laid out for a portrait screen
++#endif
+ };
+ 
+ struct RawTexMetadata {
+@@ -483,6 +486,14 @@ class Interpreter {
+     void AdjustWidthHeightForScale(uint32_t& width, uint32_t& height, uint32_t nativeWidth,
+                                    uint32_t nativeHeight) const;
+     float AdjXForAspectRatio(float x) const;
++#ifdef __ANDROID__
++    // SpaghettiKartTour: on a portrait screen, tagged 2D groups (HUD, titles,
++    // menus) are fitted to the window's width instead of following the 3D view.
++    int mTourHudAnchor = -1; // -1: untagged, stock layout
++    bool TourPortrait2D() const;
++    float TourBand() const;
++    void TourAnchor(LoadedVertex* out, LoadedVertex* const* in) const;
++#endif
+     void AdjustVIewportOrScissor(XYWidthHeight* area);
+     void CalcAndSetViewport(const F3DVp_t* viewport);
+ 
+diff --git a/src/fast/interpreter.cpp b/src/fast/interpreter.cpp
+index 04dff04..9059d0f 100644
+--- a/src/fast/interpreter.cpp
++++ b/src/fast/interpreter.cpp
+@@ -1537,6 +1537,62 @@ float Interpreter::AdjXForAspectRatio(float x) const {
+     }
+ }
+ 
++#ifdef __ANDROID__
++#include "fast/TourHud.h"
++// ---- SpaghettiKartTour (Android): portrait layout for tagged 2D groups -------
++//
++// Stock behaviour keeps the 320x240 canvas's height and widens or narrows x by
++// the window's aspect. That stays for everything untagged: sky, backgrounds,
++// fills and the 3D scene. For groups the game tags (TourHud.h), on a portrait
++// window the 2D work is instead fitted to the window's width at one uniform
++// scale, and TOP/BOTTOM groups move as a whole to the safe edges.
++extern "C" {
++extern int gTourHudMode;         // non-zero: Android touch build, layout enabled
++extern float gTourHudSafeTop;    // fraction of the window height kept clear at the top
++extern float gTourHudSafeBottom; // ... and at the bottom
++}
++
++bool Interpreter::TourPortrait2D() const {
++    if (gTourHudMode == 0 || mTourHudAnchor < 0) {
++        return false;
++    }
++    if (mFbActive && mActiveFrameBuffer != mFrameBuffers.end() &&
++        (!mActiveFrameBuffer->second.resize || mActiveFrameBuffer->second.forceFixedAspect)) {
++        return false;
++    }
++    return (float)mCurDimensions.width * 3.0f < (float)mCurDimensions.height * 4.0f;
++}
++
++// Height of the original 4:3 screen once fitted to the window's width, in NDC
++// half-heights (1.0 would be the whole window).
++float Interpreter::TourBand() const {
++    return ((float)mCurDimensions.width / (float)mCurDimensions.height) * 0.75f;
++}
++
++void Interpreter::TourAnchor(LoadedVertex* out, LoadedVertex* const* in) const {
++    const float band = TourBand();
++    float top = -1e9f, bottom = 1e9f;
++    for (int i = 0; i < 3; i++) {
++        out[i] = *in[i];
++        out[i].clip_rej = 0;
++        const float y = out[i].y / (out[i].w != 0.0f ? out[i].w : 1.0f);
++        top = fmaxf(top, y);
++        bottom = fminf(bottom, y);
++    }
++    if (TourHudCoversScreen(mTourHudAnchor, top, bottom, band)) {
++        // A full-screen dimmer or backdrop inside a tagged screen covers the window.
++        for (int i = 0; i < 3; i++) {
++            out[i].y /= band;
++        }
++        return;
++    }
++    const float shift = TourHudOffset(mTourHudAnchor, band, gTourHudSafeTop, gTourHudSafeBottom);
++    for (int i = 0; i < 3; i++) {
++        out[i].y += shift * out[i].w;
++    }
++}
++#endif
++
+ // Scale the width and height value based on the ratio of the viewport to the native size
+ void Interpreter::AdjustWidthHeightForScale(uint32_t& width, uint32_t& height, uint32_t nativeWidth,
+                                             uint32_t nativeHeight) const {
+@@ -1578,7 +1634,17 @@ void Interpreter::GfxSpVertex(size_t n_vertices, size_t dest_index, const F3DVtx
+             world_pos[2] = v->ob[0] * mtx[0][2] + v->ob[1] * mtx[1][2] + v->ob[2] * mtx[2][2] + mtx[3][2];
+         }
+ 
++#ifdef __ANDROID__
++        // Only orthographic (w independent of z) work inside a tagged group.
++        d->tour2d = TourPortrait2D() && mRsp->P_matrix[2][3] == 0.0f;
++        if (d->tour2d) {
++            y *= TourBand(); // x keeps the full 320-wide canvas
++        } else {
++            x = AdjXForAspectRatio(x);
++        }
++#else
+         x = AdjXForAspectRatio(x);
++#endif
+ 
+         short U = v->tc[0] * mRsp->texture_scaling_factor.s >> 16;
+         short V = v->tc[1] * mRsp->texture_scaling_factor.t >> 16;
+@@ -1756,6 +1822,16 @@ void Interpreter::GfxSpTri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx
+     struct LoadedVertex* v3 = &mRsp->loaded_vertices[vtx3_idx];
+     struct LoadedVertex* v_arr[3] = { v1, v2, v3 };
+ 
++#ifdef __ANDROID__
++    LoadedVertex tour_vertices[3];
++    if (v1->tour2d && v2->tour2d && v3->tour2d) {
++        TourAnchor(tour_vertices, v_arr);
++        v1 = v_arr[0] = &tour_vertices[0];
++        v2 = v_arr[1] = &tour_vertices[1];
++        v3 = v_arr[2] = &tour_vertices[2];
++    }
++#endif
++
+     // if (rand()%2) return;
+ 
+     if (v1->clip_rej & v2->clip_rej & v3->clip_rej) {
+@@ -2806,13 +2882,27 @@ void Interpreter::GfxDrawRectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_
+     lrxf = lrxf / (4.0f * HALF_SCREEN_WIDTH(mActiveFrameBuffer)) - 1.0f;
+     lryf = -(lryf / (4.0f * HALF_SCREEN_HEIGHT(mActiveFrameBuffer))) + 1.0f;
+ 
++#ifdef __ANDROID__
++    const bool tour2d = TourPortrait2D();
++    if (tour2d) {
++        ulyf *= TourBand();
++        lryf *= TourBand();
++    } else {
++        ulxf = AdjXForAspectRatio(ulxf);
++        lrxf = AdjXForAspectRatio(lrxf);
++    }
++#else
+     ulxf = AdjXForAspectRatio(ulxf);
+     lrxf = AdjXForAspectRatio(lrxf);
++#endif
+ 
+     struct LoadedVertex* ul = &mRsp->loaded_vertices[MAX_VERTICES + 0];
+     struct LoadedVertex* ll = &mRsp->loaded_vertices[MAX_VERTICES + 1];
+     struct LoadedVertex* lr = &mRsp->loaded_vertices[MAX_VERTICES + 2];
+     struct LoadedVertex* ur = &mRsp->loaded_vertices[MAX_VERTICES + 3];
++#ifdef __ANDROID__
++    ul->tour2d = ll->tour2d = lr->tour2d = ur->tour2d = tour2d;
++#endif
+ 
+     ul->x = ulxf;
+     ul->y = ulyf;
+@@ -3310,6 +3400,16 @@ bool gfx_noop_handler_f3dex2(F3DGfx** cmd0) {
+     const char* filename = (const char*)(cmd)->words.w1;
+     uint32_t p = C0(16, 8);
+     uint32_t l = C0(0, 16);
++#ifdef __ANDROID__
++    // SpaghettiKartTour: start or end a tagged 2D group (gDPNoOpTag).
++    if (p == 0 && l == 0 && (((uintptr_t)(cmd)->words.w1) & TOUR_HUD_TAG_MASK) == TOUR_HUD_TAG &&
++        ((uintptr_t)(cmd)->words.w1) <= 0xFFFFFFFFu) {
++        const uint32_t anchor = (uint32_t)(cmd)->words.w1 & 0xFFu;
++        Interpreter* gfx = mInstance.lock().get();
++        gfx->mTourHudAnchor = anchor == TOUR_HUD_END ? -1 : (int)anchor;
++        return false;
++    }
++#endif
+     if (p == 7) {
+         g_exec_stack.openDisp(filename, l);
+     } else if (p == 8) {
+@@ -5097,6 +5197,9 @@ void Interpreter::RunGuiOnly() {
+ 
+ void Interpreter::Run(Gfx* commands, const std::unordered_map<Mtx*, MtxF>& mtx_replacements) {
+     SpReset();
++#ifdef __ANDROID__
++    mTourHudAnchor = -1;
++#endif
+ 
+     mGetPixelDepthPending.clear();
+     mGetPixelDepthCached.clear();

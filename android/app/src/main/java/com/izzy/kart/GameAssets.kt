@@ -35,6 +35,7 @@ object GameAssets {
     private const val CONTROLLER_DB = "gamecontrollerdb.txt"
     private const val TORCH_HASHES = "torch.hash.yml"
     private const val STAMP = ".staged-assets"
+    private const val RECIPE_STAMP = ".recipe-hash"
 
     /** Recipes Torch reads while extracting; replaced whenever the APK changes. */
     private val BUNDLED_FILES = listOf("config.yml", ENGINE_ARCHIVE)
@@ -88,9 +89,16 @@ object GameAssets {
             }
 
             // New recipes mean the previous archive is stale, and Torch skips
-            // work whose inputs it believes are unchanged.
-            gameArchive(context).delete()
-            File(target, TORCH_HASHES).delete()
+            // work whose inputs it believes are unchanged. An update that
+            // leaves the recipes alone keeps the archive, so the game still
+            // starts straight away instead of extracting again.
+            val recipes = recipeHash(context)
+            val recipeStamp = File(target, RECIPE_STAMP)
+            if (recipeStamp.takeIf { it.isFile }?.readText() != recipes) {
+                gameArchive(context).delete()
+                File(target, TORCH_HASHES).delete()
+                recipeStamp.writeText(recipes)
+            }
 
             stamp.writeText(expected)
             null
@@ -105,9 +113,23 @@ object GameAssets {
      * a minute or more on older hardware. Returns an error message, or null on
      * success.
      */
-    fun generateGameArchive(context: Context): String? {
+    fun generateGameArchive(context: Context, progress: (Int) -> Unit): String? {
         val dir = gameDir(context)
-        return nativeGenerateGameArchive(romFile(context).absolutePath, dir.absolutePath, dir.absolutePath)
+        val tracker = ExtractionProgress(File(dir, "yamls/us"), progress)
+        if (!tracker.hasRecipes) return "No extraction recipes found."
+        val staging = File(dir, ".tour-extraction")
+        return try {
+            if (staging.exists() && !staging.deleteRecursively()) return "Could not clear the incomplete extraction."
+            if (!staging.mkdir()) return "Could not create the extraction folder."
+            tracker.start()
+            val error = nativeGenerateGameArchive(romFile(context).absolutePath, dir.absolutePath, staging.absolutePath)
+            if (error != null) error
+            else if (!File(staging, GAME_ARCHIVE).renameTo(gameArchive(context))) "Could not save the game archive."
+            else null
+        } finally {
+            tracker.stop()
+            staging.deleteRecursively()
+        }
     }
 
     fun sha1Of(file: File): String {
@@ -128,6 +150,30 @@ object GameAssets {
         // lastUpdateTime moves on every reinstall, so development builds that
         // keep the same versionCode still pick up new assets.
         return "${PackageInfoCompat.getLongVersionCode(info)}:${info.lastUpdateTime}"
+    }
+
+    /** SHA-1 over every extraction recipe in the APK (config.yml and yamls/), paths included. */
+    private fun recipeHash(context: Context): String {
+        val digest = MessageDigest.getInstance("SHA-1")
+        val buffer = ByteArray(1 shl 16)
+        fun add(path: String) {
+            val children = context.assets.list(path)
+            if (children.isNullOrEmpty()) {
+                digest.update(path.toByteArray())
+                context.assets.open(path).use { input ->
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        digest.update(buffer, 0, read)
+                    }
+                }
+            } else {
+                children.sorted().forEach { add("$path/$it") }
+            }
+        }
+        add("config.yml")
+        add("yamls")
+        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun copyAsset(context: Context, assetPath: String, target: File) {

@@ -1,0 +1,8 @@
+<resources>
+    <style name="KartWindow" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#10224A</item>
+    </style>
+    <style name="KartGameWindow" parent="@android:style/Theme.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">#10224A</item>
+    </style>
+</resources>

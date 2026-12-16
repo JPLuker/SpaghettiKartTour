@@ -1,0 +1,3 @@
+Single Player opens its own screen for Time Trials, Grand Prix, and Quick Race.
+Multiplayer remains locked and marked Coming Soon.
+Pick the controls you want to try at the first red light in Tutorial.

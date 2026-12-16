@@ -104,10 +104,19 @@ MarioRaceway::MarioRaceway() {
     Props.Skybox.BottomRight = {216, 232, 248};
     Props.Skybox.BottomLeft = {216, 232, 248};
     Props.Skybox.TopLeft = {0, 184, 248};
+#ifdef __ANDROID__
+    // The taller mobile camera can show behind the perimeter. Continue the
+    // horizon colour there instead of exposing the stock black backdrop.
+    Props.Skybox.FloorTopRight = Props.Skybox.BottomRight;
+    Props.Skybox.FloorBottomRight = Props.Skybox.BottomRight;
+    Props.Skybox.FloorBottomLeft = Props.Skybox.BottomLeft;
+    Props.Skybox.FloorTopLeft = Props.Skybox.BottomLeft;
+#else
     Props.Skybox.FloorTopRight = {0, 0, 0};
     Props.Skybox.FloorBottomRight = {0, 0, 0};
     Props.Skybox.FloorBottomLeft = {0, 0, 0};
     Props.Skybox.FloorTopLeft = {0, 0, 0};
+#endif
     Props.Sequence = MusicSeq::MUSIC_SEQ_MARIO_RACEWAY;
 }
 

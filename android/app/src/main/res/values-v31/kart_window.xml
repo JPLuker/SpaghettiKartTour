@@ -1,0 +1,12 @@
+<resources>
+    <style name="KartWindow" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#10224A</item>
+        <item name="android:windowSplashScreenBackground">#10224A</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tour_wordmark</item>
+    </style>
+    <style name="KartGameWindow" parent="@android:style/Theme.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">#10224A</item>
+        <item name="android:windowSplashScreenBackground">#10224A</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tour_wordmark</item>
+    </style>
+</resources>

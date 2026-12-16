@@ -247,10 +247,27 @@ Vtx fixed_common_vtx_lakitu[] = {
     { { { -28, 35, 0 }, 0, { 0, 4480 }, { 255, 255, 255, 255 } } },
 };
 
+#ifdef __ANDROID__
+// SpaghettiKartTour: starting lights shown so far (TourMenu.c reports it to the
+// app, which offers Rev from the first light until GO). Read only; the start
+// rules (D_8018D168, D_801656F0, start_race) are untouched.
+extern "C" int gTourCountdownLights;
+extern "C" int gTourPractice;
+extern "C" void android_tutorial_start_reset();
+extern "C" int android_tutorial_start_released();
+#define TOUR_LIGHT(n) (gTourCountdownLights = (n))
+#else
+#define TOUR_LIGHT(n)
+#endif
+
 void OLakitu::init_obj_lakitu_starter_and_checkered_flag(s32 objectIndex, s32 playerId) {
     if (playerId == 0) {
         D_801656F0 = 0;
         D_8018D168 = 0;
+        TOUR_LIGHT(0);
+#ifdef __ANDROID__
+        if (gTourPractice) android_tutorial_start_reset();
+#endif
     }
 
     // u8 *tlut = (u8 *) LOAD_ASSET_RAW(common_tlut_lakitu_countdown);
@@ -302,15 +319,21 @@ void OLakitu::update_object_lakitu_starter(s32 objectIndex, s32 arg1) {
                 gObjectList[objectIndex].tlutList += 0x200;
                 if (arg1 == 0) {
                     play_sound2(SOUND_ACTION_COUNTDOWN_LIGHT);
+                    TOUR_LIGHT(1);
                 }
             }
             break;
         case 8:
+#ifdef __ANDROID__
+            // Keep the first red light visible until a tutorial control is chosen.
+            if (arg1 == 0 && gTourPractice && !android_tutorial_start_released()) break;
+#endif
             func_80072E54(objectIndex, 8, 0x0000000F, 1, 6, 0);
             break;
         case 9:
             if ((set_and_run_timer_object(objectIndex, 8) != 0) && (arg1 == 0)) {
                 play_sound2(SOUND_ACTION_COUNTDOWN_LIGHT);
+                TOUR_LIGHT(2);
             }
             break;
         case 10:
@@ -323,6 +346,7 @@ void OLakitu::update_object_lakitu_starter(s32 objectIndex, s32 arg1) {
                 gObjectList[objectIndex].tlutList += 0x200;
                 if (arg1 == 0) {
                     play_sound2(SOUND_ACTION_GREEN_LIGHT);
+                    TOUR_LIGHT(3);
                 }
             }
             break;

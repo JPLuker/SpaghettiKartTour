@@ -1,0 +1,4 @@
+@controls
+The chat bubble opens Social with links to Discord and GitHub.
+Report a bug from Help in Settings.
+Try the control previews without changing your settings.

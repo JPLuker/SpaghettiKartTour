@@ -1,0 +1,4 @@
+@controls
+Tilt now picks up the start of small, deliberate turns.
+Drift, Brake, and Reverse now share one HUD style.
+Try the control previews without changing your settings.
