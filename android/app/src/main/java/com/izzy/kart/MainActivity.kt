@@ -135,6 +135,8 @@ class MainActivity : SDLActivity() {
     @Volatile private var updateOffer: TesterUpdates.Check.Available? = null
     private val alphaNotice by lazy { AlphaNotice(this) }
     private var promptUp = false
+    private val installedVersionNotice by lazy { VersionNotice.installed(this) }
+    private var versionNotesDialog: android.app.Dialog? = null
     private var raceOnboarding: android.app.Dialog? = null
     private var promptScreen = -1
     private var promptScreenSince = 0L
@@ -196,6 +198,17 @@ class MainActivity : SDLActivity() {
             showRaceOnboarding()
             return
         }
+        val installed = installedVersionNotice
+        if (installed != null && prompts.versionNotesDue(moment, installed.code, installed.updatedInstall)) {
+            promptUp = true
+            versionNotesDialog = installed.dialog(this) {
+                versionNotesDialog = null
+                promptUp = false
+            }
+            versionNotesDialog?.show()
+            prompts.versionNotesShown(installed.code)
+            return
+        }
         val offer = updateOffer
         if (offer != null && prompts.updateDue(moment)) {
             updateOffer = null
@@ -220,17 +233,24 @@ class MainActivity : SDLActivity() {
             }
             prefs.edit().putInt(TutorialOffer.CONTROL_KEY, choice.controls).apply()
             onSettingsChanged()
-            prompts.tutorialOffered()
+            finishFirstRunPrompts()
             if (startTutorial) {
                 // Keep covering Game Select until the native practice loading cover takes over.
                 firstPracticeUntil = android.os.SystemClock.uptimeMillis() + FIRST_PRACTICE_HANDOFF_MS
                 tourGoal(S.GOAL_PRACTICE, 0, false)
             }
-        }, declined = { prompts.tutorialOffered() }, closed = {
+        }, declined = { finishFirstRunPrompts() }, closed = {
             raceOnboarding = null
             promptUp = false
         })
         raceOnboarding?.show()
+    }
+
+    private fun finishFirstRunPrompts() {
+        // First-run players already get guided setup; don't stack another
+        // onboarding on top if their app was updated part way through setup.
+        installedVersionNotice?.let { prompts.versionNotesShown(it.code) }
+        prompts.tutorialOffered()
     }
 
     private fun send(item: Int = TourGesture.NONE) {
@@ -441,6 +461,8 @@ class MainActivity : SDLActivity() {
 
     override fun onDestroy() {
         if (tiltInput.isInitialized()) tilt.drive(false)
+        versionNotesDialog?.dismiss()
+        versionNotesDialog = null
         raceOnboarding?.dismiss()
         raceOnboarding = null
         SetupJob.hostVisible = false

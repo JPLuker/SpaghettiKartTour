@@ -266,13 +266,14 @@ internal object TutorialOffer {
                     val steering = TourSettings.DRIFT_TOUR_STEERING
                     val drifting = TourSettings.DRIFT_TOUR
                     val tilt = TourSettings.DRIFT_TILT
-                    val options = listOf(classic to "CLASSIC", steering to "TOUR INSPIRED", tilt to "TILT")
+                    val options = listOf(classic to "SIGNATURE", steering to "TOUR", tilt to "TILT")
                     val tiles = mutableListOf<Pair<Int, AngledButtonView>>()
                     val subTiles = mutableListOf<Pair<Int, AngledButtonView>>()
                     val subPanel = LinearLayout(context).apply {
                         orientation = LinearLayout.VERTICAL
                         tag = "control-tour-options"
                     }
+                    val demo = ControlDemoView(context, controls)
                     fun highlightControl() {
                         val tourInspired = controls == steering || controls == drifting
                         val mainChoice = if (tourInspired) steering else controls
@@ -286,6 +287,7 @@ internal object TutorialOffer {
                         highlight(tiles, mainChoice)
                         highlight(subTiles, controls)
                         subPanel.visibility = if (tourInspired) View.VISIBLE else View.GONE
+                        demo.style = controls
                     }
                     body.line(LinearLayout(context).apply {
                         options.forEach { (id, title) ->
@@ -305,6 +307,9 @@ internal object TutorialOffer {
                         }
                     }, top = 4)
                     body.line(subPanel, top = 8)
+                    body.addView(demo, LinearLayout.LayoutParams(-1, dp(if (wide) 90 else 116)).apply {
+                        topMargin = dp(10)
+                    })
                     highlightControl()
                     footer.button("CONTINUE", "controls-continue", UiKit.Style.PRIMARY) { go(Stage.PRACTICE) }
                 }

@@ -189,7 +189,9 @@ class StartupFlowTest {
                 assertEquals("CONTROLS", dialog.heading())
                 assertTrue(dialog.node("control-style-2").isSelected)
                 assertTrue(dialog.node("control-focus-2").isSelected)
+                assertTrue(dialog.node("control-demo").contentDescription.contains("Swipe the road to steer"))
                 dialog.node("control-focus-1").performClick()
+                assertTrue(dialog.node("control-demo").contentDescription.contains("Swipe the road to drift"))
                 dialog.node("control-style-2").performClick()
                 assertTrue("Tapping Tour Inspired keeps selected Drifting", dialog.node("control-focus-1").isSelected)
                 dialog.node("controls-continue").performClick()
@@ -227,6 +229,7 @@ class StartupFlowTest {
                 dialog.node("control-style-3").performClick()
                 assertTrue(dialog.node("control-style-3").isSelected)
                 assertEquals(View.GONE, dialog.node("control-tour-options").visibility)
+                assertTrue(dialog.node("control-demo").contentDescription.contains("Tilt your phone to steer"))
                 dialog.node("controls-continue").performClick()
                 dialog.node("practice-skip").performClick()
             }

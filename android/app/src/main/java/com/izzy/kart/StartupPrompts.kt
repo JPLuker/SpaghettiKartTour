@@ -1,8 +1,8 @@
 package com.izzy.kart
 
 /**
- * The two things the game may ask on its own after setup, and when: the
- * one-time race onboarding, and a tester update the quiet startup check found.
+ * The game’s startup prompts: first-run onboarding, installed-version notes,
+ * and a tester update the quiet startup check found.
  * Only decisions live here (StartupPromptsTest); MainActivity runs the check
  * on a worker thread and shows the dialogs.
  *
@@ -46,6 +46,15 @@ internal class StartupPrompts(private val store: Store) {
     /** Completed or declined: it isn't offered again. */
     fun tutorialOffered() = store.putBoolean(TUTORIAL_OFFERED, true)
 
+    // ---- Installed version notes -------------------------------------------
+
+    fun versionNotesDue(moment: Moment, installedVersion: Long, updatedInstall: Boolean): Boolean =
+        updatedInstall && !tutorialPending() && updateDue(moment) && installedVersion > 0 &&
+            installedVersion > store.getLong(VERSION_NOTES_SHOWN)
+
+    fun versionNotesShown(version: Long) =
+        store.putLong(VERSION_NOTES_SHOWN, maxOf(version, store.getLong(VERSION_NOTES_SHOWN)))
+
     // ---- Tester updates ----------------------------------------------------
 
     /** Whether to ask the feed now: a tester build, a token saved, and not asked lately. */
@@ -74,6 +83,7 @@ internal class StartupPrompts(private val store: Store) {
     companion object {
         const val TUTORIAL_OFFERED = "tutorialOffered"
         const val LAST_CHECK = "testerStartupCheckAt"
+        private const val VERSION_NOTES_SHOWN = "installedVersionNotesShown"
         const val OFFERED_VERSION = "testerStartupOffered"
         /** No more than one startup check in this long, however often the app is opened. */
         const val CHECK_INTERVAL_MS = 15L * 60 * 1000

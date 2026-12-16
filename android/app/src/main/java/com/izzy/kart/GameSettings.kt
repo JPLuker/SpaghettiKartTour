@@ -136,9 +136,9 @@ internal object GameSettings {
     val sections: List<Section> = listOf(
         Section("Controls", listOf(
             Option("driftStyle", "Control style", Store.PREF_INT, Kind.CHOICE, TourSettings.DRIFT_CLASSIC.toFloat(),
-                help = "Tilt: turn your phone to steer and hold Drift to slide. If tilt isn’t available, use touch.",
-                choices = listOf(TourSettings.DRIFT_CLASSIC to "Classic",
-                    TourSettings.DRIFT_TOUR_STEERING to "Tour Inspired",
+                help = "",
+                choices = listOf(TourSettings.DRIFT_CLASSIC to "Signature",
+                    TourSettings.DRIFT_TOUR_STEERING to "Tour",
                     TourSettings.DRIFT_TILT to "Tilt")),
             Option("steeringSensitivity", "Steering sensitivity", Store.PREF_INT, Kind.SLIDER, 100f,
                 help = "Higher sensitivity turns harder for the same input.",

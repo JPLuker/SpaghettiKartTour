@@ -23,6 +23,28 @@ class StartupPromptsTest {
         "a".repeat(40), "https://api.github.com/repos/JPLuker/SpaghettiKartTour-TesterFeed/releases/assets/1", 1000,
         "b".repeat(64), "c".repeat(64), emptyList(), "")
 
+    @Test fun notesOnlyShowOnCalmMenusAfterAnUpdateAndOncePerBuild() {
+        val store = MapStore()
+        val prompts = StartupPrompts(store)
+        assertFalse(prompts.versionNotesDue(calmTitle, 1201L, updatedInstall = true))
+        prompts.tutorialOffered()
+        assertFalse(prompts.versionNotesDue(calmTitle, 1201L, updatedInstall = false))
+        assertFalse(prompts.versionNotesDue(calmTitle.copy(calm = false), 1201L, updatedInstall = true))
+        assertFalse(prompts.versionNotesDue(StartupPrompts.Moment(TourState.RACE, true), 1201L, updatedInstall = true))
+        assertTrue(prompts.versionNotesDue(calmTitle, 1201L, updatedInstall = true))
+        prompts.versionNotesShown(1201L)
+        val nextLaunch = StartupPrompts(store)
+        assertFalse(nextLaunch.versionNotesDue(calmModes, 1201L, updatedInstall = true))
+        assertFalse(nextLaunch.versionNotesDue(calmModes, 1200L, updatedInstall = true))
+        assertTrue(nextLaunch.versionNotesDue(calmModes, 1202L, updatedInstall = true))
+    }
+
+    @Test fun releaseNoteBulletsIgnoreBlankLinesAndTrimWhitespace() {
+        assertEquals(listOf("New controls", "Another change"),
+            VersionNotice.readNotes("  New controls\n\nAnother change \n "))
+        assertTrue(VersionNotice.readNotes(" \n").isEmpty())
+    }
+
     @Test fun tutorialIsOfferedOnceOnACalmGameSelect() {
         val store = MapStore()
         val prompts = StartupPrompts(store)

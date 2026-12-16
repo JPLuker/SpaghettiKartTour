@@ -1,0 +1,3 @@
+Choose Signature, Tour or Tilt controls.
+Short previews show what each control style does.
+Tour defaults to Steering; you can switch to Drifting.

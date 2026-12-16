@@ -396,7 +396,7 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
                         val picked = value == current
                         focus.addView(chip(label, picked).apply {
                             isEnabled = enabled
-                            contentDescription = "Tour Inspired: $label" + if (picked) ", selected" else ""
+                            contentDescription = "Tour: $label" + if (picked) ", selected" else ""
                             setOnClickListener {
                                 write(option, value.toFloat())
                                 buildSection()
@@ -404,6 +404,10 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
                         })
                     }
                     card.addView(focus, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                }
+                if (controlStyle) {
+                    card.addView(ControlDemoView(activity, current),
+                        LinearLayout.LayoutParams(-1, dp(116)).apply { topMargin = dp(10) })
                 }
             }
         }
