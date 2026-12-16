@@ -204,6 +204,31 @@ class TourDriftTest {
         }
     }
 
+    @Test fun driftBrakeAndReverseUseTheSameRoundPlateWithoutChangingTargets() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        inst.runOnMainSync {
+            val kit = UiKit.get(inst.targetContext)
+            val w = kit.dp(120f).toInt()
+            val h = kit.dp(56f).toInt()
+            val offset = kit.dp(17f).toInt()
+            val badge = RaceControlBadge(inst.targetContext)
+            fun plate(glyph: RaceControlBadge.Glyph, label: String, pressed: Boolean): Int {
+                val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+                badge.draw(android.graphics.Canvas(bitmap), w, h, glyph, label, pressed)
+                assertEquals(0, android.graphics.Color.alpha(bitmap.getPixel(w / 5, h / 2)))
+                val side = bitmap.getPixel(w / 2 + offset, h / 2)
+                bitmap.recycle()
+                return side
+            }
+            for (pressed in listOf(false, true)) {
+                val drift = plate(RaceControlBadge.Glyph.DRIFT, "DRIFT", pressed)
+                assertTrue(android.graphics.Color.alpha(drift) > 0)
+                assertEquals(drift, plate(RaceControlBadge.Glyph.BRAKE, "BRAKE", pressed))
+                assertEquals(drift, plate(RaceControlBadge.Glyph.REVERSE, "REVERSE", pressed))
+            }
+        }
+    }
+
     @Test fun tiltLayoutKeepsAHoldDriftButtonAndAllowsTouchSteeringWithoutASensor() {
         val inst = InstrumentationRegistry.getInstrumentation()
         inst.runOnMainSync {

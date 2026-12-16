@@ -293,12 +293,7 @@ internal class UnlockToastView(context: Context) : View(context) {
 internal class HudControlView(context: Context, private val icon: Icon, caption: String) : View(context) {
     enum class Icon { DRIFT, REVERSE }
 
-    private val kit = UiKit.get(context)
-    private val density = resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val path = android.graphics.Path()
-    private val rect = RectF()
-    private val arc = RectF()
+    private val badge = RaceControlBadge(context)
     var caption: String = caption
         set(value) { if (field != value) { field = value; invalidate() } }
     /** Called with true on touch down and false on lift or cancel. */
@@ -317,143 +312,15 @@ internal class HudControlView(context: Context, private val icon: Icon, caption:
         isFocusable = true
     }
 
-    /** The drawn plate inside the hit area (for tests and the coach). */
-    fun plate(out: RectF = RectF()): RectF {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        return when (icon) {
-            Icon.DRIFT -> {
-                val d = minOf(w, h) * 0.8f
-                out.apply { set((w - d) / 2, (h - d) / 2, (w + d) / 2, (h + d) / 2) }
-            }
-            Icon.REVERSE -> {
-                val pw = w * 0.8f
-                val ph = h * 0.78f
-                out.apply { set((w - pw) / 2, (h - ph) / 2, (w + pw) / 2, (h + ph) / 2) }
-            }
-        }
-    }
-
     override fun onDraw(canvas: Canvas) {
-        val p = plate(rect)
-        if (down) {
-            // Pressed: a touch smaller, filled gold, icon in navy.
-            val s = p.width() * 0.04f
-            p.inset(s, s)
+        val glyph = when {
+            icon == Icon.DRIFT -> RaceControlBadge.Glyph.DRIFT
+            caption.equals("Reverse", ignoreCase = true) -> RaceControlBadge.Glyph.REVERSE
+            else -> RaceControlBadge.Glyph.BRAKE
         }
-        val corner = if (icon == Icon.DRIFT) p.width() / 2 else p.height() / 2
-        val saved = if (dimmed && !down) canvas.saveLayerAlpha(null, 110) else canvas.save()
-        paint.style = Paint.Style.FILL
-        paint.shader = null
-        paint.color = if (down) Brand.GOLD else 0x8c000000.toInt()
-        canvas.drawRoundRect(p, corner, corner, paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 2.5f * density
-        paint.color = if (down) Brand.NAVY else 0xe6ffffff.toInt()
-        canvas.drawRoundRect(p, corner, corner, paint)
-        val ink = if (down) Brand.NAVY else Color.WHITE
-        when (icon) {
-            Icon.DRIFT -> drawDrift(canvas, p, ink)
-            Icon.REVERSE -> drawReverse(canvas, p, ink)
-        }
-        canvas.restoreToCount(saved)
-    }
-
-    /** Curved arrow sweeping round a corner, two spark dashes at its tail, caption below. */
-    private fun drawDrift(canvas: Canvas, p: RectF, ink: Int) {
-        val s = p.width()
-        val cx = p.centerX() + s * 0.03f
-        val cy = p.centerY() - s * 0.13f
-        val r = s * 0.18f
-        val start = 150f
-        val sweep = 230f
-        stroke(canvas, ink, s * 0.07f) {
-            arc.set(cx - r, cy - r, cx + r, cy + r)
-            arcTo(arc, start, sweep, true)
-        }
-        // Arrowhead on the arc's end, pointing along its direction of travel (clockwise).
-        val end = Math.toRadians((start + sweep).toDouble())
-        val ex = cx + r * Math.cos(end).toFloat()
-        val ey = cy + r * Math.sin(end).toFloat()
-        val tx = -Math.sin(end).toFloat()
-        val ty = Math.cos(end).toFloat()
-        val h = s * 0.11f
-        fill(canvas, ink) {
-            moveTo(ex + tx * h, ey + ty * h)
-            lineTo(ex - tx * h * 0.25f + ty * h * 0.75f, ey - ty * h * 0.25f - tx * h * 0.75f)
-            lineTo(ex - tx * h * 0.25f - ty * h * 0.75f, ey - ty * h * 0.25f + tx * h * 0.75f)
-            close()
-        }
-        // Sparks trailing off the arc's tail, left and clear of the caption.
-        val tail = Math.toRadians(start.toDouble())
-        val sx = cx + r * Math.cos(tail).toFloat()
-        val sy = cy + r * Math.sin(tail).toFloat()
-        stroke(canvas, ink, s * 0.045f) {
-            moveTo(sx - s * 0.06f, sy - s * 0.02f); lineTo(sx - s * 0.14f, sy - s * 0.04f)
-            moveTo(sx - s * 0.04f, sy + s * 0.06f); lineTo(sx - s * 0.11f, sy + s * 0.11f)
-        }
-        caption(canvas, p, ink, p.bottom - s * 0.13f, s * 0.15f)
-    }
-
-    /** A bent arrow pointing backwards and down: backing up. */
-    private fun drawReverse(canvas: Canvas, p: RectF, ink: Int) {
-        val h = p.height()
-        val iconCx = p.left + h * 0.62f
-        val cy = p.centerY()
-        val u = h * 0.2f
-        stroke(canvas, ink, h * 0.1f) {
-            moveTo(iconCx + u * 1.1f, cy - u * 1.1f)
-            lineTo(iconCx - u * 0.2f, cy - u * 1.1f)
-            quadTo(iconCx - u * 1.1f, cy - u * 1.1f, iconCx - u * 1.1f, cy - u * 0.2f)
-            lineTo(iconCx - u * 1.1f, cy + u * 0.4f)
-        }
-        fill(canvas, ink) {
-            moveTo(iconCx - u * 1.9f, cy + u * 0.2f)
-            lineTo(iconCx - u * 0.3f, cy + u * 0.2f)
-            lineTo(iconCx - u * 1.1f, cy + u * 1.4f)
-            close()
-        }
-        val size = h * 0.36f
-        paint.style = Paint.Style.FILL
-        paint.typeface = kit.display
-        paint.textSize = size
-        paint.textAlign = Paint.Align.LEFT
-        paint.letterSpacing = 0.02f
-        paint.color = ink
-        canvas.drawText(caption, p.left + h * 1.12f, cy + size * 0.36f, paint)
-    }
-
-    private fun caption(canvas: Canvas, p: RectF, ink: Int, baseline: Float, size: Float) {
-        paint.style = Paint.Style.FILL
-        paint.typeface = kit.display
-        paint.textSize = size
-        paint.textAlign = Paint.Align.CENTER
-        paint.letterSpacing = 0.04f
-        paint.color = ink
-        canvas.drawText(caption, p.centerX(), baseline, paint)
-    }
-
-    private inline fun stroke(canvas: Canvas, ink: Int, width: Float, build: android.graphics.Path.() -> Unit) {
-        path.reset(); path.build()
-        paint.style = Paint.Style.STROKE
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.strokeJoin = Paint.Join.ROUND
-        // A thin dark outline under the icon keeps it readable on bright tracks.
-        if (!down) {
-            paint.strokeWidth = width + 2.5f * density
-            paint.color = 0x99000000.toInt()
-            canvas.drawPath(path, paint)
-        }
-        paint.strokeWidth = width
-        paint.color = ink
-        canvas.drawPath(path, paint)
-    }
-
-    private inline fun fill(canvas: Canvas, ink: Int, build: android.graphics.Path.() -> Unit) {
-        path.reset(); path.build()
-        paint.style = Paint.Style.FILL
-        paint.color = ink
-        canvas.drawPath(path, paint)
+        val layer = if (dimmed && !down) canvas.saveLayerAlpha(null, 110) else canvas.save()
+        badge.draw(canvas, width, height, glyph, caption, down)
+        canvas.restoreToCount(layer)
     }
 
     @SuppressLint("ClickableViewAccessibility")
