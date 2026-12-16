@@ -132,24 +132,23 @@ class ClassicMenuTest {
                 TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
                 emptyArray(), emptyArray(), Rect())
             layout(view, 1080, 2400)
-            // No legacy L Option / R Data entries. Multiplayer is visual only:
-            // Back, two modes, Practice Drive, Quick Race, Achievements, Settings.
+            // Back, gear, Time Trials, Grand Prix, Quick Race, Tutorial, Achievements.
             assertEquals(7, view.hitTargets().size)
-            val practice = view.hitTargets()[3]
-            assertTrue("Practice Drive sits under Time Trials", practice.top > view.hitTargets()[2].top)
             val quickRace = view.hitTargets()[4]
-            assertTrue("Quick Race sits under Practice Drive", quickRace.top > practice.bottom)
-            val achievements = view.hitTargets()[5]
-            val settings = view.hitTargets()[6]
-            assertTrue("Achievements and Settings sit under Quick Race",
-                achievements.top > quickRace.bottom && settings.top > quickRace.bottom)
-            assertEquals("one row", achievements.top, settings.top, 1f)
-            assertTrue(achievements.right < settings.left)
+            val practice = view.hitTargets()[5]
+            val achievements = view.hitTargets()[6]
+            val locked = checkNotNull(view.shownLockedMultiplayer)
+            assertTrue(view.hitTargets()[2].top < view.hitTargets()[3].top)
+            assertTrue(view.hitTargets()[3].top < quickRace.top)
+            assertTrue(quickRace.bottom < locked.top)
+            assertTrue(locked.bottom < practice.top && practice.bottom < achievements.top)
+            tap(view, locked.centerX(), locked.centerY())
+            assertTrue("Multiplayer is not interactive", goals.isEmpty())
             tap(view, practice.centerX(), practice.centerY())
             assertEquals(listOf(Triple(S.GOAL_PRACTICE, 0, false)), goals)
             goals.clear()
             layout(view, 1080, 2400)
-            val timeTrials = view.hitTargets()[2] // Back, Grand Prix, Time Trials
+            val timeTrials = view.hitTargets()[2] // Back, gear, Time Trials
             tap(view, timeTrials.centerX(), timeTrials.centerY())
             assertEquals(emptyList<Triple<Int, Int, Boolean>>(), goals) // shows Begin / Records first
             layout(view, 1080, 2400)
@@ -168,7 +167,7 @@ class ClassicMenuTest {
                 TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
                 emptyArray(), emptyArray(), Rect())
             layout(view, 2400, 1080)
-            val gp = view.hitTargets()[1]
+            val gp = view.hitTargets()[3]
             assertTrue("landscape controls sit on the left", gp.centerX() < 2400 / 2)
             tap(view, gp.centerX(), gp.centerY())
             layout(view, 2400, 1080)
@@ -205,16 +204,20 @@ class ClassicMenuTest {
                 val styles = view.drawnButtons.associate { it.label to it.style }
                 assertEquals(UiKit.Style.PRIMARY, styles["GRAND PRIX"])
                 assertEquals(UiKit.Style.LIGHT, styles["TIME TRIALS"])
-                assertEquals(UiKit.Style.GLASS, styles["PRACTICE DRIVE"])
+                assertEquals(UiKit.Style.GLASS, styles["TUTORIAL"])
                 assertEquals(UiKit.Style.GLASS, styles["QUICK RACE"])
                 assertEquals(UiKit.Style.DISABLED, styles["MULTIPLAYER"])
                 assertEquals(listOf("MULTIPLAYER"), view.comingSoonTags)
-                assertEquals(listOf("GRAND PRIX", "TIME TRIALS", "PRACTICE DRIVE", "QUICK RACE", "MULTIPLAYER",
-                    "ACHIEVEMENTS", "SETTINGS"), labels)
+                assertEquals(listOf("TIME TRIALS", "GRAND PRIX", "QUICK RACE", "MULTIPLAYER", "TUTORIAL",
+                    "ACHIEVEMENTS"), labels)
                 assertEquals(7, view.hitTargets().size)
                 view.hitTargets().forEach {
                     assertTrue("on screen: $it", it.left >= 0 && it.top >= 0 && it.right <= width && it.bottom <= height)
                 }
+                val locked = checkNotNull(view.shownLockedMultiplayer)
+                assertTrue("Multiplayer never overlaps a live control", view.hitTargets().none { RectF.intersects(it, locked) })
+                tap(view, locked.centerX(), locked.centerY())
+                assertTrue(goals.isEmpty())
                 val quick = view.hitTargets()[4]
                 tap(view, quick.centerX(), quick.centerY())
                 layout(view, width, height)
@@ -596,7 +599,7 @@ class ClassicMenuTest {
                     (TourState.MODE_ID0 + 1) to S.TIME_TRIALS), driving = false)
                 val select = menus()!!
                 layout(select, w, h)
-                val practice = select.hitTargets()[3]
+                val practice = select.hitTargets()[5]  // Tutorial: after Back, gear, and three race modes
                 tap(select, practice.centerX(), practice.centerY())
                 assertEquals(listOf(Triple(S.GOAL_PRACTICE, 0, false)), goals)
                 // The game, once asked: its course screen, then the fade, with Practice Drive pending.
