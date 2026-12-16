@@ -1,0 +1,3 @@
+@controls
+Tilt now picks up the start of small, deliberate turns.
+Try the control previews without changing your settings.

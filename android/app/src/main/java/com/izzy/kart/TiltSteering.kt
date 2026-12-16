@@ -12,6 +12,7 @@ import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.exp
 import kotlin.math.sign
+import kotlin.math.roundToInt
 
 /** Screen-relative steering wheel roll. Sensor and filtering state stay in this adapter. */
 internal class TiltWheel {
@@ -20,6 +21,7 @@ internal class TiltWheel {
     private var orientationNeutral: FloatArray? = null
     private var gravityReliable = false
     private var filtered = 0f
+    private var offsetActive = false
 
     fun reset() {
         rotation = -1
@@ -27,6 +29,7 @@ internal class TiltWheel {
         orientationNeutral = null
         gravityReliable = false
         filtered = 0f
+        offsetActive = false
     }
 
     private fun setRotation(displayRotation: Int) {
@@ -51,6 +54,7 @@ internal class TiltWheel {
             hypot(horizontal, vertical) >= if (gravityReliable) 1.6f else 2.5f
         if (!gravityReliable) {
             filtered = 0f
+            offsetActive = false
             return null
         }
         val angle = Math.toDegrees(atan2(-horizontal.toDouble(), vertical.toDouble())).toFloat()
@@ -75,16 +79,28 @@ internal class TiltWheel {
     private fun steer(angle: Float, sensitivity: Float, seconds: Float): Int {
         val target = (((angle + 540f) % 360f) - 180f).coerceIn(-60f, 60f)
         val error = target - filtered
-        // Quiet for small movements, faster for a deliberate turn or reversal.
-        // Timestamp-based filtering gives similar response at different sensor rates.
-        val tau = if (abs(error) >= 10f) .022f else .042f
+        // Catch the first intentional turn quickly, while still filtering jitter
+        // at rest. Sensor timestamps keep this consistent across device rates.
+        val tau = if (!offsetActive && abs(target) >= 2.7f) .016f
+            else if (abs(error) >= 10f) .022f else .042f
         val blend = 1f - exp(-seconds.coerceIn(.004f, .08f) / tau)
         filtered += blend * error
-        val deadZone = 3f
-        val amount = (abs(filtered) - deadZone).coerceAtLeast(0f)
-        val progress = (amount * sensitivity / (42f - deadZone)).coerceIn(0f, 1f)
-        // The shared stick mapper already softens the response near center.
-        return TourGesture.stick(sign(filtered) * progress)
+
+        // Do not carry the raw-stick offset across neutral or into the opposite turn.
+        // Hysteresis avoids repeatedly engaging from hand tremor at the threshold.
+        if (abs(target) < 1.2f || sign(filtered) != sign(target)) offsetActive = false
+        if (!offsetActive && abs(target) >= 2.7f && abs(filtered) >= 1.65f &&
+            sign(filtered) == sign(target)) offsetActive = true
+        if (!offsetActive) return 0
+
+        val amount = (abs(filtered) - 1.65f).coerceAtLeast(0f)
+        val progress = (amount * sensitivity / (42f - 1.65f)).coerceIn(0f, 1f)
+        val shaped = .60f * progress + .40f * progress * progress
+        // The engine's func_80038534 removes the first 12 raw stick units
+        // and tops out at 53 effective units. Map Tilt to that useful range
+        // instead of making the player tilt further to get past a second dead zone.
+        val raw = 12 + (53f * shaped).roundToInt().coerceAtLeast(1)
+        return if (filtered < 0f) -raw else raw
     }
 }
 

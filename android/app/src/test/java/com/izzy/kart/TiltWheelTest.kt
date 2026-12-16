@@ -65,10 +65,28 @@ class TiltWheelTest {
         assertEquals(0, roll(wheel, 0f))
         repeat(20) { assertTrue(kotlin.math.abs(roll(wheel, if (it % 2 == 0) 2.5f else -2.5f)) <= 1) }
         repeat(18) { roll(wheel, 6f) }
-        assertTrue(roll(wheel, 6f) in 2..6)
+        assertTrue(effective(roll(wheel, 6f)) in 3..6)
         assertTrue(roll(wheel, 45f, .04f) > 55)
         repeat(5) { roll(wheel, 45f) }
-        assertEquals(80, roll(wheel, 45f))
+        assertEquals(53, effective(roll(wheel, 45f)))
+    }
+
+
+    // The horizontal, zero-Y case of MK64's func_80038534.
+    private fun effective(raw: Int): Int =
+        ((kotlin.math.abs(raw) - 12).coerceIn(0, 53)) * if (raw < 0) -1 else 1
+
+    @Test fun firstSmallTurnReachesTheGameInsteadOfDisappearingInTheStickDeadZone() {
+        for (direction in listOf(-1, 1)) {
+            val wheel = TiltWheel()
+            assertEquals(0, roll(wheel, 0f))
+            assertEquals(0, roll(wheel, direction * 1.4f))
+            val initial = effective(roll(wheel, direction * 3.2f, .02f))
+            assertTrue("Small intentional turn is gentle but non-zero: $initial", initial * direction in 1..3)
+            val next = effective(roll(wheel, direction * 5f))
+            assertTrue(next * direction in 1..6)
+            assertEquals(0, roll(wheel, 0f))
+        }
     }
 
 }
