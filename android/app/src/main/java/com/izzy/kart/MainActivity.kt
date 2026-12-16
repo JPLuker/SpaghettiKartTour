@@ -147,7 +147,6 @@ class MainActivity : SDLActivity() {
     private var promptUp = false
     private val installedVersionNotice by lazy { VersionNotice.installed(this) }
     private var socialDialog: android.app.Dialog? = null
-    private var versionNotesDialog: android.app.Dialog? = null
     private var raceOnboarding: android.app.Dialog? = null
     private var promptScreen = -1
     private var promptScreenSince = 0L
@@ -204,11 +203,7 @@ class MainActivity : SDLActivity() {
         val installed = installedVersionNotice
         if (!alphaPending && installed != null && prompts.versionNotesDue(moment, installed.code, installed.updatedInstall)) {
             promptUp = true
-            versionNotesDialog = installed.dialog(this) {
-                versionNotesDialog = null
-                promptUp = false
-            }
-            versionNotesDialog?.show()
+            ui.showVersionNotes(installed) { promptUp = false }
             prompts.versionNotesShown(installed.code)
             return
         }
@@ -440,6 +435,7 @@ class MainActivity : SDLActivity() {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (firstPracticeUntil != 0L || prompts.holdOnboardingCover(state.screen, alphaNotice.pending())) return true
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                if (::ui.isInitialized && ui.versionNotesBack()) return true
                 when (state.screen) {
                     S.RACE -> if (ui.tutorialPickerShowing) tourGoal(S.GOAL_QUIT, 0, false) else menuAction(S.START)
                     S.PAUSED -> nativeChoosePause(0)
@@ -490,8 +486,7 @@ class MainActivity : SDLActivity() {
         if (tiltInput.isInitialized()) tilt.drive(false)
         socialDialog?.dismiss()
         socialDialog = null
-        versionNotesDialog?.dismiss()
-        versionNotesDialog = null
+        if (::ui.isInitialized) ui.clearVersionNotes()
         raceOnboarding?.dismiss()
         raceOnboarding = null
         SetupJob.hostVisible = false

@@ -98,6 +98,33 @@ internal object Brand {
         }
     }
 
+    /** The same moving flag on the launcher, the engine's intro and race menus. */
+    fun racingFlag(canvas: Canvas, width: Int, height: Int, millis: Long, animated: Boolean) {
+        canvas.drawColor(NAVY)
+        val cell = minOf(width, height) / 7f
+        if (cell <= 0f) return
+        val phase = if (animated) (millis % 12000L) * (2.0 * Math.PI / 12000.0) else 0.0
+        val path = Path()
+        paint.shader = null
+        paint.style = Paint.Style.FILL
+        paint.color = 0xff203458.toInt()
+        fun offset(x: Float) = (kotlin.math.sin(x / (cell * 2.4) + phase) * cell * .25).toFloat()
+        for (row in -1..(height / cell).toInt() + 1) for (col in 0..(width / cell).toInt()) {
+            if (((row + col) and 1) != 0) continue
+            val x = col * cell
+            val y = row * cell
+            val a = offset(x)
+            val b = offset(x + cell)
+            path.reset()
+            path.moveTo(x, y + a)
+            path.lineTo(x + cell, y + b)
+            path.lineTo(x + cell, y + cell + b)
+            path.lineTo(x, y + cell + a)
+            path.close()
+            canvas.drawPath(path, paint)
+        }
+    }
+
     /** The blue checkered band from the website's action bar, from [left] to [right] (default: full width). */
     fun checkerBand(canvas: Canvas, top: Float, height: Float, width: Int, left: Float = 0f, right: Float = width.toFloat()) {
         val cell = height / 2f

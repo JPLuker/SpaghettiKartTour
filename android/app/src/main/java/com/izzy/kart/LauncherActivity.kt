@@ -31,6 +31,7 @@ import kotlin.concurrent.thread
 class LauncherActivity : ComponentActivity() {
 
     private lateinit var screen: SetupScreenView
+    private lateinit var launchFlag: ColdLaunchView
     private var stopObserving: (() -> Unit)? = null
     private var staged = false
     private var leaving = false
@@ -154,13 +155,19 @@ class LauncherActivity : ComponentActivity() {
 
     private fun buildUi() {
         screen = SetupScreenView(this)
-        setContentView(screen)
+        launchFlag = ColdLaunchView(this)
+        setContentView(android.widget.FrameLayout(this).apply {
+            addView(screen, android.widget.FrameLayout.LayoutParams(-1, -1))
+            addView(launchFlag, android.widget.FrameLayout.LayoutParams(-1, -1))
+        })
     }
 
     private enum class Step { BUSY, CHOOSE, CHECKING, EXTRACTING, READY, FAILED, FAILED_ROM }
 
     /** One state at a time: the heading names it, and only its own controls show. */
     private fun show(step: Step, title: String, message: String) {
+        launchFlag.visibility = if (step == Step.BUSY) View.VISIBLE else View.GONE
+        screen.visibility = if (step == Step.BUSY) View.INVISIBLE else View.VISIBLE
         screen.heading.text = title
         screen.status.text = message
         val working = step == Step.CHECKING || step == Step.EXTRACTING || step == Step.BUSY

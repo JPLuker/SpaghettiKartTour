@@ -135,6 +135,38 @@ internal class TourUi(context: Context, private val host: Host) {
     private var shownCursor = -1
     private var state = TourState(IntArray(0))
     private val menus = ClassicMenuView(context, host)
+    private var versionOverlay: VersionNotice.Overlay? = null
+
+    fun showVersionNotes(notice: VersionNotice, onClose: () -> Unit) {
+        if (versionOverlay != null) return
+        val previousAccessibility = menus.importantForAccessibility
+        val overlay = notice.overlay(root.context) {
+            clearVersionNotes()
+            menus.importantForAccessibility = previousAccessibility
+            onClose()
+        }
+        versionOverlay = overlay
+        menus.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        placeVersionNotes()
+        overlay.requestFocus()
+    }
+
+    private fun placeVersionNotes() {
+        versionOverlay?.setPadding(insets.left + dp(20), insets.top + dp(12),
+            insets.right + dp(20), insets.bottom + dp(12))
+    }
+
+    fun versionNotesBack(): Boolean {
+        val overlay = versionOverlay ?: return false
+        overlay.back()
+        return true
+    }
+
+    fun clearVersionNotes() {
+        versionOverlay?.let(root::removeView)
+        versionOverlay = null
+    }
     private val coach = PracticeCoach(context, host)
     private val tutorialPicker = TutorialControlsView(context, host::chooseTutorialControls) {
         host.goal(S.GOAL_QUIT, 0)
@@ -230,6 +262,7 @@ internal class TourUi(context: Context, private val host: Host) {
     }
 
     private fun applyInsets() {
+        placeVersionNotes()
         val m = dp(10)
         placeControls(m)
         // Rev sits over the road a fifth of the way up, clear of the bottom HUD

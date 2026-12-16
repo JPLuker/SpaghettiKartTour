@@ -287,7 +287,6 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         val markW = minOf(width * 0.82f, height * 1.1f)
         val markTop = height * 0.36f - Brand.wordmarkHeight(markW) / 2f
         val markH = Brand.wordmark(resources, canvas, width / 2f, markTop, markW)
-        Brand.checkerBand(canvas, markTop + markH + markW * 0.06f, markW * 0.07f, width)
         kit.label(canvas, what, width / 2f, markTop + markH + markW * 0.2f, dp(22f), Color.WHITE, kit.display, Paint.Align.CENTER)
         kit.label(canvas, "Loading…", width / 2f, markTop + markH + markW * 0.2f + dp(30f), dp(16f), Brand.GOLD,
             kit.textBold, Paint.Align.CENTER)
@@ -299,11 +298,10 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
 
     /** Our opening mark in place of the startup logos, with credits kept apart from it. */
     private fun intro(canvas: Canvas) {
-        if (loading) racingFlag(canvas) else Brand.menuFallback(canvas, width, height)
+        racingFlag(canvas)
         val markW = minOf(width * 0.82f, height * 1.1f)
         val markTop = height * 0.36f - Brand.wordmarkHeight(markW) / 2f
         val markH = Brand.wordmark(resources, canvas, width / 2f, markTop, markW)
-        Brand.checkerBand(canvas, markTop + markH + markW * 0.06f, markW * 0.07f, width)
         val credit = minOf(width, height) / 38f
         Brand.credits(canvas, width / 2f, height - insets.bottom - credit * 4.6f, credit, Color.WHITE)
         if (loading) {
@@ -655,31 +653,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
     }
 
     private fun racingFlag(canvas: Canvas) {
-        canvas.drawColor(Brand.NAVY)
         val animated = titleMotionEnabled()
-        val phase = if (animated) (now() % 12000L) * (2.0 * Math.PI / 12000.0) else 0.0
-        val cell = minOf(width, height) / 7f
-        if (cell <= 0f) return
-        val path = android.graphics.Path()
-        val paint = shade
-        paint.shader = null
-        paint.style = Paint.Style.FILL
-        paint.color = 0xff203458.toInt()
-        fun offset(x: Float) = (kotlin.math.sin(x / (cell * 2.4) + phase) * cell * .25).toFloat()
-        for (row in -1..(height / cell).toInt() + 1) for (col in 0..(width / cell).toInt()) {
-            if (((row + col) and 1) != 0) continue
-            val x = col * cell
-            val y = row * cell
-            val a = offset(x)
-            val b = offset(x + cell)
-            path.reset()
-            path.moveTo(x, y + a)
-            path.lineTo(x + cell, y + b)
-            path.lineTo(x + cell, y + cell + b)
-            path.lineTo(x, y + cell + a)
-            path.close()
-            canvas.drawPath(path, paint)
-        }
+        Brand.racingFlag(canvas, width, height, now(), animated)
         if (animated) postInvalidateDelayed(48L)
     }
 

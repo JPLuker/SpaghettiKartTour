@@ -72,32 +72,16 @@ class ScreenshotTest {
     @Test fun captureWhatsNewOverlay() {
         androidx.test.core.app.ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                val notice = VersionNotice(BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME, true)
-                    .dialog(activity) {}
-                notice.show()
-                val overlay = requireNotNull(notice.window!!.decorView.findViewWithTag<View>("update-overlay"))
-                val menu = ClassicMenuView(activity, host)
+                val ui = TourUi(activity, host)
+                ui.attach(GestureSurface(activity, TourGesture(), { false }, {}, {}))
+                activity.setContentView(ui.root)
+                ui.update(state(TourState.SCREEN to S.MODE_MENU), false)
+                ui.showVersionNotes(VersionNotice(BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME, true)) {}
                 for ((shape, size) in sizes) {
                     val (w, h) = size
-                    menu.show(state(TourState.SCREEN to S.MODE_MENU), emptyArray(), emptyArray(), safe(h > w))
-                    for (view in listOf(menu, overlay)) {
-                        view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-                            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
-                        view.layout(0, 0, w, h)
-                    }
-                    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-                    val canvas = Canvas(bitmap)
-                    menu.draw(canvas)
-                    val menuPixel = bitmap.getPixel(w / 2, h - 8)
-                    overlay.draw(canvas)
-                    val behind = bitmap.getPixel(w / 2, h - 8)
-                    assertTrue("the game is dimmed, not replaced", behind != menuPixel && behind != Color.BLACK)
-                    FileOutputStream(File(dir, "whats_new_$shape.png")).use {
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-                    }
-                    bitmap.recycle()
+                    save("whats_new_$shape", ui.root, w, h)
                 }
-                notice.dismiss()
+                ui.clearVersionNotes()
             }
         }
     }

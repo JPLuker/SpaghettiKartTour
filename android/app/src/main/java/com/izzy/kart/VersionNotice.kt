@@ -1,11 +1,7 @@
 package com.izzy.kart
 
-import android.app.Activity
-import android.app.Dialog
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.view.WindowManager
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -13,8 +9,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import android.content.Context
 import androidx.core.content.pm.PackageInfoCompat
 
@@ -24,7 +18,12 @@ internal class VersionNotice(
     private val name: String,
     val updatedInstall: Boolean,
 ) {
-    fun dialog(activity: Activity, closed: () -> Unit): Dialog {
+    internal class Overlay(context: Context) : FrameLayout(context) {
+        internal var backAction: () -> Unit = {}
+        fun back() = backAction()
+    }
+
+    fun overlay(activity: Context, closed: () -> Unit): Overlay {
         val raw = runCatching {
             activity.assets.open("release-notes/$code.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
         }.getOrDefault("")
@@ -33,8 +32,10 @@ internal class VersionNotice(
         val build = if (name.isBlank()) "Build $code" else "Version $name · Build $code"
         val kit = UiKit.get(activity)
         fun dp(value: Int) = kit.dp(value.toFloat()).toInt()
-        val root = FrameLayout(activity).apply {
+        val root = Overlay(activity).apply {
             tag = "update-overlay"
+            isClickable = true
+            isFocusableInTouchMode = true
             setBackgroundColor(0x73071123)
         }
         val body = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
@@ -42,9 +43,9 @@ internal class VersionNotice(
         val page = object : LinearLayout(activity) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val width = minOf(MeasureSpec.getSize(widthMeasureSpec), dp(540))
-                val height = (MeasureSpec.getSize(heightMeasureSpec) * .88f).toInt()
+                val height = minOf(dp(380), (MeasureSpec.getSize(heightMeasureSpec) * .88f).toInt())
                 super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST))
+                    MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY))
             }
         }.apply {
             tag = "update-card"
@@ -62,25 +63,11 @@ internal class VersionNotice(
         }
         var showingControls = false
         lateinit var render: () -> Unit
-        val dialog = object : Dialog(activity, android.R.style.Theme_Material_NoActionBar_Fullscreen) {
-            @Deprecated("Android routes Back through the dialog")
-            override fun onBackPressed() {
-                if (showingControls) {
-                    showingControls = false
-                    render()
-                } else dismiss()
-            }
-
-            override fun onStart() {
-                super.onStart()
-                window?.let {
-                    it.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-                    it.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-                    WindowCompat.setDecorFitsSystemWindows(it, false)
-                    it.setLayout(-1, -1)
-                }
-                ViewCompat.requestApplyInsets(root)
-            }
+        root.backAction = {
+            if (showingControls) {
+                showingControls = false
+                render()
+            } else closed()
         }
 
         fun label(copy: String, size: Float, heading: Boolean = false, gold: Boolean = false) =
@@ -105,12 +92,6 @@ internal class VersionNotice(
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         page.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         root.setPadding(dp(20), dp(12), dp(20), dp(12))
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(dp(20) + safe.left, dp(12) + safe.top,
-                dp(20) + safe.right, dp(12) + safe.bottom)
-            insets
-        }
         render = {
             body.removeAllViews()
             actions.removeAllViews()
@@ -157,24 +138,19 @@ internal class VersionNotice(
                 body.addView(demo, LinearLayout.LayoutParams(-1, dp(126)).apply { topMargin = dp(8) })
                 refreshPreview()
                 button(actions, "BACK", "update-back", UiKit.Style.GLASS) { showingControls = false; render() }
-                button(actions, "DONE", "update-done", UiKit.Style.PRIMARY) { dialog.dismiss() }
+                button(actions, "DONE", "update-done", UiKit.Style.PRIMARY) { closed() }
             } else {
                 body.addView(label(if (notes.isEmpty()) "You’re running the new build."
                     else notes.joinToString("\n\n") { "• $it" }, 16f).apply { tag = "update-notes" })
                 if (controlsFeatured) {
-                    button(actions, "SKIP", "update-skip", UiKit.Style.GLASS) { dialog.dismiss() }
+                    button(actions, "SKIP", "update-skip", UiKit.Style.GLASS) { closed() }
                     button(actions, "TRY CONTROLS", "update-try", UiKit.Style.PRIMARY) { showingControls = true; render() }
-                } else button(actions, "DONE", "update-done", UiKit.Style.PRIMARY) { dialog.dismiss() }
+                } else button(actions, "DONE", "update-done", UiKit.Style.PRIMARY) { closed() }
             }
             scroll.scrollTo(0, 0)
         }
         render()
-        return dialog.apply {
-            setTitle("What's New")
-            setContentView(root)
-            setCanceledOnTouchOutside(false)
-            setOnDismissListener { closed() }
-        }
+        return root
     }
 
     companion object {
