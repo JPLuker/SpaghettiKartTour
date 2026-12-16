@@ -481,6 +481,11 @@ internal class TourUi(context: Context, private val host: Host) {
         itemBox.visibility = visible(driving && itemsOpen && (usable || next.itemRolling))
         itemBox.armed = driving && usable
         itemBox.count = if (driving && usable) next.itemCount else 0
+        // Keep the real track and red light visible, but don't stack the
+        // normal intro text, REV or race controls behind the control picker.
+        if (tutorialPickerShowing) {
+            (listOf(hud, banner, pauseButton, revButton) + raceControls).forEach { it.visibility = View.GONE }
+        }
         genericLayer.visibility = visible(!practiceLoading && (screen == S.OTHER || screen == S.PODIUM || screen == S.RESULTS && !finishing))
         updateResults(next, screen, grandPrixResults, phase, options)
         resultsShare.visibility = visible(screen == S.RESULTS && host.raceDiagnostics)

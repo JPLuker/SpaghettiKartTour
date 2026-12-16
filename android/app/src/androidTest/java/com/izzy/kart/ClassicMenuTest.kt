@@ -288,6 +288,7 @@ class ClassicMenuTest {
                 assertFalse(ui.tutorialPickerShowing)
                 show(true, 1)
                 assertTrue(ui.tutorialPickerShowing)
+                assertFalse("REV and the picker must not overlap", ui.revShown)
                 if (choice == 0) {
                     goals.clear()
                     picker.findViewWithTag<View>("exit-tutorial").performClick()
