@@ -1,0 +1,4 @@
+Try Signature, Tour or Tilt. Tour starts in Steering mode, with Drifting as an option.
+Choose a control style at the first red light in Tutorial without changing your settings.
+Race again or change tracks in Quick Race, and compare lap splits in Time Trials.
+@controls

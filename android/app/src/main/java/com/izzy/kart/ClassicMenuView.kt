@@ -93,40 +93,39 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         cups = cupNames
         tracks = trackNames
         insets = safe
-        accessibleTitle(next.screen == S.TITLE)
+        accessibleMenu(next.screen)
         invalidate()
     }
 
     // ---- Accessibility -----------------------------------------------------
 
-    private var titleAccessible: Boolean? = null
+    private var accessibleScreen = -1
     private val titleActions = mutableListOf<Int>()
 
     /**
      * On the title the whole view is one button, "Spaghetti Kart Tour, tap to
-     * start" (TalkBack's double tap starts, as a tap does), with Settings, Social and
-     * Achievements as its actions. Elsewhere nothing changes.
+     * start" (TalkBack's double tap starts, as a tap does), with Settings and
+     * Social as its actions. Game Select also exposes its Social shortcut.
      */
-    private fun accessibleTitle(on: Boolean) {
-        if (titleAccessible == on) return
-        titleAccessible = on
+    private fun accessibleMenu(screen: Int) {
+        if (accessibleScreen == screen) return
+        accessibleScreen = screen
         titleActions.forEach { androidx.core.view.ViewCompat.removeAccessibilityAction(this, it) }
         titleActions.clear()
-        if (on) {
+        if (screen == S.TITLE) {
             contentDescription = listOfNotNull("Spaghetti Kart Tour. Tap to start.", alphaVersionLabel).joinToString(" ")
             isClickable = true
             titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Settings") { _, _ ->
                 host.openSettings(); true
             }
-            titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Social") { _, _ ->
-                host.openSocial(); true
-            }
-            titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Achievements") { _, _ ->
-                host.openAchievements(); true
-            }
         } else {
             contentDescription = null
             isClickable = false
+        }
+        if (screen == S.TITLE || screen == S.MODE_MENU) {
+            titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Social") { _, _ ->
+                host.openSocial(); true
+            }
         }
     }
 
@@ -229,14 +228,6 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         }
     }
 
-    /** Achievements, beside Settings on the title and Game Select (registered last, so other targets keep their order). */
-    private fun achievementsButton(canvas: Canvas) {
-        val y = insets.top + margin + dp(24f)
-        val x = width - insets.right - margin - dp(24f) - dp(120f)
-        val pressed = isPressedNext()
-        target(kit.iconButton(canvas, x, y, UiKit.Icon.TROPHY, pressed)) { host.openAchievements() }
-    }
-
     private fun socialButton(canvas: Canvas) {
         val x = width - insets.right - margin - dp(24f) - dp(60f)
         val y = insets.top + margin + dp(24f)
@@ -312,7 +303,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         targets += RectF(0f, 0f, width.toFloat(), height.toFloat()) to { host.press(S.A) }
     }
 
-    /** The title is still one start target, with Settings and Achievements on top. */
+    /** The title is still one start target, with Settings and Social on top. */
     private fun title(canvas: Canvas) {
         target(RectF(insets.left.toFloat(), insets.top.toFloat(), (width - insets.right).toFloat(),
             (height - insets.bottom).toFloat())) { host.press(S.A) }
@@ -323,7 +314,6 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         }
         drawAlphaVersion(canvas)
         chrome(canvas, back = null)
-        achievementsButton(canvas)
         socialButton(canvas)
     }
 
@@ -601,6 +591,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
                 y += rowH + rowGap
             }
         }
+        // Register after the race choices; the gear and Social sit together.
+        socialButton(canvas)
     }
 
     private fun gameSelectRoot(canvas: Canvas, area: RectF) {

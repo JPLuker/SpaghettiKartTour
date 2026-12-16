@@ -160,8 +160,8 @@ class ClassicMenuTest {
                 TourState.MODE_COUNT to 2, TourState.MODE_ID0 to S.GRAND_PRIX, (TourState.MODE_ID0 + 1) to S.TIME_TRIALS),
                 emptyArray(), emptyArray(), Rect())
             layout(view, 1080, 2400)
-            // Back, gear, Single Player, Tutorial, Achievements. Multiplayer is display only.
-            assertEquals(5, view.hitTargets().size)
+            // Back, gear, Single Player, Tutorial, Achievements and Social. Multiplayer is display only.
+            assertEquals(6, view.hitTargets().size)
             val single = view.hitTargets()[2]
             val practice = view.hitTargets()[3]
             val achievements = view.hitTargets()[4]
@@ -180,7 +180,7 @@ class ClassicMenuTest {
             tap(view, timeTrials.centerX(), timeTrials.centerY())
             assertEquals(emptyList<Triple<Int, Int, Boolean>>(), goals) // shows Begin / Records first
             layout(view, 1080, 2400)
-            assertEquals(4, view.hitTargets().size)                     // Back, Settings, Begin, Records
+            assertEquals(5, view.hitTargets().size)                     // Back, Settings, Begin, Records, Social
             val back = view.hitTargets().first()
             tap(view, back.centerX(), back.centerY())
             layout(view, 1080, 2400)
@@ -201,7 +201,7 @@ class ClassicMenuTest {
             assertEquals(listOf(Triple(S.GOAL_START, S.TIME_TRIALS * 16 + 0, false)), goals)
             // Until the game moves on, the class page stays (no flash of the mode list).
             layout(view, 1080, 2400)
-            assertEquals(4, view.hitTargets().size)
+            assertEquals(5, view.hitTargets().size)
             view.show(state(TourState.SCREEN to S.DRIVER), emptyArray(), emptyArray(), Rect())
 
             goals.clear()
@@ -234,6 +234,35 @@ class ClassicMenuTest {
         }
     }
 
+    @Test fun socialIsBesideSettingsAndAchievementsStillOpensFromGameSelect() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            for ((width, height) in listOf(1080 to 2400, 2400 to 1080)) {
+                goals.clear()
+                opened.clear()
+                val view = ClassicMenuView(context, host)
+                view.show(state(TourState.SCREEN to S.MODE_MENU), emptyArray(), emptyArray(), Rect())
+                layout(view, width, height)
+                val targets = view.hitTargets()
+                val gear = targets[1]
+                val social = targets.last()
+                assertEquals(gear.centerY(), social.centerY())
+                assertTrue("Social is to the left of the gear", social.right < gear.left)
+                tap(view, social.centerX(), social.centerY())
+                val trophy = targets[4]
+                tap(view, trophy.centerX(), trophy.centerY())
+                val single = targets[2]
+                tap(view, single.centerX(), single.centerY())
+                layout(view, width, height)
+                val submenu = view.hitTargets().last()
+                assertEquals(social, submenu)
+                tap(view, submenu.centerX(), submenu.centerY())
+                assertEquals(listOf("social", "achievements", "social"), opened)
+                assertTrue("the links don't start a race", goals.isEmpty())
+            }
+        }
+    }
+
     @Test fun quickRaceSelectsClassAndOneCourseWhileMultiplayerStaysComingSoon() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -252,7 +281,7 @@ class ClassicMenuTest {
                 assertEquals(UiKit.Style.DISABLED, styles["MULTIPLAYER"])
                 assertEquals(listOf("MULTIPLAYER"), view.comingSoonTags)
                 assertEquals(listOf("SINGLE PLAYER", "MULTIPLAYER", "TUTORIAL", "ACHIEVEMENTS"), labels)
-                assertEquals(5, view.hitTargets().size)
+                assertEquals(6, view.hitTargets().size)
                 view.hitTargets().forEach {
                     assertTrue("on screen: $it", it.left >= 0 && it.top >= 0 && it.right <= width && it.bottom <= height)
                 }
@@ -269,7 +298,7 @@ class ClassicMenuTest {
                 tap(view, quick.centerX(), quick.centerY())
                 layout(view, width, height)
                 assertTrue("150cc offered", view.drawnButtons.any { it.label == "150CC" })
-                val cc150 = view.hitTargets().last()
+                val cc150 = view.hitTargets()[4]
                 tap(view, cc150.centerX(), cc150.centerY())
                 assertEquals(listOf(Triple(S.GOAL_QUICK_RACE, 2, false)), goals)
 
@@ -417,7 +446,7 @@ class ClassicMenuTest {
     /**
      * Joseph's title: one cover, art edge to edge, the logo and an understated
      * TAP TO START grouped low (on the left in landscape); a tap anywhere but
-     * the Settings, Achievements and Social shortcuts goes to Game Select.
+     * the Settings and Social shortcuts goes to Game Select.
      */
     @Test fun titleIsOneCoverThatStartsFromAnywhere() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -430,7 +459,7 @@ class ClassicMenuTest {
                 assertEquals(picture != null, view.shownTitlePicture)
                 assertTrue("no PLAY box or picture card: ${view.drawnButtons}", view.drawnButtons.isEmpty())
                 val targets = view.hitTargets()
-                assertEquals("the screen and three shortcuts", 4, targets.size)
+                assertEquals("the screen, Settings, and Social", 3, targets.size)
                 assertEquals(RectF(0f, 0f, width.toFloat(), height.toFloat()), targets[0])
                 val group = view.shownTitleGroup!!
                 assertTrue("grouped low: $group", group.top > height * 0.45f && group.bottom <= height.toFloat())
@@ -443,9 +472,8 @@ class ClassicMenuTest {
                 goals.clear()
                 tap(view, targets[1].centerX(), targets[1].centerY())
                 tap(view, targets[2].centerX(), targets[2].centerY())
-                tap(view, targets[3].centerX(), targets[3].centerY())
                 assertEquals("icons don't start", emptyList<Triple<Int, Int, Boolean>>(), goals)
-                assertEquals(listOf("settings", "achievements", "social"), opened)
+                assertEquals(listOf("settings", "social"), opened)
             }
         }
     }
@@ -551,7 +579,7 @@ class ClassicMenuTest {
         }
     }
 
-    /** TalkBack: the title is one "tap to start" button with Settings and Achievements as its actions. */
+    /** TalkBack: the title is one "tap to start" button with Settings and Social as its actions. */
     @Test fun titleIsAccessible() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -565,7 +593,8 @@ class ClassicMenuTest {
             val info = android.view.accessibility.AccessibilityNodeInfo.obtain()
             view.onInitializeAccessibilityNodeInfo(info)
             val labels = info.actionList.mapNotNull { it.label?.toString() }
-            assertTrue("Settings and Achievements actions: $labels", "Settings" in labels && "Achievements" in labels && "Social" in labels)
+            assertTrue("Settings and Social actions: $labels", "Settings" in labels && "Social" in labels)
+            assertFalse("no title-screen trophy action", "Achievements" in labels)
             view.show(state(TourState.SCREEN to S.MODE_MENU), emptyArray(), emptyArray(), Rect())
             assertEquals(null, view.contentDescription)
         }

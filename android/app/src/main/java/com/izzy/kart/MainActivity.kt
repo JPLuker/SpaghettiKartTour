@@ -338,7 +338,7 @@ class MainActivity : SDLActivity() {
 
         override fun openSettings() = settings.show()
         override fun openSocial() {
-            if (state.screen != S.TITLE || promptUp || socialDialog?.isShowing == true) return
+            if ((state.screen != S.TITLE && state.screen != S.MODE_MENU) || promptUp || socialDialog?.isShowing == true) return
             socialDialog = SocialPopup(this@MainActivity).dialog().apply {
                 setOnDismissListener { socialDialog = null }
                 show()
