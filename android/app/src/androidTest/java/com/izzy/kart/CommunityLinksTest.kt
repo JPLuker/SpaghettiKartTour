@@ -10,9 +10,9 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CommunityLinksTest {
-    @Test fun discordSettingsListBothReportingRoutes() {
-        val section = GameSettings.sections.single { it.title == "Discord" }
-        assertEquals(listOf("Join Discord", "GitHub Issues", "Discord Issues"),
+    @Test fun helpSettingsListCommunityAndBothReportingRoutes() {
+        val section = GameSettings.sections.single { it.title == "Help" }
+        assertEquals(listOf("Join Discord", "View on GitHub", "GitHub Issues", "Discord Issues"),
             section.entries.filterIsInstance<GameSettings.Link>().map { it.label })
         assertEquals("Report an issue", section.entries.filterIsInstance<GameSettings.Header>().single().label)
     }
@@ -20,6 +20,7 @@ class CommunityLinksTest {
     @Test fun externalDestinationsDoNotAttachPlayerData() {
         val destinations = mapOf(
             CommunityLink.DISCORD to "https://discord.gg/yxdYrFNqvN",
+            CommunityLink.GITHUB to "https://github.com/JPLuker/SpaghettiKartTour",
             CommunityLink.GITHUB_ISSUES to "https://github.com/JPLuker/SpaghettiKartTour/issues",
             CommunityLink.DISCORD_ISSUES to "https://discord.gg/9D2TJx49WU",
         )

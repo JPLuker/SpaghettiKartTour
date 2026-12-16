@@ -55,7 +55,10 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
     internal var root: View? = null
         private set
 
-    fun show() {
+    fun show(initialSection: String? = null) {
+        if (initialSection != null) {
+            section = GameSettings.sections.indexOfFirst { it.title == initialSection }.coerceAtLeast(0)
+        }
         val dialog = Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         this.dialog = dialog
         val root = object : LinearLayout(activity) {

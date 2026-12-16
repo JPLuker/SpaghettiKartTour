@@ -104,7 +104,7 @@ internal class UiKit private constructor(context: Context) {
         return RectF(rect.left, rect.top, rect.right, rect.bottom + drop)
     }
 
-    enum class Icon { BACK, GEAR, PAUSE, TROPHY }
+    enum class Icon { BACK, GEAR, PAUSE, TROPHY, CHAT }
 
     /** A round icon button: white disc, navy icon (or the reverse when pressed). Returns its tap area. */
     fun iconButton(canvas: Canvas, cx: Float, cy: Float, icon: Icon, pressed: Boolean = false, size: Float = dp(48f)): RectF {
@@ -152,6 +152,18 @@ internal class UiKit private constructor(context: Context) {
                 canvas.drawCircle(cx, cy, size * 0.1f, paint)
             }
             Icon.TROPHY -> drawTrophy(canvas, cx, cy, size * 0.62f, true, paint, color)
+            Icon.CHAT -> {
+                paint.style = Paint.Style.FILL
+                val r = size * .10f
+                canvas.drawRoundRect(cx - size * .30f, cy - size * .22f,
+                    cx + size * .30f, cy + size * .16f, r, r, paint)
+                path.reset()
+                path.moveTo(cx - size * .20f, cy + size * .10f)
+                path.lineTo(cx - size * .20f, cy + size * .29f)
+                path.lineTo(cx, cy + size * .10f)
+                path.close()
+                canvas.drawPath(path, paint)
+            }
             Icon.PAUSE -> {
                 paint.style = Paint.Style.FILL
                 val w = size * 0.12f

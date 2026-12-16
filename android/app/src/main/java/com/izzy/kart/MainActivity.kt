@@ -336,6 +336,7 @@ class MainActivity : SDLActivity() {
         override fun names(kind: Int): Array<String> = tourNames(kind)
 
         override fun openSettings() = settings.show()
+        override fun openHelp() = settings.showHelp()
 
         override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float) {
             if (width <= 0 || height <= 0) return

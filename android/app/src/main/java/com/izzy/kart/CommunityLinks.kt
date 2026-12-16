@@ -12,6 +12,7 @@ import android.widget.Toast
 /** External destinations only. The game never files reports or attaches logs. */
 internal enum class CommunityLink(val address: String) {
     DISCORD("https://discord.gg/yxdYrFNqvN"),
+    GITHUB("https://github.com/JPLuker/SpaghettiKartTour"),
     GITHUB_ISSUES("https://github.com/JPLuker/SpaghettiKartTour/issues"),
     DISCORD_ISSUES("https://discord.gg/9D2TJx49WU");
 

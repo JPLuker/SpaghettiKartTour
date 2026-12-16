@@ -102,7 +102,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
 
     /**
      * On the title the whole view is one button, "Spaghetti Kart Tour, tap to
-     * start" (TalkBack's double tap starts, as a tap does), with Settings and
+     * start" (TalkBack's double tap starts, as a tap does), with Settings, Help and
      * Achievements as its actions. Elsewhere nothing changes.
      */
     private fun accessibleTitle(on: Boolean) {
@@ -115,6 +115,9 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
             isClickable = true
             titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Settings") { _, _ ->
                 host.openSettings(); true
+            }
+            titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Help") { _, _ ->
+                host.openHelp(); true
             }
             titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Achievements") { _, _ ->
                 host.openAchievements(); true
@@ -230,9 +233,15 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
     /** Achievements, beside Settings on the title and Game Select (registered last, so other targets keep their order). */
     private fun achievementsButton(canvas: Canvas) {
         val y = insets.top + margin + dp(24f)
-        val x = width - insets.right - margin - dp(24f) - dp(60f)
+        val x = width - insets.right - margin - dp(24f) - dp(120f)
         val pressed = isPressedNext()
         target(kit.iconButton(canvas, x, y, UiKit.Icon.TROPHY, pressed)) { host.openAchievements() }
+    }
+
+    private fun helpButton(canvas: Canvas) {
+        val x = width - insets.right - margin - dp(24f) - dp(60f)
+        val y = insets.top + margin + dp(24f)
+        target(kit.iconButton(canvas, x, y, UiKit.Icon.CHAT, isPressedNext())) { host.openHelp() }
     }
 
     private fun scheduleBackdrop(delay: Long) {
@@ -317,6 +326,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         drawAlphaVersion(canvas)
         chrome(canvas, back = null)
         achievementsButton(canvas)
+        helpButton(canvas)
     }
 
     private val skyGradientPaint = Paint(Paint.DITHER_FLAG)

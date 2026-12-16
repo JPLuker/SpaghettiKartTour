@@ -28,6 +28,7 @@ class ClassicMenuTest {
         override fun choosePause(option: Int) { pauses += option }
         override fun names(kind: Int) = if (kind == 0) arrayOf("Mushroom Cup", "Flower Cup") else arrayOf("Luigi Raceway")
         override fun openSettings() { opened += "settings" }
+        override fun openHelp() { opened += "help" }
         override fun openAchievements() { opened += "achievements" }
         override fun manualDrift(held: Boolean) {}
         override fun swipeDrift() {}
@@ -320,7 +321,7 @@ class ClassicMenuTest {
     /**
      * Joseph's title: one cover, art edge to edge, the logo and an understated
      * TAP TO START grouped low (on the left in landscape); a tap anywhere but
-     * Settings and Achievements goes to Game Select, and those two still work.
+     * the Settings, Achievements and Help shortcuts goes to Game Select.
      */
     @Test fun titleIsOneCoverThatStartsFromAnywhere() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -333,7 +334,7 @@ class ClassicMenuTest {
                 assertEquals(picture != null, view.shownTitlePicture)
                 assertTrue("no PLAY box or picture card: ${view.drawnButtons}", view.drawnButtons.isEmpty())
                 val targets = view.hitTargets()
-                assertEquals("the screen, then Settings and Achievements", 3, targets.size)
+                assertEquals("the screen and three shortcuts", 4, targets.size)
                 assertEquals(RectF(0f, 0f, width.toFloat(), height.toFloat()), targets[0])
                 val group = view.shownTitleGroup!!
                 assertTrue("grouped low: $group", group.top > height * 0.45f && group.bottom <= height.toFloat())
@@ -346,8 +347,9 @@ class ClassicMenuTest {
                 goals.clear()
                 tap(view, targets[1].centerX(), targets[1].centerY())
                 tap(view, targets[2].centerX(), targets[2].centerY())
+                tap(view, targets[3].centerX(), targets[3].centerY())
                 assertEquals("icons don't start", emptyList<Triple<Int, Int, Boolean>>(), goals)
-                assertEquals(listOf("settings", "achievements"), opened)
+                assertEquals(listOf("settings", "achievements", "help"), opened)
             }
         }
     }

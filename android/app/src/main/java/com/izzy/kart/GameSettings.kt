@@ -8,6 +8,7 @@ package com.izzy.kart
  * old menu to its place here, or says why it is not here.
  */
 internal object GameSettings {
+    const val HELP_SECTION = "Help"
     enum class Store { PREF_BOOL, PREF_INT, CVAR_INT, CVAR_FLOAT, SOUND_MODE }
     enum class Kind { TOGGLE, SLIDER, CHOICE }
 
@@ -218,8 +219,9 @@ internal object GameSettings {
                 false
             },
         )),
-        Section("Discord", listOf(
+        Section(HELP_SECTION, listOf(
             outbound("Join Discord", "Opens the Spaghetti Kart Tour community.", CommunityLink.DISCORD),
+            outbound("View on GitHub", "Opens the Spaghetti Kart Tour project.", CommunityLink.GITHUB),
             Header("Report an issue"),
             outbound("GitHub Issues", "Search existing reports or create a new issue.", CommunityLink.GITHUB_ISSUES),
             outbound("Discord Issues", "Open the Discord issues channel to report a bug.", CommunityLink.DISCORD_ISSUES),
