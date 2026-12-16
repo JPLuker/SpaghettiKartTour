@@ -283,7 +283,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
 
     /** The opening's branded screen with what is loading under the mark; takes no taps. */
     private fun loadingCover(canvas: Canvas, what: String) {
-        Brand.menuFallback(canvas, width, height)
+        racingFlag(canvas)
         val markW = minOf(width * 0.82f, height * 1.1f)
         val markTop = height * 0.36f - Brand.wordmarkHeight(markW) / 2f
         val markH = Brand.wordmark(resources, canvas, width / 2f, markTop, markW)
@@ -299,7 +299,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
 
     /** Our opening mark in place of the startup logos, with credits kept apart from it. */
     private fun intro(canvas: Canvas) {
-        Brand.menuFallback(canvas, width, height)
+        if (loading) racingFlag(canvas) else Brand.menuFallback(canvas, width, height)
         val markW = minOf(width * 0.82f, height * 1.1f)
         val markTop = height * 0.36f - Brand.wordmarkHeight(markW) / 2f
         val markH = Brand.wordmark(resources, canvas, width / 2f, markTop, markW)
@@ -656,8 +656,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
 
     private fun racingFlag(canvas: Canvas) {
         canvas.drawColor(Brand.NAVY)
-        val animated = android.provider.Settings.Global.getFloat(context.contentResolver,
-            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        val animated = titleMotionEnabled()
         val phase = if (animated) (now() % 12000L) * (2.0 * Math.PI / 12000.0) else 0.0
         val cell = minOf(width, height) / 7f
         if (cell <= 0f) return

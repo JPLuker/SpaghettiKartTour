@@ -185,12 +185,14 @@ class MainActivity : SDLActivity() {
             promptScreen = state.screen
             promptScreenSince = now
         }
-        // Calm: setup over, in front (no Settings, Achievements or
-        // update dialog has the focus), no race, and the screen still for a moment.
+        // Installed notes are local: once the actual Game Select is ready, don't
+        // add the settle delay used for first-run setup and installer prompts.
         val calm = !promptUp && !SetupJob.busy && !state.busy && !driving && !state.practice && !state.practiceLoading &&
-            resumed && hasWindowFocus() && now - promptScreenSince >= PROMPT_SETTLE_MS
-        val moment = StartupPrompts.Moment(state.screen, calm)
-        if (calm && prompts.afterTitleStart(state.screen) && alphaNotice.pending()) {
+            resumed && hasWindowFocus()
+        val settled = now - promptScreenSince >= PROMPT_SETTLE_MS
+        val moment = StartupPrompts.Moment(state.screen, calm, settled)
+        val alphaPending = alphaNotice.pending()
+        if (calm && settled && prompts.afterTitleStart(state.screen) && alphaPending) {
             promptUp = true
             alphaNotice.dialog(this) { promptUp = false }.show()
             return
@@ -200,7 +202,7 @@ class MainActivity : SDLActivity() {
             return
         }
         val installed = installedVersionNotice
-        if (installed != null && prompts.versionNotesDue(moment, installed.code, installed.updatedInstall)) {
+        if (!alphaPending && installed != null && prompts.versionNotesDue(moment, installed.code, installed.updatedInstall)) {
             promptUp = true
             versionNotesDialog = installed.dialog(this) {
                 versionNotesDialog = null

@@ -32,7 +32,7 @@ internal class StartupPrompts(private val store: Store) {
     }
 
     /** What MainActivity knows each refresh. */
-    data class Moment(val screen: Int, val calm: Boolean)
+    data class Moment(val screen: Int, val calm: Boolean, val settled: Boolean = calm)
 
     // ---- Tutorial ----------------------------------------------------------
 
@@ -47,7 +47,7 @@ internal class StartupPrompts(private val store: Store) {
 
     fun afterTitleStart(screen: Int) = titleStarted && screen == TourState.MODE_MENU
 
-    fun tutorialDue(moment: Moment) = moment.calm && afterTitleStart(moment.screen) && tutorialPending()
+    fun tutorialDue(moment: Moment) = moment.calm && moment.settled && afterTitleStart(moment.screen) && tutorialPending()
 
     fun holdOnboardingCover(screen: Int, alphaNoticePending: Boolean = false): Boolean =
         (tutorialPending() && (screen == TourState.INTRO || screen == TourState.OTHER)) ||
@@ -88,7 +88,7 @@ internal class StartupPrompts(private val store: Store) {
         return available
     }
 
-    fun updateDue(moment: Moment) = moment.calm && (moment.screen == TourState.TITLE || moment.screen == TourState.MODE_MENU)
+    fun updateDue(moment: Moment) = moment.calm && moment.settled && (moment.screen == TourState.TITLE || moment.screen == TourState.MODE_MENU)
 
     /** Brought up: this version isn't brought up again by the startup check. */
     fun offered(version: Long) = store.putLong(OFFERED_VERSION, maxOf(version, store.getLong(OFFERED_VERSION)))

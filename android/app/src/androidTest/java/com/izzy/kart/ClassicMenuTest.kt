@@ -95,6 +95,31 @@ class ClassicMenuTest {
         }
     }
 
+    @Test fun loadingUsesTheMovingFlagAndRespectsReducedMotion() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = InstrumentationRegistry.getInstrumentation().targetContext
+            var time = 0L
+            var motion = true
+            val view = ClassicMenuView(context, host, now = { time }, titleMotionEnabled = { motion })
+            view.loading = true
+            view.show(state(TourState.SCREEN to S.INTRO), emptyArray(), emptyArray(), Rect())
+            fun frame(at: Long): IntArray {
+                time = at
+                view.layout(0, 0, 540, 1200)
+                val bitmap = Bitmap.createBitmap(540, 1200, Bitmap.Config.ARGB_8888)
+                view.draw(Canvas(bitmap))
+                val colors = IntArray(540 * 180)
+                bitmap.getPixels(colors, 0, 540, 0, 0, 540, 180)
+                bitmap.recycle()
+                return colors
+            }
+            assertFalse(frame(0L).contentEquals(frame(3000L)))
+            assertTrue(view.hitTargets().isEmpty())
+            motion = false
+            assertTrue(frame(0L).contentEquals(frame(3000L)))
+        }
+    }
+
     @Test fun podiumBackRoutesToNativeCeremonyExit() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
