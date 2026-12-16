@@ -35,9 +35,8 @@ class AlphaNoticeTest {
                     scenario.onActivity {
                         assertEquals(expected, it.resources.configuration.orientation)
                         val notice = AlphaNotice(it, version)
-                        assertFalse(notice.due(TourState.MODE_MENU, true))
-                        assertFalse(notice.due(TourState.TITLE, false))
-                        assertTrue(notice.due(TourState.TITLE, true))
+                        assertFalse(notice.pending(false))
+                        assertTrue(notice.pending(true))
                         dialog = notice.dialog(it) {}.apply { show() }
                     }
                     instrumentation.waitForIdleSync()
@@ -49,12 +48,12 @@ class AlphaNoticeTest {
                         assertTrue(message.getGlobalVisibleRect(messageBounds))
                         assertTrue(button.getGlobalVisibleRect(buttonBounds))
                         assertFalse(Rect.intersects(messageBounds, buttonBounds))
-                        assertTrue(AlphaNotice(it, version).due(TourState.TITLE, true))
+                        assertTrue(AlphaNotice(it, version).pending(true))
                         button.performClick()
                     }
                 }
                 ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
-                    scenario.onActivity { assertFalse(AlphaNotice(it, version).due(TourState.TITLE, true)) }
+                    scenario.onActivity { assertFalse(AlphaNotice(it, version).pending(true)) }
                 }
             }
         } finally {

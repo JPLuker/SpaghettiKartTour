@@ -7,8 +7,8 @@ package com.izzy.kart
  * on a worker thread and shows the dialogs.
  *
  * Both wait for a calm moment: setup and course art over, the app in front,
- * on the title or Game Select, no race, no other dialog up. New players see
- * the loading cover until onboarding; returning players are not held.
+ * no race and no other dialog up. Onboarding starts only after Tap to Start.
+ * Game Select is covered until any first-launch or update onboarding is ready.
  *
  * Onboarding: opens on the first stable Game Select after setup, until the
  * player completes it or backs out. Keep the old tutorialOffered key so
@@ -38,10 +38,22 @@ internal class StartupPrompts(private val store: Store) {
 
     fun tutorialPending() = !store.getBoolean(TUTORIAL_OFFERED)
 
-    /** The title advances under the first-run cover, without requiring a stray tap. */
-    fun advanceToTutorial(moment: Moment) = moment.calm && moment.screen == TourState.TITLE && tutorialPending()
+    private var titleStarted = false
 
-    fun tutorialDue(moment: Moment) = moment.calm && moment.screen == TourState.MODE_MENU && tutorialPending()
+    /** Only the title’s intentional start action can queue onboarding this launch. */
+    fun onMenuPress(screen: Int, button: Int) {
+        if (screen == TourState.TITLE && button == TourState.A) titleStarted = true
+    }
+
+    fun afterTitleStart(screen: Int) = titleStarted && screen == TourState.MODE_MENU
+
+    fun tutorialDue(moment: Moment) = moment.calm && afterTitleStart(moment.screen) && tutorialPending()
+
+    fun holdOnboardingCover(screen: Int, installedVersion: Long, updatedInstall: Boolean,
+                            alphaNoticePending: Boolean = false): Boolean =
+        (tutorialPending() && (screen == TourState.INTRO || screen == TourState.OTHER)) ||
+            (afterTitleStart(screen) && (tutorialPending() || alphaNoticePending ||
+                versionNotesPending(installedVersion, updatedInstall)))
 
     /** Completed or declined: it isn't offered again. */
     fun tutorialOffered() = store.putBoolean(TUTORIAL_OFFERED, true)
@@ -49,7 +61,10 @@ internal class StartupPrompts(private val store: Store) {
     // ---- Installed version notes -------------------------------------------
 
     fun versionNotesDue(moment: Moment, installedVersion: Long, updatedInstall: Boolean): Boolean =
-        updatedInstall && !tutorialPending() && updateDue(moment) && installedVersion > 0 &&
+        moment.calm && afterTitleStart(moment.screen) && versionNotesPending(installedVersion, updatedInstall)
+
+    private fun versionNotesPending(installedVersion: Long, updatedInstall: Boolean) =
+        updatedInstall && !tutorialPending() && installedVersion > 0 &&
             installedVersion > store.getLong(VERSION_NOTES_SHOWN)
 
     fun versionNotesShown(version: Long) =

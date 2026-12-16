@@ -75,7 +75,7 @@ class MainActivity : SDLActivity() {
             return
         }
         // Cover the SDL surface before its first draw on a fresh install.
-        // The title and Game Select still initialize natively under the cover.
+        // The title replaces the cover once the native screen is ready.
         if (prompts.tutorialPending()) ui.update(state, driving = false, holdStartup = true)
         // The game always fills the display. On a portrait screen the race
         // camera widens its view, and libultraship lays the 2D overlay (HUD,
@@ -122,7 +122,10 @@ class MainActivity : SDLActivity() {
         keepRaceLog()
         val now = android.os.SystemClock.uptimeMillis()
         if (state.practiceLoading || state.practice || now >= firstPracticeUntil) firstPracticeUntil = 0L
-        ui.update(state, driving, holdStartup = prompts.tutorialPending() || firstPracticeUntil != 0L)
+        val installed = installedVersionNotice
+        val holdOnboarding = prompts.holdOnboardingCover(state.screen, installed?.code ?: 0L,
+            installed?.updatedInstall == true, alphaNotice.pending())
+        ui.update(state, driving, holdStartup = holdOnboarding || firstPracticeUntil != 0L)
         ui.coach(state, steering)
         send()
         showPrompts()
@@ -140,7 +143,6 @@ class MainActivity : SDLActivity() {
     private var raceOnboarding: android.app.Dialog? = null
     private var promptScreen = -1
     private var promptScreenSince = 0L
-    private var onboardingAdvanceAt = 0L
     private var firstPracticeUntil = 0L
 
     /**
@@ -170,11 +172,6 @@ class MainActivity : SDLActivity() {
 
     /** Every on-screen refresh: brings up a due prompt once the screen has settled. */
     private fun showPrompts() {
-        if (!promptUp && alphaNotice.due(state.screen)) {
-            promptUp = true
-            alphaNotice.dialog(this) { promptUp = false }.show()
-            return
-        }
         val now = android.os.SystemClock.uptimeMillis()
         if (state.screen != promptScreen) {
             promptScreen = state.screen
@@ -185,13 +182,9 @@ class MainActivity : SDLActivity() {
         val calm = !promptUp && !SetupJob.busy && !state.busy && !driving && !state.practice && !state.practiceLoading &&
             resumed && hasWindowFocus() && now - promptScreenSince >= PROMPT_SETTLE_MS
         val moment = StartupPrompts.Moment(state.screen, calm)
-        if (prompts.advanceToTutorial(moment)) {
-            // Same input as Tap to Start, but only while the title is actually ready.
-            // Reattempt if the native title consumed the first input during startup.
-            if (NativeSettings.available() && now >= onboardingAdvanceAt) {
-                onboardingAdvanceAt = now + FIRST_START_RETRY_MS
-                menuAction(S.A)
-            }
+        if (calm && prompts.afterTitleStart(state.screen) && alphaNotice.pending()) {
+            promptUp = true
+            alphaNotice.dialog(this) { promptUp = false }.show()
             return
         }
         if (prompts.tutorialDue(moment)) {
@@ -328,7 +321,10 @@ class MainActivity : SDLActivity() {
 
     private val host = object : TourUi.Host {
         override fun goal(kind: Int, value: Int, confirm: Boolean) {
-            if (kind == S.GOAL_PRESS) menuAction(value) else tourGoal(kind, value, confirm)
+            if (kind == S.GOAL_PRESS) {
+                prompts.onMenuPress(state.screen, value)
+                menuAction(value)
+            } else tourGoal(kind, value, confirm)
         }
 
         override fun choosePause(option: Int) = nativeChoosePause(option)
@@ -412,7 +408,9 @@ class MainActivity : SDLActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (prompts.tutorialPending() || firstPracticeUntil != 0L) return true
+            val installed = installedVersionNotice
+            if (firstPracticeUntil != 0L || prompts.holdOnboardingCover(state.screen, installed?.code ?: 0L,
+                    installed?.updatedInstall == true, alphaNotice.pending())) return true
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
                 when (state.screen) {
                     S.RACE -> menuAction(S.START)
@@ -480,7 +478,6 @@ class MainActivity : SDLActivity() {
     companion object {
         /** A screen is still this long before a prompt may come up on it. */
         const val PROMPT_SETTLE_MS = 700L
-        private const val FIRST_START_RETRY_MS = 1_500L
         private const val FIRST_PRACTICE_HANDOFF_MS = 5_000L
     }
 }

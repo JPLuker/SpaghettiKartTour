@@ -31,9 +31,14 @@ class StartupPromptsTest {
         assertFalse(prompts.versionNotesDue(calmTitle, 1201L, updatedInstall = false))
         assertFalse(prompts.versionNotesDue(calmTitle.copy(calm = false), 1201L, updatedInstall = true))
         assertFalse(prompts.versionNotesDue(StartupPrompts.Moment(TourState.RACE, true), 1201L, updatedInstall = true))
-        assertTrue(prompts.versionNotesDue(calmTitle, 1201L, updatedInstall = true))
+        assertFalse(prompts.versionNotesDue(calmTitle, 1201L, updatedInstall = true))
+        assertFalse(prompts.versionNotesDue(calmModes, 1201L, updatedInstall = true))
+        prompts.onMenuPress(TourState.TITLE, TourState.A)
+        assertFalse(prompts.versionNotesDue(calmTitle, 1201L, updatedInstall = true))
+        assertTrue(prompts.versionNotesDue(calmModes, 1201L, updatedInstall = true))
         prompts.versionNotesShown(1201L)
         val nextLaunch = StartupPrompts(store)
+        nextLaunch.onMenuPress(TourState.TITLE, TourState.A)
         assertFalse(nextLaunch.versionNotesDue(calmModes, 1201L, updatedInstall = true))
         assertFalse(nextLaunch.versionNotesDue(calmModes, 1200L, updatedInstall = true))
         assertTrue(nextLaunch.versionNotesDue(calmModes, 1202L, updatedInstall = true))
@@ -54,22 +59,32 @@ class StartupPromptsTest {
         for (screen in listOf(TourState.RACE, TourState.PAUSED, TourState.RESULTS, TourState.DRIVER, TourState.COURSE_MENU)) {
             assertFalse(prompts.tutorialDue(StartupPrompts.Moment(screen, calm = true)))
         }
+        assertFalse(prompts.tutorialDue(calmModes))
+        prompts.onMenuPress(TourState.MODE_MENU, TourState.A)
+        prompts.onMenuPress(TourState.TITLE, TourState.B)
+        assertFalse(prompts.tutorialDue(calmModes))
+        prompts.onMenuPress(TourState.TITLE, TourState.A)
         assertTrue(prompts.tutorialDue(calmModes))
         prompts.tutorialOffered()
         assertFalse("once per install, whatever the answer", prompts.tutorialDue(calmModes))
         assertFalse(StartupPrompts(store).tutorialDue(calmModes))
     }
 
-    @Test fun firstLaunchAdvancesOnlyFromAReadyTitleAndReturningLaunchStaysOnTitle() {
+    @Test fun titleNeverGetsCoveredAndGameSelectWaitsForQueuedOnboarding() {
         val prompts = StartupPrompts(MapStore())
-        assertTrue(prompts.tutorialPending())
-        assertFalse(prompts.advanceToTutorial(StartupPrompts.Moment(TourState.INTRO, calm = true)))
-        assertFalse(prompts.advanceToTutorial(StartupPrompts.Moment(TourState.TITLE, calm = false)))
-        assertTrue(prompts.advanceToTutorial(calmTitle))
-        assertFalse(prompts.advanceToTutorial(calmModes))
+        assertTrue(prompts.holdOnboardingCover(TourState.INTRO, 0L, false))
+        assertFalse(prompts.holdOnboardingCover(TourState.TITLE, 0L, false))
+        assertFalse(prompts.holdOnboardingCover(TourState.MODE_MENU, 0L, false))
+        prompts.onMenuPress(TourState.TITLE, TourState.A)
+        assertFalse(prompts.holdOnboardingCover(TourState.TITLE, 0L, false))
+        assertTrue(prompts.holdOnboardingCover(TourState.MODE_MENU, 0L, false))
         prompts.tutorialOffered()
-        assertFalse(prompts.tutorialPending())
-        assertFalse(prompts.advanceToTutorial(calmTitle))
+        assertFalse(prompts.holdOnboardingCover(TourState.MODE_MENU, 1207L, false))
+        assertTrue(prompts.holdOnboardingCover(TourState.MODE_MENU, 1207L, true))
+        assertFalse(prompts.holdOnboardingCover(TourState.TITLE, 1207L, true))
+        prompts.versionNotesShown(1207L)
+        assertFalse(prompts.holdOnboardingCover(TourState.MODE_MENU, 1207L, true))
+        assertTrue(prompts.holdOnboardingCover(TourState.MODE_MENU, 1207L, true, alphaNoticePending = true))
     }
 
     @Test fun existingPlayersWhoSawTutorialOfferAreNotReOnboarded() {

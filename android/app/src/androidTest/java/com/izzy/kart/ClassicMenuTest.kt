@@ -57,7 +57,7 @@ class ClassicMenuTest {
         bitmap.recycle()
     }
 
-    @Test fun firstLaunchCoverHidesBothTitleAndGameSelectUntilOnboardingHandsOff() {
+    @Test fun firstLaunchTitleStartsOnATapAndThenHoldsGameSelectForOnboarding() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             val ui = TourUi(context, host)
@@ -65,16 +65,29 @@ class ClassicMenuTest {
             val menu = (0 until ui.root.childCount).map(ui.root::getChildAt)
                 .filterIsInstance<ClassicMenuView>().single()
             for ((width, height) in listOf(1080 to 2400, 2400 to 1080)) {
-                for (screen in listOf(S.OTHER, S.INTRO, S.TITLE, S.MODE_MENU)) {
-                    ui.update(state(TourState.SCREEN to screen), false, holdStartup = true)
+                goals.clear()
+                val prompts = StartupPrompts(object : StartupPrompts.Store {
+                    override fun getBoolean(key: String) = false
+                    override fun putBoolean(key: String, value: Boolean) {}
+                    override fun getLong(key: String) = 0L
+                    override fun putLong(key: String, value: Long) {}
+                })
+                fun show(screen: Int) {
+                    ui.update(state(TourState.SCREEN to screen), false,
+                        holdStartup = prompts.holdOnboardingCover(screen, 0L, false))
                     layout(menu, width, height)
-                    assertTrue("Only a noninteractive loading cover at screen $screen", menu.hitTargets().isEmpty())
-                    tap(menu, width / 2f, height / 2f)
-                    assertTrue(goals.isEmpty())
                 }
-                ui.update(state(TourState.SCREEN to S.TITLE), false)
-                layout(menu, width, height)
-                assertTrue("Returning players still see Tap to Start", menu.hitTargets().isNotEmpty())
+                show(S.INTRO)
+                assertTrue(menu.hitTargets().isEmpty())
+                show(S.TITLE)
+                assertTrue(menu.hitTargets().isNotEmpty())
+                assertFalse(prompts.tutorialDue(StartupPrompts.Moment(S.TITLE, true)))
+                tap(menu, width / 2f, height / 2f)
+                assertEquals(listOf(Triple(S.GOAL_PRESS, S.A, false)), goals)
+                prompts.onMenuPress(S.TITLE, goals.single().second)
+                show(S.MODE_MENU)
+                assertTrue(menu.hitTargets().isEmpty())
+                assertTrue(prompts.tutorialDue(StartupPrompts.Moment(S.MODE_MENU, true)))
             }
         }
     }
