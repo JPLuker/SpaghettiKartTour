@@ -687,8 +687,14 @@ class ClassicMenuTest {
                 frame(*mushroom, started = false)                    // "Your kart goes on its own at GO"
                 assertEquals(PracticeCoach.Step.READY, ui.coachStep)
                 assertFalse("no item box on the opening panel", ui.itemBoxShown)
+                tutorialChoice = null
                 frame(*mushroom, TourState.RACE_STATE to S.RACE_STAGING, TourState.LIGHTS to 1, started = false)
-                assertEquals("REV lesson starts with the countdown lights", PracticeCoach.Step.REV, ui.coachStep)
+                assertTrue(ui.tutorialPickerShowing)
+                ui.root.findViewWithTag<TutorialControlsView>("tutorial-controls")
+                    .findViewWithTag<View>(TourSettings.DRIFT_CLASSIC).performClick()
+                frame(*mushroom, TourState.RACE_STATE to S.RACE_STAGING, TourState.LIGHTS to 1, started = false)
+                assertFalse(ui.tutorialPickerShowing)
+                assertEquals("REV lesson starts after choosing controls", PracticeCoach.Step.REV, ui.coachStep)
                 assertTrue("REV control is visible during its lesson", ui.revShown)
                 assertFalse("no item box during the boost lesson", ui.itemBoxShown)
                 frame(*mushroom)                                     // GO: steering lesson
