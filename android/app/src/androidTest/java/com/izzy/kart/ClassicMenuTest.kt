@@ -288,6 +288,12 @@ class ClassicMenuTest {
                 assertFalse(ui.tutorialPickerShowing)
                 show(true, 1)
                 assertTrue(ui.tutorialPickerShowing)
+                if (choice == 0) {
+                    goals.clear()
+                    picker.findViewWithTag<View>("exit-tutorial").performClick()
+                    assertEquals(listOf(Triple(S.GOAL_QUIT, 0, false)), goals)
+                    goals.clear()
+                }
                 picker.findViewWithTag<View>(choice).performClick()
                 assertEquals(choice, tutorialChoice)
                 show(true, 1)

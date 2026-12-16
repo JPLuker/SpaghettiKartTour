@@ -136,7 +136,9 @@ internal class TourUi(context: Context, private val host: Host) {
     private var state = TourState(IntArray(0))
     private val menus = ClassicMenuView(context, host)
     private val coach = PracticeCoach(context, host)
-    private val tutorialPicker = TutorialControlsView(context) { host.chooseTutorialControls(it) }
+    private val tutorialPicker = TutorialControlsView(context, host::chooseTutorialControls) {
+        host.goal(S.GOAL_QUIT, 0)
+    }
     internal val tutorialPickerShowing get() = tutorialPicker.visibility == View.VISIBLE
     private val unlockToast = UnlockToastView(context).apply { visibility = View.GONE }
     private var cups: Array<String> = emptyArray()

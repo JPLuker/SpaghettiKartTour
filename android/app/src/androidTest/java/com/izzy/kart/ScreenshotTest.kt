@@ -210,6 +210,12 @@ class ScreenshotTest {
                 ui.update(state(TourState.SCREEN to S.RACE, TourState.MODE to S.TIME_TRIALS, TourState.PRACTICE to 1,
                     TourState.RACE_STATE to S.RACE_SETUP), false)
                 save("17b_practice_banner_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                val redLight = state(TourState.SCREEN to S.RACE, TourState.PRACTICE to 1,
+                    TourState.RACE_STATE to S.RACE_STAGING, TourState.LIGHTS to 1)
+                ui.update(redLight, true)
+                ui.coach(redLight, 0)
+                save("17c_tutorial_controls_$label", ui.root, w, h, Color.rgb(0x3a, 0x44, 0x52))
+                ui.coach(state(TourState.SCREEN to S.MODE_MENU), 0)
                 // Practice Drive's lessons, as driven by the real coach: the opening panel (no
                 // item control, even with the game reporting Time Trials' mushroom), then the
                 // item lesson with the green shell's item box.

@@ -409,6 +409,7 @@ class MainActivity : SDLActivity() {
             revHeld = false
             onSettingsChanged()
             if (tiltInput.isInitialized()) tilt.drive(driving && tiltControls)
+            send()
             releaseTutorialStart()
         }
 

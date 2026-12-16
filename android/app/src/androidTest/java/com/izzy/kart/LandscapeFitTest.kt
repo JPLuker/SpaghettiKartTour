@@ -62,14 +62,14 @@ class LandscapeFitTest {
         if (tapFirst >= 0) {
             // Game Select -> Grand Prix's classes (Mirror unlocked: the longest list).
             for (index in listOf(2, tapFirst)) {
-            val t = view.hitTargets()[index]
-            val now = android.os.SystemClock.uptimeMillis()
-            listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP).forEach { a ->
-                val e = android.view.MotionEvent.obtain(now, now, a, t.centerX(), t.centerY(), 0)
-                view.dispatchTouchEvent(e)
-                e.recycle()
-            }
-            view.draw(android.graphics.Canvas(bitmap))
+                val t = view.hitTargets()[index]
+                val now = android.os.SystemClock.uptimeMillis()
+                listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP).forEach { action ->
+                    val e = android.view.MotionEvent.obtain(now, now, action, t.centerX(), t.centerY(), 0)
+                    view.dispatchTouchEvent(e)
+                    e.recycle()
+                }
+                view.draw(android.graphics.Canvas(bitmap))
             }
         }
         bitmap.recycle()

@@ -195,7 +195,7 @@ class StartupFlowTest {
                 dialog.node("control-style-2").performClick()
                 assertTrue("Tapping Tour Inspired keeps selected Drifting", dialog.node("control-focus-1").isSelected)
                 dialog.node("controls-continue").performClick()
-                assertEquals("PRACTICE DRIVE", dialog.heading())
+                assertEquals("TUTORIAL", dialog.heading())
                 dialog.node("practice-start").performClick()
             }
             instrumentation.waitForIdleSync()

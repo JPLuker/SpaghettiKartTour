@@ -9,7 +9,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 
 /** The real countdown waits at red for this choice. It does not change Settings. */
-internal class TutorialControlsView(context: Context, select: (Int) -> Unit) : FrameLayout(context) {
+internal class TutorialControlsView(
+    context: Context, select: (Int) -> Unit, leave: () -> Unit,
+) : FrameLayout(context) {
     private val kit = UiKit.get(context)
     private fun dp(n: Int) = kit.dp(n.toFloat()).toInt()
 
@@ -42,6 +44,13 @@ internal class TutorialControlsView(context: Context, select: (Int) -> Unit) : F
             }
             panel.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
+        panel.addView(AngledButtonView(context, "EXIT TUTORIAL", UiKit.Style.GLASS).apply {
+            tag = "exit-tutorial"
+            setOnClickListener { leave() }
+        }, LinearLayout.LayoutParams(dp(162), dp(48)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(8)
+        })
         addView(object : ScrollView(context) {
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 val w = minOf(MeasureSpec.getSize(widthMeasureSpec), dp(520))
