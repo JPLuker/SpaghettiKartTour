@@ -2,7 +2,9 @@ package com.izzy.kart
 
 import android.app.Dialog
 import android.view.View
-import android.view.ViewGroup
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -25,7 +27,25 @@ class VersionNoticeUiTest {
                 val saved = TourSettings(activity).driftStyle
                 val notice = VersionNotice(1206L, BuildConfig.VERSION_NAME, true).dialog(activity) { dismissals++ }
                 notice.show()
-                assertEquals(ViewGroup.LayoutParams.MATCH_PARENT, notice.window!!.attributes.width)
+                val overlay = notice.node("update-overlay")
+                val card = notice.node("update-card")
+                val actionsDone = notice.node("update-try")
+                val density = activity.resources.displayMetrics.density
+                for ((w, h) in listOf(390 to 820, 900 to 380, 740 to 300)) {
+                    val width = (w * density).toInt()
+                    val height = (h * density).toInt()
+                    overlay.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+                    overlay.layout(0, 0, width, height)
+                    assertTrue("notes fit in a card, not a full page", card.width < width && card.height < height)
+                    assertTrue("the bottom action is inside the card", actionsDone.height > 0 &&
+                        actionsDone.bottom + (actionsDone.parent as View).top <= card.height)
+                    val pixels = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    overlay.draw(Canvas(pixels))
+                    val corner = pixels.getPixel(1, 1)
+                    assertTrue("the menu shows through the dimmer", Color.alpha(corner) in 1..254)
+                    pixels.recycle()
+                }
                 assertTrue(notice.copy("update-build").contains("Build 1206"))
                 assertTrue(notice.copy("update-notes").contains("Signature") &&
                     notice.copy("update-notes").contains("Tilt"))

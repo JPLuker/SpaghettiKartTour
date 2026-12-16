@@ -131,9 +131,7 @@ class MainActivity : SDLActivity() {
         keepRaceLog()
         val now = android.os.SystemClock.uptimeMillis()
         if (state.practiceLoading || state.practice || now >= firstPracticeUntil) firstPracticeUntil = 0L
-        val installed = installedVersionNotice
-        val holdOnboarding = prompts.holdOnboardingCover(state.screen, installed?.code ?: 0L,
-            installed?.updatedInstall == true, alphaNotice.pending())
+        val holdOnboarding = prompts.holdOnboardingCover(state.screen, alphaNotice.pending())
         ui.update(state, driving, holdStartup = holdOnboarding || firstPracticeUntil != 0L)
         ui.coach(state, steering)
         send()
@@ -438,9 +436,7 @@ class MainActivity : SDLActivity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            val installed = installedVersionNotice
-            if (firstPracticeUntil != 0L || prompts.holdOnboardingCover(state.screen, installed?.code ?: 0L,
-                    installed?.updatedInstall == true, alphaNotice.pending())) return true
+            if (firstPracticeUntil != 0L || prompts.holdOnboardingCover(state.screen, alphaNotice.pending())) return true
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
                 when (state.screen) {
                     S.RACE -> if (ui.tutorialPickerShowing) tourGoal(S.GOAL_QUIT, 0, false) else menuAction(S.START)

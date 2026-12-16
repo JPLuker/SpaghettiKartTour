@@ -72,19 +72,20 @@ class StartupPromptsTest {
 
     @Test fun titleNeverGetsCoveredAndGameSelectWaitsForQueuedOnboarding() {
         val prompts = StartupPrompts(MapStore())
-        assertTrue(prompts.holdOnboardingCover(TourState.INTRO, 0L, false))
-        assertFalse(prompts.holdOnboardingCover(TourState.TITLE, 0L, false))
-        assertFalse(prompts.holdOnboardingCover(TourState.MODE_MENU, 0L, false))
+        assertTrue(prompts.holdOnboardingCover(TourState.INTRO))
+        assertFalse(prompts.holdOnboardingCover(TourState.TITLE))
+        assertFalse(prompts.holdOnboardingCover(TourState.MODE_MENU))
         prompts.onMenuPress(TourState.TITLE, TourState.A)
-        assertFalse(prompts.holdOnboardingCover(TourState.TITLE, 0L, false))
-        assertTrue(prompts.holdOnboardingCover(TourState.MODE_MENU, 0L, false))
+        assertFalse(prompts.holdOnboardingCover(TourState.TITLE))
+        assertTrue(prompts.holdOnboardingCover(TourState.MODE_MENU))
         prompts.tutorialOffered()
-        assertFalse(prompts.holdOnboardingCover(TourState.MODE_MENU, 1207L, false))
-        assertTrue(prompts.holdOnboardingCover(TourState.MODE_MENU, 1207L, true))
-        assertFalse(prompts.holdOnboardingCover(TourState.TITLE, 1207L, true))
+        assertFalse(prompts.holdOnboardingCover(TourState.MODE_MENU))
+        assertTrue(prompts.versionNotesDue(calmModes, 1207L, updatedInstall = true))
+        assertFalse("version notes must not replace the game menu", prompts.holdOnboardingCover(TourState.MODE_MENU))
+        assertFalse(prompts.holdOnboardingCover(TourState.TITLE))
         prompts.versionNotesShown(1207L)
-        assertFalse(prompts.holdOnboardingCover(TourState.MODE_MENU, 1207L, true))
-        assertTrue(prompts.holdOnboardingCover(TourState.MODE_MENU, 1207L, true, alphaNoticePending = true))
+        assertFalse(prompts.holdOnboardingCover(TourState.MODE_MENU))
+        assertTrue(prompts.holdOnboardingCover(TourState.MODE_MENU, alphaNoticePending = true))
     }
 
     @Test fun existingPlayersWhoSawTutorialOfferAreNotReOnboarded() {

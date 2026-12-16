@@ -2,8 +2,10 @@ package com.izzy.kart
 
 import android.app.Activity
 import android.app.Dialog
-import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.view.WindowManager
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -31,12 +33,29 @@ internal class VersionNotice(
         val build = if (name.isBlank()) "Build $code" else "Version $name · Build $code"
         val kit = UiKit.get(activity)
         fun dp(value: Int) = kit.dp(value.toFloat()).toInt()
-        val root = FrameLayout(activity)
+        val root = FrameLayout(activity).apply {
+            tag = "update-overlay"
+            setBackgroundColor(0x73071123)
+        }
         val body = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
         val actions = LinearLayout(activity)
-        val page = LinearLayout(activity).apply {
+        val page = object : LinearLayout(activity) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                val width = minOf(MeasureSpec.getSize(widthMeasureSpec), dp(540))
+                val height = (MeasureSpec.getSize(heightMeasureSpec) * .88f).toInt()
+                super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST))
+            }
+        }.apply {
+            tag = "update-card"
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(24))
+            setPadding(dp(18), dp(12), dp(18), dp(14))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, intArrayOf(0xff18345c.toInt(), Brand.NAVY)
+            ).apply {
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), 0xff6b86ad.toInt())
+            }
         }
         val scroll = ScrollView(activity).apply {
             addView(body, FrameLayout.LayoutParams(-1, -2))
@@ -55,10 +74,12 @@ internal class VersionNotice(
             override fun onStart() {
                 super.onStart()
                 window?.let {
+                    it.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                    it.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                     WindowCompat.setDecorFitsSystemWindows(it, false)
                     it.setLayout(-1, -1)
                 }
-                ViewCompat.requestApplyInsets(page)
+                ViewCompat.requestApplyInsets(root)
             }
         }
 
@@ -80,31 +101,22 @@ internal class VersionNotice(
                 })
             }
 
-        root.addView(object : View(activity) {
-            override fun onDraw(canvas: Canvas) {
-                Brand.menuFallback(canvas, width, height)
-                if (height >= dp(28)) Brand.checkerBand(canvas, (height - dp(22)).toFloat(), dp(15).toFloat(), width)
-            }
-        }, FrameLayout.LayoutParams(-1, -1))
-        root.addView(page, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        root.addView(page, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         page.addView(actions, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-        ViewCompat.setOnApplyWindowInsetsListener(page) { view, insets ->
+        root.setPadding(dp(20), dp(12), dp(20), dp(12))
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            val side = maxOf(0, (root.width - dp(710)) / 2)
-            view.setPadding(dp(16) + safe.left + side, dp(10) + safe.top,
-                dp(16) + safe.right + side, dp(24) + safe.bottom)
+            view.setPadding(dp(20) + safe.left, dp(12) + safe.top,
+                dp(20) + safe.right, dp(12) + safe.bottom)
             insets
-        }
-        root.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-            if (right - left != oldRight - oldLeft) ViewCompat.requestApplyInsets(page)
         }
         render = {
             body.removeAllViews()
             actions.removeAllViews()
-            body.addView(label(build, 16f, gold = true).apply { tag = "update-build" })
+            body.addView(label(build, 13f, gold = true).apply { tag = "update-build" })
             val title = if (showingControls) "TRY THE CONTROLS" else "WHAT’S NEW"
-            body.addView(label(title, 36f, heading = true).apply {
+            body.addView(label(title, 30f, heading = true).apply {
                 tag = "update-heading"
                 ViewCompat.setAccessibilityHeading(this, true)
             })
@@ -148,7 +160,7 @@ internal class VersionNotice(
                 button(actions, "DONE", "update-done", UiKit.Style.PRIMARY) { dialog.dismiss() }
             } else {
                 body.addView(label(if (notes.isEmpty()) "You’re running the new build."
-                    else notes.joinToString("\n\n") { "• $it" }, 18f).apply { tag = "update-notes" })
+                    else notes.joinToString("\n\n") { "• $it" }, 16f).apply { tag = "update-notes" })
                 if (controlsFeatured) {
                     button(actions, "SKIP", "update-skip", UiKit.Style.GLASS) { dialog.dismiss() }
                     button(actions, "TRY CONTROLS", "update-try", UiKit.Style.PRIMARY) { showingControls = true; render() }

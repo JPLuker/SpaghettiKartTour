@@ -77,7 +77,7 @@ class ClassicMenuTest {
                 })
                 fun show(screen: Int) {
                     ui.update(state(TourState.SCREEN to screen), false,
-                        holdStartup = prompts.holdOnboardingCover(screen, 0L, false))
+                        holdStartup = prompts.holdOnboardingCover(screen))
                     layout(menu, width, height)
                 }
                 show(S.INTRO)

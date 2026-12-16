@@ -8,7 +8,7 @@ package com.izzy.kart
  *
  * Both wait for a calm moment: setup and course art over, the app in front,
  * no race and no other dialog up. Onboarding starts only after Tap to Start.
- * Game Select is covered until any first-launch or update onboarding is ready.
+ * Only first-launch setup covers Game Select. Installed-version notes sit over it.
  *
  * Onboarding: opens on the first stable Game Select after setup, until the
  * player completes it or backs out. Keep the old tutorialOffered key so
@@ -49,11 +49,9 @@ internal class StartupPrompts(private val store: Store) {
 
     fun tutorialDue(moment: Moment) = moment.calm && afterTitleStart(moment.screen) && tutorialPending()
 
-    fun holdOnboardingCover(screen: Int, installedVersion: Long, updatedInstall: Boolean,
-                            alphaNoticePending: Boolean = false): Boolean =
+    fun holdOnboardingCover(screen: Int, alphaNoticePending: Boolean = false): Boolean =
         (tutorialPending() && (screen == TourState.INTRO || screen == TourState.OTHER)) ||
-            (afterTitleStart(screen) && (tutorialPending() || alphaNoticePending ||
-                versionNotesPending(installedVersion, updatedInstall)))
+            (afterTitleStart(screen) && (tutorialPending() || alphaNoticePending))
 
     /** Completed or declined: it isn't offered again. */
     fun tutorialOffered() = store.putBoolean(TUTORIAL_OFFERED, true)
