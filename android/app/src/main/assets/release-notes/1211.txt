@@ -1,0 +1,3 @@
+@controls
+Tilt holds a steadier turn and builds up more gently near full steering.
+Preview Signature, Tour and Tilt without changing your controls.

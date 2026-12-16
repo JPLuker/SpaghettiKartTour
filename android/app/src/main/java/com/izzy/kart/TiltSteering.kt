@@ -22,6 +22,7 @@ internal class TiltWheel {
     private var gravityReliable = false
     private var filtered = 0f
     private var offsetActive = false
+    private var effectiveOutput = 0f
 
     fun reset() {
         rotation = -1
@@ -30,6 +31,7 @@ internal class TiltWheel {
         gravityReliable = false
         filtered = 0f
         offsetActive = false
+        effectiveOutput = 0f
     }
 
     private fun setRotation(displayRotation: Int) {
@@ -55,6 +57,7 @@ internal class TiltWheel {
         if (!gravityReliable) {
             filtered = 0f
             offsetActive = false
+            effectiveOutput = 0f
             return null
         }
         val angle = Math.toDegrees(atan2(-horizontal.toDouble(), vertical.toDouble())).toFloat()
@@ -77,30 +80,32 @@ internal class TiltWheel {
     }
 
     private fun steer(angle: Float, sensitivity: Float, seconds: Float): Int {
-        val target = (((angle + 540f) % 360f) - 180f).coerceIn(-60f, 60f)
+        val target = (((angle + 540f) % 360f) - 180f).coerceIn(-75f, 75f)
+        val dt = seconds.coerceIn(.004f, .04f)
         val error = target - filtered
-        // Catch the first intentional turn quickly, while still filtering jitter
-        // at rest. Sensor timestamps keep this consistent across device rates.
-        val tau = if (!offsetActive && abs(target) >= 2.7f) .016f
-            else if (abs(error) >= 10f) .022f else .042f
-        val blend = 1f - exp(-seconds.coerceIn(.004f, .08f) / tau)
-        filtered += blend * error
+        // Quiet at rest, but don't let a held or gradual turn pick up a long tail.
+        val tau = if (!offsetActive && abs(target) < 2.7f) .038f else .012f
+        filtered += (1f - exp(-dt / tau)) * error
 
-        // Do not carry the raw-stick offset across neutral or into the opposite turn.
-        // Hysteresis avoids repeatedly engaging from hand tremor at the threshold.
         if (abs(target) < 1.2f || sign(filtered) != sign(target)) offsetActive = false
         if (!offsetActive && abs(target) >= 2.7f && abs(filtered) >= 1.65f &&
             sign(filtered) == sign(target)) offsetActive = true
-        if (!offsetActive) return 0
 
-        val amount = (abs(filtered) - 1.65f).coerceAtLeast(0f)
-        val progress = (amount * sensitivity / (42f - 1.65f)).coerceIn(0f, 1f)
-        val shaped = .60f * progress + .40f * progress * progress
-        // The engine's func_80038534 removes the first 12 raw stick units
-        // and tops out at 53 effective units. Map Tilt to that useful range
-        // instead of making the player tilt further to get past a second dead zone.
-        val raw = 12 + (53f * shaped).roundToInt().coerceAtLeast(1)
-        return if (filtered < 0f) -raw else raw
+        // Start turning promptly, then add LESS steering per degree near full
+        // lock. The previous accelerating curve reached full too early.
+        val amount = (abs(filtered) - 1.65f).coerceAtLeast(0f) * sensitivity
+        val soft = if (amount <= 17f) amount * (19f / 17f)
+            else 19f + (amount - 17f) * (34f / 45f)
+        val desired = if (offsetActive) sign(filtered) * soft.coerceIn(1f, 53f) else 0f
+
+        // Bound a sudden left-to-right change in effective steering, not the
+        // tiny movements near center. MK64 can react strongly to a raw snap.
+        val maxStep = 840f * dt
+        effectiveOutput += (desired - effectiveOutput).coerceIn(-maxStep, maxStep)
+        val effective = effectiveOutput.roundToInt()
+        if (effective == 0) return 0
+        // MK64 removes 12 raw units and caps the useful range at 53.
+        return effective + if (effective > 0) 12 else -12
     }
 }
 
