@@ -1,0 +1,4 @@
+@controls
+Tilt steering is calmer for small adjustments and quicker for deliberate turns.
+The title chat bubble opens a separate Social popup.
+Try the control previews without changing your settings.

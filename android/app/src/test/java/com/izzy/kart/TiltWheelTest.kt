@@ -35,12 +35,40 @@ class TiltWheelTest {
         assertEquals(0, sample(wheel, -9f, 0f, Surface.ROTATION_90))
     }
 
-    @Test fun flatOrInvalidSignalsFallBackToTouchAndRecenterOnRecovery() {
+    @Test fun flatOrInvalidGravityFallsBackWithoutForgettingNeutral() {
         val wheel = TiltWheel()
         assertEquals(0, sample(wheel, 0f, 9f, Surface.ROTATION_0))
         assertNull(sample(wheel, 0.2f, 0.1f, Surface.ROTATION_0))
         assertNull(sample(wheel, Float.NaN, 9f, Surface.ROTATION_0))
-        assertEquals(0, sample(wheel, -2f, 9f, Surface.ROTATION_0))
+        assertTrue((sample(wheel, -2f, 9f, Surface.ROTATION_0) ?: 0) > 10)
         assertTrue((sample(wheel, -7f, 6f, Surface.ROTATION_0, 2f) ?: 0) > 50)
     }
+    private fun roll(wheel: TiltWheel, degrees: Float, seconds: Float = .02f, rotation: Int = Surface.ROTATION_0): Int {
+        val half = Math.toRadians(degrees.toDouble()) / 2
+        return wheel.sampleRotation(floatArrayOf(kotlin.math.cos(half).toFloat(), 0f, 0f,
+            -kotlin.math.sin(half).toFloat()), rotation, 1f, seconds)!!
+    }
+
+    @Test fun fusedSensorCatchesAWheelTurnWithoutGravityAndIgnoresPitch() {
+        val wheel = TiltWheel()
+        assertEquals(0, roll(wheel, 0f))
+        val half = Math.toRadians(30.0) / 2
+        assertEquals(0, wheel.sampleRotation(floatArrayOf(kotlin.math.cos(half).toFloat(),
+            kotlin.math.sin(half).toFloat(), 0f, 0f), Surface.ROTATION_0, 1f))
+        assertTrue(roll(wheel, 35f) > 22)
+        assertTrue(roll(wheel, -35f, .045f) < -30)
+        assertEquals(0, roll(wheel, 30f, rotation = Surface.ROTATION_90))
+    }
+
+    @Test fun gradualSteeringAroundNeutralButFastFullTurns() {
+        val wheel = TiltWheel()
+        assertEquals(0, roll(wheel, 0f))
+        repeat(20) { assertTrue(kotlin.math.abs(roll(wheel, if (it % 2 == 0) 2.5f else -2.5f)) <= 1) }
+        repeat(18) { roll(wheel, 6f) }
+        assertTrue(roll(wheel, 6f) in 2..6)
+        assertTrue(roll(wheel, 45f, .04f) > 55)
+        repeat(5) { roll(wheel, 45f) }
+        assertEquals(80, roll(wheel, 45f))
+    }
+
 }
