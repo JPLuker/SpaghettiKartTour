@@ -368,23 +368,43 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
             Kind.CHOICE -> {
                 texts(card, option, null)
                 val current = read(option).toInt()
-                val choices = if (option.choices.any { it.first == current }) option.choices
+                val controlStyle = option.key == "driftStyle"
+                val tourInspired = controlStyle && current in TourSettings.DRIFT_TOUR..TourSettings.DRIFT_TOUR_STEERING
+                val displayed = if (tourInspired) TourSettings.DRIFT_TOUR_STEERING else current
+                val choices = if (option.choices.any { it.first == displayed }) option.choices
                     else option.choices + (current to if (option.key == "soundMode" && current == 2)
                         "Legacy Surround (stereo-encoded)" else "Current ($current)")
                 // The choices wrap onto as many rows as they need: none runs off the edge.
                 val chips = FlowRow(activity, dp(8), dp(8))
                 choices.forEach { (value, label) ->
-                    val selected = value == current
+                    val selected = value == displayed
                     val chip = chip(label, selected)
                     chip.isEnabled = enabled
                     chip.contentDescription = "${option.label}: $label" + if (selected) ", selected" else ""
                     chip.setOnClickListener {
-                        write(option, value.toFloat())
+                        if (!controlStyle || !selected) write(option, value.toFloat())
                         buildSection()
                     }
                     chips.addView(chip)
                 }
                 card.addView(chips, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+                if (tourInspired) {
+                    card.addView(text("Road swipe", 16f, HELP, bold = true).apply { setPadding(0, dp(12), 0, 0) })
+                    val focus = FlowRow(activity, dp(8), dp(8))
+                    listOf(TourSettings.DRIFT_TOUR_STEERING to "Steering",
+                        TourSettings.DRIFT_TOUR to "Drifting").forEach { (value, label) ->
+                        val picked = value == current
+                        focus.addView(chip(label, picked).apply {
+                            isEnabled = enabled
+                            contentDescription = "Tour Inspired: $label" + if (picked) ", selected" else ""
+                            setOnClickListener {
+                                write(option, value.toFloat())
+                                buildSection()
+                            }
+                        })
+                    }
+                    card.addView(focus, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                }
             }
         }
         if (!enabled) card.alpha = .7f

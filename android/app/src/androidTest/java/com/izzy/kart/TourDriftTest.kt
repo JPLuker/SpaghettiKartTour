@@ -24,19 +24,22 @@ class TourDriftTest {
     private var swipes = 0
     private var tour = true
     private var tourSteeringLayout = false
+    private var tiltLayout = false
+    private val driftHolds = mutableListOf<Boolean>()
 
     private val host = object : TourUi.Host {
         override fun goal(kind: Int, value: Int, confirm: Boolean) {}
         override fun choosePause(option: Int) {}
         override fun names(kind: Int) = arrayOf("Test Raceway", "Test Cup")
         override fun openSettings() {}
-        override fun manualDrift(held: Boolean) {}
+        override fun manualDrift(held: Boolean) { driftHolds.add(held) }
         override fun swipeDrift() { swipes++ }
         override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float) {}
         override val driftButton = true
         override val driftSwipe = true
         override val tourDrift get() = tour
         override val tourSteering get() = tourSteeringLayout
+        override val tiltSelected get() = tiltLayout
         override fun steerChanged() { steerChanges++ }
     }
 
@@ -76,12 +79,14 @@ class TourDriftTest {
                 layout(ui, width, height)
                 val where = "${width}x$height"
 
-                // Steer shows, bottom left, on screen, clear of the right column; no Drift controls.
+                // Steer is a large, centered target, clear of the right column; no Drift controls.
                 assertTrue(where, ui.steerPadShown)
                 assertFalse(where, ui.driftButtonShown)
                 assertFalse(where, ui.driftZoneShown)
                 val pad = ui.steerPadBounds()
-                assertTrue("$where pad $pad", pad.left >= 0 && pad.bottom <= height && pad.right < width / 2)
+                assertTrue("$where pad $pad", pad.left >= 0 && pad.right <= width && pad.bottom <= height)
+                assertTrue("$where pad too far into the corner: $pad", pad.exactCenterX() >= width * 0.38f)
+                assertTrue("$where pad too short: $pad", pad.height() >= 64 * context.resources.displayMetrics.density)
                 for (other in listOf(ui.reverseBounds(), ui.itemBoxBounds())) {
                     assertFalse("$where pad $pad overlaps $other", Rect.intersects(pad, other))
                 }
@@ -175,6 +180,32 @@ class TourDriftTest {
                 assertFalse(gesture.drifting)
                 assertEquals(0, gesture.steer)
             }
+        }
+    }
+
+    @Test fun tiltLayoutKeepsAHoldDriftButtonAndAllowsTouchSteeringWithoutASensor() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        inst.runOnMainSync {
+            tour = false
+            tiltLayout = true
+            val gesture = TourGesture()
+            val ui = TourUi(inst.targetContext, host)
+            ui.attach(GestureSurface(inst.targetContext, gesture, { true }, {}, {}))
+            layout(ui, 1080, 2400)
+            ui.update(race(), true)
+            layout(ui, 1080, 2400)
+            assertTrue(ui.driftButtonShown)
+            assertFalse(ui.driftZoneShown)
+            assertFalse(ui.steerPadShown)
+            send(ui.root, event(0, MotionEvent.ACTION_DOWN, Triple(0, 420f, 900f)))
+            send(ui.root, event(16, MotionEvent.ACTION_MOVE, Triple(0, 560f, 900f)))
+            assertTrue(gesture.steer > 0)
+            send(ui.root, event(32, MotionEvent.ACTION_UP, Triple(0, 560f, 900f)))
+            val drift = ui.driftButtonBounds()
+            val p = Triple(0, drift.exactCenterX(), drift.exactCenterY())
+            send(ui.root, event(48, MotionEvent.ACTION_DOWN, p))
+            send(ui.root, event(64, MotionEvent.ACTION_UP, p))
+            assertEquals(listOf(true, false), driftHolds.takeLast(2))
         }
     }
 

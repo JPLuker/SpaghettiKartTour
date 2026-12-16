@@ -188,7 +188,10 @@ class StartupFlowTest {
                 dialog.node("rules-continue").performClick()
                 assertEquals("CONTROLS", dialog.heading())
                 assertTrue(dialog.node("control-style-2").isSelected)
-                dialog.node("control-style-1").performClick()
+                assertTrue(dialog.node("control-focus-2").isSelected)
+                dialog.node("control-focus-1").performClick()
+                dialog.node("control-style-2").performClick()
+                assertTrue("Tapping Tour Inspired keeps selected Drifting", dialog.node("control-focus-1").isSelected)
                 dialog.node("controls-continue").performClick()
                 assertEquals("PRACTICE DRIVE", dialog.heading())
                 dialog.node("practice-start").performClick()
@@ -221,11 +224,14 @@ class StartupFlowTest {
                 assertTrue("Modern choice is preserved", dialog.node("cpu-difficulty-2").isSelected)
                 dialog.node("race-style-1").performClick()
                 dialog.node("rules-continue").performClick()
+                dialog.node("control-style-3").performClick()
+                assertTrue(dialog.node("control-style-3").isSelected)
+                assertEquals(View.GONE, dialog.node("control-tour-options").visibility)
                 dialog.node("controls-continue").performClick()
                 dialog.node("practice-skip").performClick()
             }
             instrumentation.waitForIdleSync()
-            assertEquals(listOf(TutorialOffer.Choice(1, 2) to false), chosen)
+            assertEquals(listOf(TutorialOffer.Choice(1, 2, 3) to false), chosen)
             assertEquals("Classic doesn't overwrite Modern difficulty", mapOf("gTourCpuRules" to 1),
                 chosen.single().first.settings())
         }

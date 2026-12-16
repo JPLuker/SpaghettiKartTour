@@ -81,7 +81,7 @@ internal object TutorialOffer {
         private var stage = Stage.WELCOME
         private var rules = initial.rules.coerceIn(0, CLASSIC)
         private var level = initial.modernLevel.coerceIn(0, 2)
-        private var controls = initial.controls.coerceIn(0, 2)
+        private var controls = initial.controls.coerceIn(0, TourSettings.DRIFT_TILT)
         private var submitted = false
         private var wide = false
         private val body = BoundedColumn(context)
@@ -261,28 +261,51 @@ internal object TutorialOffer {
                     updateChoices()
                 }
                 Stage.CONTROLS -> {
-                    header("CONTROLS", "Pick how you steer and drift. You can change it in Settings.")
-                    val options = listOf(
-                        "CLASSIC" to "Swipe the road to steer. Hold or swipe Drift.",
-                        "TOUR MANUAL" to "Swipe the road to drift. Use the Steer pad.",
-                        "TOUR STEERING" to "Swipe the road to steer. Swipe the Drift pad.",
-                    )
-                    val tiles = mutableListOf<AngledButtonView>()
-                    options.forEachIndexed { index, (title, description) ->
-                        body.line(LinearLayout(context).apply {
-                            tiles.add(button(title, "control-style-$index", UiKit.Style.GLASS, 77, description) {
-                                controls = index
-                                tiles.forEachIndexed { id, tile ->
-                                    tile.isSelected = id == controls
-                                    tile.style = if (tile.isSelected) UiKit.Style.SELECTED else UiKit.Style.GLASS
-                                    tile.invalidate()
-                                }
-                            }.apply {
-                                isSelected = index == controls
-                                style = if (isSelected) UiKit.Style.SELECTED else UiKit.Style.GLASS
-                            })
-                        }, top = 4)
+                    header("CONTROLS", "Choose how you steer.")
+                    val classic = TourSettings.DRIFT_CLASSIC
+                    val steering = TourSettings.DRIFT_TOUR_STEERING
+                    val drifting = TourSettings.DRIFT_TOUR
+                    val tilt = TourSettings.DRIFT_TILT
+                    val options = listOf(classic to "CLASSIC", steering to "TOUR INSPIRED", tilt to "TILT")
+                    val tiles = mutableListOf<Pair<Int, AngledButtonView>>()
+                    val subTiles = mutableListOf<Pair<Int, AngledButtonView>>()
+                    val subPanel = LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        tag = "control-tour-options"
                     }
+                    fun highlightControl() {
+                        val tourInspired = controls == steering || controls == drifting
+                        val mainChoice = if (tourInspired) steering else controls
+                        fun highlight(entries: List<Pair<Int, AngledButtonView>>, selected: Int) {
+                            entries.forEach { (id, tile) ->
+                                tile.isSelected = id == selected
+                                tile.style = if (tile.isSelected) UiKit.Style.SELECTED else UiKit.Style.GLASS
+                                tile.invalidate()
+                            }
+                        }
+                        highlight(tiles, mainChoice)
+                        highlight(subTiles, controls)
+                        subPanel.visibility = if (tourInspired) View.VISIBLE else View.GONE
+                    }
+                    body.line(LinearLayout(context).apply {
+                        options.forEach { (id, title) ->
+                            tiles.add(id to button(title, "control-style-$id", UiKit.Style.GLASS) {
+                                if (id != steering || controls != drifting) controls = id
+                                highlightControl()
+                            })
+                        }
+                    }, top = 8)
+                    subPanel.line(text("ROAD SWIPE", 17f, display = true, gold = true))
+                    subPanel.line(LinearLayout(context).apply {
+                        listOf(steering to "STEERING", drifting to "DRIFTING").forEach { (id, title) ->
+                            subTiles.add(id to button(title, "control-focus-$id", UiKit.Style.GLASS) {
+                                controls = id
+                                highlightControl()
+                            })
+                        }
+                    }, top = 4)
+                    body.line(subPanel, top = 8)
+                    highlightControl()
                     footer.button("CONTINUE", "controls-continue", UiKit.Style.PRIMARY) { go(Stage.PRACTICE) }
                 }
                 Stage.PRACTICE -> {

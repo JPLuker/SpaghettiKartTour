@@ -111,6 +111,8 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
     /** Tour-style drift: steering is the Steer control's, drifting a swipe on the road. */
     var tourDrift = false
         set(value) { if (field != value) { field = value; shown = null } }
+    var tiltActive = false
+        set(value) { if (field != value) { field = value; shown = null } }
     private var steerX = -1f
     private var steerY = -1f
     private var steerW = 0f
@@ -227,8 +229,11 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
         val (t, b) = when (step) {
             Step.READY -> "Practice Drive" to "When the lights come on, you can try a boost with REV. At GO the kart accelerates on its own. Nothing here counts toward records."
             Step.REV -> "Start boost" to "Try holding REV late in the second red light, just before green. Too early can spin you out. You can continue without a boost."
-            Step.STEER -> "Steer" to if (tourDrift) "Drag the STEER control at the bottom left, left and right."
-                else "Drag left and right, anywhere on the screen."
+            Step.STEER -> "Steer" to when {
+                tiltActive -> "Tilt your phone left or right like a wheel."
+                tourDrift -> "Swipe left or right from STEER."
+                else -> "Swipe left or right on the road."
+            }
             Step.DRIFT -> "Drift" to driftLabel
             Step.FORWARD -> "Throw forward" to "Here's a green shell. Tap the item box, or swipe up on it, to throw it ahead."
             Step.BACK -> "Throw behind" to "Swipe down on the item box to throw it behind you. Use a second finger while you steer."
@@ -262,7 +267,9 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
                 Step.REV -> if (revX > 0 && revY > 0) {
                     canvas.drawCircle(revX, revY, (35 + 10 * pulse) * density, paint)
                 }
-                Step.STEER -> if (tourDrift && steerX > 0 && steerY > 0) {
+                Step.STEER -> if (tiltActive) {
+                    Unit // No touch arrow for a motion control.
+                } else if (tourDrift && steerX > 0 && steerY > 0) {
                     // Along the Steer control, both ways.
                     val reach = steerW * 0.45f
                     arrow(canvas, steerX - reach * 0.2f, steerY, steerX - reach, steerY)

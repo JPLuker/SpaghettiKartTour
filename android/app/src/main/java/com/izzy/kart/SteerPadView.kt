@@ -9,16 +9,7 @@ import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 
-/**
- * Tour-style drift's small Steer control, bottom left: drag along it for
- * ordinary turns, the same drag-to-stick feel (and sensitivity) as steering
- * anywhere in the default controls. The road itself is for drifting then
- * (TourGesture.tourDrift).
- *
- * A direct child of the race root with only its own bounds, like Drift and
- * Reverse, so its finger never reaches the surface and a drift finger never
- * reaches it. The finger may leave the control while it steers.
- */
+/** The wide Tour button swaps between steering and drifting, depending on the layout. */
 internal class SteerPadView(
     context: Context,
     private val gesture: TourGesture,
@@ -71,13 +62,13 @@ internal class SteerPadView(
         canvas.drawLine(r - arm, cy - arm, r, cy, paint); canvas.drawLine(r, cy, r - arm, cy + arm, paint)
         kit.label(canvas, if (driftMode) "DRIFT" else "STEER", rect.centerX(), cy + kit.dp(4.5f), kit.dp(13f), Color.WHITE, kit.textBold,
             Paint.Align.CENTER, shadow = true)
-        // The knob, a ring over the label, where the stick is.
-        val travel = rect.width() / 2 - radius
-        val knobX = rect.centerX() + travel * gesture.padSteer() / 80f
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = kit.dp(3f)
-        paint.color = if (finger != -1) Brand.GOLD else Color.WHITE
-        canvas.drawCircle(knobX, cy, radius * 0.7f, paint)
+        if (finger != -1) {
+            val travel = rect.width() / 2 - radius
+            val position = rect.centerX() + travel * gesture.padSteer() / 80f
+            paint.style = Paint.Style.FILL
+            paint.color = Brand.GOLD
+            canvas.drawCircle(position, cy + kit.dp(16f), kit.dp(3f), paint)
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")

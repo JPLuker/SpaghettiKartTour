@@ -135,16 +135,15 @@ internal object GameSettings {
 
     val sections: List<Section> = listOf(
         Section("Controls", listOf(
+            Option("driftStyle", "Control style", Store.PREF_INT, Kind.CHOICE, TourSettings.DRIFT_CLASSIC.toFloat(),
+                help = "Tilt: turn your phone to steer and hold Drift to slide. If tilt isn’t available, use touch.",
+                choices = listOf(TourSettings.DRIFT_CLASSIC to "Classic",
+                    TourSettings.DRIFT_TOUR_STEERING to "Tour Inspired",
+                    TourSettings.DRIFT_TILT to "Tilt")),
             Option("steeringSensitivity", "Steering sensitivity", Store.PREF_INT, Kind.SLIDER, 100f,
-                help = "How far you drag for full steering. Higher turns harder for the same drag; " +
-                    "the kart's handling doesn't change.",
+                help = "Higher sensitivity turns harder for the same input.",
                 min = 50f, max = 200f, step = 5f, unit = "%"),
             Header("Drifting"),
-            Option("driftStyle", "Control style", Store.PREF_INT, Kind.CHOICE, TourSettings.DRIFT_CLASSIC.toFloat(),
-                help = "Classic keeps the original touch controls. Tour Steering: swipe the road to turn, " +
-                    "or swipe from Drift to slide. Tour Manual: swipe the road to drift, or swipe from Steer to turn.",
-                choices = listOf(TourSettings.DRIFT_CLASSIC to "Classic",
-                    TourSettings.DRIFT_TOUR_STEERING to "Tour Steering", TourSettings.DRIFT_TOUR to "Tour Manual")),
             toggle("driftButton", "Hold Drift button", true, store = Store.PREF_BOOL,
                 help = "Hold to hop and drift; let go to end it.",
                 shownIf = { it.get("driftStyle") == TourSettings.DRIFT_CLASSIC.toFloat() }),

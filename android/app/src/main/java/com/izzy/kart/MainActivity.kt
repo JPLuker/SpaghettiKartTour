@@ -15,6 +15,10 @@ class MainActivity : SDLActivity() {
     private lateinit var settings: TourSettings
     private lateinit var ui: TourUi
     private val gesture = TourGesture()
+    private val tiltInput = lazy { TiltSteering(this, { gesture.sensitivity }, { if (driving) send() }) }
+    private val tilt by tiltInput
+    private val steering: Int get() = if (settings.tiltSteering && tiltInput.isInitialized()) tilt.steer ?: gesture.steer
+        else gesture.steer
     private var driving = false
     private var manualHeld = false
     private var pedalHeld = false
@@ -90,6 +94,7 @@ class MainActivity : SDLActivity() {
             // showing the last menu, so the stock menu underneath never shows.
             if (driving) gesture.reset()
             driving = false
+            if (tiltInput.isInitialized()) tilt.drive(false)
             manualHeld = false
             pedalHeld = false
             reverseRequested = false
@@ -99,7 +104,7 @@ class MainActivity : SDLActivity() {
             return
         }
         state = TourState(tourState())
-        // Touch is the only way to race on Android (TourPad drops controller input).
+        // Android races use the app controls (TourPad drops external controller input).
         val touchRace = state.screen == S.RACE && isTourRace()
         if (touchRace != driving) {
             gesture.reset()
@@ -111,12 +116,14 @@ class MainActivity : SDLActivity() {
             ui.surface.clear()
         }
         driving = touchRace
+        if (driving && settings.tiltSteering) tilt.drive(true)
+        else if (tiltInput.isInitialized()) tilt.drive(false)
         checkAchievements()
         keepRaceLog()
         val now = android.os.SystemClock.uptimeMillis()
         if (state.practiceLoading || state.practice || now >= firstPracticeUntil) firstPracticeUntil = 0L
         ui.update(state, driving, holdStartup = prompts.tutorialPending() || firstPracticeUntil != 0L)
-        ui.coach(state, gesture.steer)
+        ui.coach(state, steering)
         send()
         showPrompts()
     }
@@ -228,12 +235,11 @@ class MainActivity : SDLActivity() {
 
     private fun send(item: Int = TourGesture.NONE) {
         if (item != TourGesture.NONE && driving) ui.itemGesture(item)
-        // R (hop/drift) only comes from the Drift button or a swipe in the
-        // drift area beside it (latched natively, see swipeDrift); never from
-        // steering. Tour-style drift: only from a held horizontal swipe on the road.
+        // R only comes from the current layout's drift gesture or button,
+        // never from ordinary touch steering or a tilt alone.
         val drift = if (gesture.tourDrift || gesture.tourSteering) gesture.drifting && !pedalHeld
-            else settings.driftButton && manualHeld && !pedalHeld
-        updateTour(driving, gesture.steer, drift, item, driving && pedalHeld,
+            else (settings.tiltSteering || settings.driftButton) && manualHeld && !pedalHeld
+        updateTour(driving, steering, drift, item, driving && pedalHeld,
             driving && revHeld && !state.started, driving && reverseRequested)
     }
 
@@ -323,7 +329,7 @@ class MainActivity : SDLActivity() {
         }
 
         override fun swipeDrift() {
-            if (driving && settings.driftSwipe && !settings.tourDrift && !settings.tourSteering) latchDrift()
+            if (driving && settings.driftSwipe && settings.driftStyle == TourSettings.DRIFT_CLASSIC) latchDrift()
         }
 
         override fun steerChanged() = send()
@@ -365,6 +371,8 @@ class MainActivity : SDLActivity() {
         override val driftSwipe get() = settings.driftSwipe
         override val tourDrift get() = settings.tourDrift
         override val tourSteering get() = settings.tourSteering
+        override val tiltSelected get() = settings.tiltSteering
+        override val tiltActive get() = settings.tiltSteering && tiltInput.isInitialized() && tilt.steer != null
     }
 
     // ---- Back --------------------------------------------------------------
@@ -432,6 +440,7 @@ class MainActivity : SDLActivity() {
     }
 
     override fun onDestroy() {
+        if (tiltInput.isInitialized()) tilt.drive(false)
         raceOnboarding?.dismiss()
         raceOnboarding = null
         SetupJob.hostVisible = false
