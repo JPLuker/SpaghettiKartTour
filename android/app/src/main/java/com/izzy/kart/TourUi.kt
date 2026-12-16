@@ -30,7 +30,7 @@ internal class TourUi(context: Context, private val host: Host) {
         fun choosePause(option: Int)
         fun names(kind: Int): Array<String>
         fun openSettings()
-        fun openHelp() {}
+        fun openSocial() {}
         fun manualDrift(held: Boolean)
         fun swipeDrift()
         fun pedal(held: Boolean, wantsReverse: Boolean = false) {}

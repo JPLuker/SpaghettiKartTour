@@ -41,7 +41,6 @@ internal class TourSettings(private val activity: Activity) {
 
     /** Opens the one native Settings screen. There is no route to the old port menu. */
     fun show() = SettingsScreen(activity, this).show()
-    fun showHelp() = SettingsScreen(activity, this).show(GameSettings.HELP_SECTION)
 
     companion object {
         const val FOLLOW_DEVICE = 2

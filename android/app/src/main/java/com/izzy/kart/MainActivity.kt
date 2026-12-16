@@ -139,6 +139,7 @@ class MainActivity : SDLActivity() {
     private val alphaNotice by lazy { AlphaNotice(this) }
     private var promptUp = false
     private val installedVersionNotice by lazy { VersionNotice.installed(this) }
+    private var socialDialog: android.app.Dialog? = null
     private var versionNotesDialog: android.app.Dialog? = null
     private var raceOnboarding: android.app.Dialog? = null
     private var promptScreen = -1
@@ -332,7 +333,13 @@ class MainActivity : SDLActivity() {
         override fun names(kind: Int): Array<String> = tourNames(kind)
 
         override fun openSettings() = settings.show()
-        override fun openHelp() = settings.showHelp()
+        override fun openSocial() {
+            if (state.screen != S.TITLE || promptUp || socialDialog?.isShowing == true) return
+            socialDialog = SocialPopup(this@MainActivity).dialog().apply {
+                setOnDismissListener { socialDialog = null }
+                show()
+            }
+        }
 
         override fun safeArea(top: Int, bottom: Int, left: Int, right: Int, width: Int, height: Int, rowY: Float) {
             if (width <= 0 || height <= 0) return
@@ -460,6 +467,8 @@ class MainActivity : SDLActivity() {
 
     override fun onDestroy() {
         if (tiltInput.isInitialized()) tilt.drive(false)
+        socialDialog?.dismiss()
+        socialDialog = null
         versionNotesDialog?.dismiss()
         versionNotesDialog = null
         raceOnboarding?.dismiss()

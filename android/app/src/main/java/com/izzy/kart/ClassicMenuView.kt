@@ -102,7 +102,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
 
     /**
      * On the title the whole view is one button, "Spaghetti Kart Tour, tap to
-     * start" (TalkBack's double tap starts, as a tap does), with Settings, Help and
+     * start" (TalkBack's double tap starts, as a tap does), with Settings, Social and
      * Achievements as its actions. Elsewhere nothing changes.
      */
     private fun accessibleTitle(on: Boolean) {
@@ -116,8 +116,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
             titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Settings") { _, _ ->
                 host.openSettings(); true
             }
-            titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Help") { _, _ ->
-                host.openHelp(); true
+            titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Social") { _, _ ->
+                host.openSocial(); true
             }
             titleActions += androidx.core.view.ViewCompat.addAccessibilityAction(this, "Achievements") { _, _ ->
                 host.openAchievements(); true
@@ -238,10 +238,10 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         target(kit.iconButton(canvas, x, y, UiKit.Icon.TROPHY, pressed)) { host.openAchievements() }
     }
 
-    private fun helpButton(canvas: Canvas) {
+    private fun socialButton(canvas: Canvas) {
         val x = width - insets.right - margin - dp(24f) - dp(60f)
         val y = insets.top + margin + dp(24f)
-        target(kit.iconButton(canvas, x, y, UiKit.Icon.CHAT, isPressedNext())) { host.openHelp() }
+        target(kit.iconButton(canvas, x, y, UiKit.Icon.CHAT, isPressedNext())) { host.openSocial() }
     }
 
     private fun scheduleBackdrop(delay: Long) {
@@ -326,7 +326,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         drawAlphaVersion(canvas)
         chrome(canvas, back = null)
         achievementsButton(canvas)
-        helpButton(canvas)
+        socialButton(canvas)
     }
 
     private val skyGradientPaint = Paint(Paint.DITHER_FLAG)

@@ -28,7 +28,7 @@ class ClassicMenuTest {
         override fun choosePause(option: Int) { pauses += option }
         override fun names(kind: Int) = if (kind == 0) arrayOf("Mushroom Cup", "Flower Cup") else arrayOf("Luigi Raceway")
         override fun openSettings() { opened += "settings" }
-        override fun openHelp() { opened += "help" }
+        override fun openSocial() { opened += "social" }
         override fun openAchievements() { opened += "achievements" }
         override fun manualDrift(held: Boolean) {}
         override fun swipeDrift() {}
@@ -334,7 +334,7 @@ class ClassicMenuTest {
     /**
      * Joseph's title: one cover, art edge to edge, the logo and an understated
      * TAP TO START grouped low (on the left in landscape); a tap anywhere but
-     * the Settings, Achievements and Help shortcuts goes to Game Select.
+     * the Settings, Achievements and Social shortcuts goes to Game Select.
      */
     @Test fun titleIsOneCoverThatStartsFromAnywhere() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -362,7 +362,7 @@ class ClassicMenuTest {
                 tap(view, targets[2].centerX(), targets[2].centerY())
                 tap(view, targets[3].centerX(), targets[3].centerY())
                 assertEquals("icons don't start", emptyList<Triple<Int, Int, Boolean>>(), goals)
-                assertEquals(listOf("settings", "achievements", "help"), opened)
+                assertEquals(listOf("settings", "achievements", "social"), opened)
             }
         }
     }
@@ -482,7 +482,7 @@ class ClassicMenuTest {
             val info = android.view.accessibility.AccessibilityNodeInfo.obtain()
             view.onInitializeAccessibilityNodeInfo(info)
             val labels = info.actionList.mapNotNull { it.label?.toString() }
-            assertTrue("Settings and Achievements actions: $labels", "Settings" in labels && "Achievements" in labels)
+            assertTrue("Settings and Achievements actions: $labels", "Settings" in labels && "Achievements" in labels && "Social" in labels)
             view.show(state(TourState.SCREEN to S.MODE_MENU), emptyArray(), emptyArray(), Rect())
             assertEquals(null, view.contentDescription)
         }

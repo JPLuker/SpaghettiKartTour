@@ -1,6 +1,8 @@
 package com.izzy.kart
 
 import android.content.Intent
+import android.view.View
+import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -10,11 +12,36 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CommunityLinksTest {
-    @Test fun helpSettingsListCommunityAndBothReportingRoutes() {
+    @Test fun helpSettingsOnlyListBothReportingRoutes() {
         val section = GameSettings.sections.single { it.title == "Help" }
-        assertEquals(listOf("Join Discord", "View on GitHub", "GitHub Issues", "Discord Issues"),
+        assertEquals(listOf("GitHub Issues", "Discord Issues"),
             section.entries.filterIsInstance<GameSettings.Link>().map { it.label })
         assertEquals("Report an issue", section.entries.filterIsInstance<GameSettings.Header>().single().label)
+    }
+
+    @Test fun socialPopupKeepsCommunityLinksSeparateAndClosesBeforeOpeningThem() {
+        val opened = mutableListOf<CommunityLink>()
+        ActivityScenario.launch(LauncherActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val popup = SocialPopup(activity) { opened += it }
+                popup.dialog().apply {
+                    show()
+                    window!!.decorView.findViewWithTag<View>("social-discord").performClick()
+                    assertTrue(!isShowing)
+                }
+                popup.dialog().apply {
+                    show()
+                    window!!.decorView.findViewWithTag<View>("social-github").performClick()
+                    assertTrue(!isShowing)
+                }
+                popup.dialog().apply {
+                    show()
+                    window!!.decorView.findViewWithTag<View>("social-close").performClick()
+                    assertTrue(!isShowing)
+                }
+            }
+        }
+        assertEquals(listOf(CommunityLink.DISCORD, CommunityLink.GITHUB), opened)
     }
 
     @Test fun externalDestinationsDoNotAttachPlayerData() {
