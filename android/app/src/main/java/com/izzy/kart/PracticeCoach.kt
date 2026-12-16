@@ -16,7 +16,7 @@ import android.widget.TextView
 import com.izzy.kart.TourState.Companion as S
 
 /**
- * Practice Drive's prompts: a few short exercises on a real race, driven by
+ * Tutorial's prompts: a few short exercises on a real race, driven by
  * the real input path. Each step waits for the thing it asks for (steering
  * both ways, a drift with whichever drift controls are on, a green shell
  * thrown forward, then behind, then braking and reversing) and shows where that gesture starts. It can be
@@ -227,7 +227,7 @@ internal class PracticeCoach(context: Context, private val host: TourUi.Host) {
     private fun show(step: Step, driftLabel: String) {
         shown = step
         val (t, b) = when (step) {
-            Step.READY -> "Practice Drive" to "When the lights come on, you can try a boost with REV. At GO the kart accelerates on its own. Nothing here counts toward records."
+            Step.READY -> "Tutorial" to "When the lights come on, you can try a boost with REV. At GO the kart accelerates on its own. Nothing here counts toward records."
             Step.REV -> "Start boost" to "Try holding REV late in the second red light, just before green. Too early can spin you out. You can continue without a boost."
             Step.STEER -> "Steer" to when {
                 tiltActive -> "Tilt your phone left or right like a wheel."

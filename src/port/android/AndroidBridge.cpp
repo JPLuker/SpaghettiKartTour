@@ -6,6 +6,7 @@
 #include <android/log.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <exception>
 #include <filesystem>
@@ -26,6 +27,8 @@
 #include <libultraship/bridge/consolevariablebridge.h>
 
 namespace {
+// The renderer owns the starter; the Java UI only releases it after a choice.
+std::atomic<bool> tutorialStartReleased{false};
 
 constexpr const char* kLogTag = "SpaghettiKart";
 
@@ -246,6 +249,12 @@ JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_menuAction(JNIEnv*, jobje
 JNIEXPORT jboolean JNICALL Java_com_izzy_kart_MainActivity_isMenuOpen(JNIEnv*, jobject) {
     std::lock_guard lock(tourMutex);
     return portMenuVisible;
+}
+
+void android_tutorial_start_reset() { tutorialStartReleased.store(false); }
+int android_tutorial_start_released() { return tutorialStartReleased.load() ? 1 : 0; }
+JNIEXPORT void JNICALL Java_com_izzy_kart_MainActivity_releaseTutorialStart(JNIEnv*, jobject) {
+    tutorialStartReleased.store(true);
 }
 
 JNIEXPORT jintArray JNICALL Java_com_izzy_kart_MainActivity_tourState(JNIEnv* env, jobject) {

@@ -17,7 +17,10 @@ class MainActivity : SDLActivity() {
     private val gesture = TourGesture()
     private val tiltInput = lazy { TiltSteering(this, { gesture.sensitivity }, { if (driving) send() }) }
     private val tilt by tiltInput
-    private val steering: Int get() = if (settings.tiltSteering && tiltInput.isInitialized()) tilt.steer ?: gesture.steer
+    private var tutorialControls: Int? = null
+    private val activeControls get() = tutorialControls ?: settings.driftStyle
+    private val tiltControls get() = activeControls == TourSettings.DRIFT_TILT
+    private val steering: Int get() = if (tiltControls && tiltInput.isInitialized()) tilt.steer ?: gesture.steer
         else gesture.steer
     private var driving = false
     private var manualHeld = false
@@ -46,6 +49,7 @@ class MainActivity : SDLActivity() {
     private external fun tourState(): IntArray
     private external fun tourGoal(kind: Int, value: Int, confirm: Boolean)
     private external fun nativeChoosePause(option: Int)
+    private external fun releaseTutorialStart()
     private external fun tourNames(kind: Int): Array<String>
     private external fun setDrivingGuide(enabled: Boolean)
     private external fun setHudSafeArea(top: Float, bottom: Float, left: Float, right: Float, rowY: Float)
@@ -104,6 +108,11 @@ class MainActivity : SDLActivity() {
             return
         }
         state = TourState(tourState())
+        if (tutorialControls != null && (!state.practice ||
+                (state.screen == S.RACE && state.raceState == S.RACE_SETUP))) {
+            tutorialControls = null
+            onSettingsChanged()
+        }
         // Android races use the app controls (TourPad drops external controller input).
         val touchRace = state.screen == S.RACE && isTourRace()
         if (touchRace != driving) {
@@ -116,7 +125,7 @@ class MainActivity : SDLActivity() {
             ui.surface.clear()
         }
         driving = touchRace
-        if (driving && settings.tiltSteering) tilt.drive(true)
+        if (driving && tiltControls) tilt.drive(true)
         else if (tiltInput.isInitialized()) tilt.drive(false)
         checkAchievements()
         keepRaceLog()
@@ -252,7 +261,7 @@ class MainActivity : SDLActivity() {
         // R only comes from the current layout's drift gesture or button,
         // never from ordinary touch steering or a tilt alone.
         val drift = if (gesture.tourDrift || gesture.tourSteering) gesture.drifting && !pedalHeld
-            else (settings.tiltSteering || settings.driftButton) && manualHeld && !pedalHeld
+            else (tiltControls || settings.driftButton) && manualHeld && !pedalHeld
         updateTour(driving, steering, drift, item, driving && pedalHeld,
             driving && revHeld && !state.started, driving && reverseRequested)
     }
@@ -291,13 +300,13 @@ class MainActivity : SDLActivity() {
     internal fun onSettingsChanged() {
         setDrivingGuide(settings.drivingGuide)
         gesture.sensitivity = settings.steeringSensitivity / 100f
-        if (gesture.tourDrift != settings.tourDrift || gesture.tourSteering != settings.tourSteering) {
+        if (gesture.tourDrift != (activeControls == TourSettings.DRIFT_TOUR) || gesture.tourSteering != (activeControls == TourSettings.DRIFT_TOUR_STEERING)) {
             // A switch of drift style drops every held touch, so nothing carries over.
             gesture.reset()
             if (::ui.isInitialized) ui.releaseHeld()
             manualHeld = false
-            gesture.tourDrift = settings.tourDrift
-            gesture.tourSteering = settings.tourSteering
+            gesture.tourDrift = (activeControls == TourSettings.DRIFT_TOUR)
+            gesture.tourSteering = (activeControls == TourSettings.DRIFT_TOUR_STEERING)
         }
         setInputTrace(settings.inputTrace)
         setRaceDiagnostics(settings.raceDiagnostics)
@@ -353,7 +362,7 @@ class MainActivity : SDLActivity() {
         }
 
         override fun swipeDrift() {
-            if (driving && settings.driftSwipe && settings.driftStyle == TourSettings.DRIFT_CLASSIC) latchDrift()
+            if (driving && settings.driftSwipe && activeControls == TourSettings.DRIFT_CLASSIC) latchDrift()
         }
 
         override fun steerChanged() = send()
@@ -390,13 +399,26 @@ class MainActivity : SDLActivity() {
             if (settings.raceDiagnostics) this@MainActivity.raceNote(note)
         }
 
+        override val tutorialControlChoice get() = tutorialControls
+        override fun chooseTutorialControls(style: Int) {
+            if (!state.practice || state.screen != S.RACE || state.lights != 1 || tutorialControls != null) return
+            tutorialControls = style
+            gesture.reset()
+            ui.releaseHeld()
+            manualHeld = false
+            revHeld = false
+            onSettingsChanged()
+            if (tiltInput.isInitialized()) tilt.drive(driving && tiltControls)
+            releaseTutorialStart()
+        }
+
         override val raceDiagnostics get() = settings.raceDiagnostics
         override val driftButton get() = settings.driftButton
         override val driftSwipe get() = settings.driftSwipe
-        override val tourDrift get() = settings.tourDrift
-        override val tourSteering get() = settings.tourSteering
-        override val tiltSelected get() = settings.tiltSteering
-        override val tiltActive get() = settings.tiltSteering && tiltInput.isInitialized() && tilt.steer != null
+        override val tourDrift get() = (activeControls == TourSettings.DRIFT_TOUR)
+        override val tourSteering get() = (activeControls == TourSettings.DRIFT_TOUR_STEERING)
+        override val tiltSelected get() = tiltControls
+        override val tiltActive get() = tiltControls && tiltInput.isInitialized() && tilt.steer != null
     }
 
     // ---- Back --------------------------------------------------------------
@@ -420,9 +442,9 @@ class MainActivity : SDLActivity() {
                     installed?.updatedInstall == true, alphaNotice.pending())) return true
             if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
                 when (state.screen) {
-                    S.RACE -> menuAction(S.START)
+                    S.RACE -> if (ui.tutorialPickerShowing) tourGoal(S.GOAL_QUIT, 0, false) else menuAction(S.START)
                     S.PAUSED -> nativeChoosePause(0)
-                    S.RESULTS, S.PODIUM -> ui.back()
+                    S.MODE_MENU, S.RESULTS, S.PODIUM -> ui.back()
                     else -> menuAction(S.B)
                 }
             }

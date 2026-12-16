@@ -252,6 +252,9 @@ Vtx fixed_common_vtx_lakitu[] = {
 // app, which offers Rev from the first light until GO). Read only; the start
 // rules (D_8018D168, D_801656F0, start_race) are untouched.
 extern "C" int gTourCountdownLights;
+extern "C" int gTourPractice;
+extern "C" void android_tutorial_start_reset();
+extern "C" int android_tutorial_start_released();
 #define TOUR_LIGHT(n) (gTourCountdownLights = (n))
 #else
 #define TOUR_LIGHT(n)
@@ -262,6 +265,9 @@ void OLakitu::init_obj_lakitu_starter_and_checkered_flag(s32 objectIndex, s32 pl
         D_801656F0 = 0;
         D_8018D168 = 0;
         TOUR_LIGHT(0);
+#ifdef __ANDROID__
+        if (gTourPractice) android_tutorial_start_reset();
+#endif
     }
 
     // u8 *tlut = (u8 *) LOAD_ASSET_RAW(common_tlut_lakitu_countdown);
@@ -318,6 +324,10 @@ void OLakitu::update_object_lakitu_starter(s32 objectIndex, s32 arg1) {
             }
             break;
         case 8:
+#ifdef __ANDROID__
+            // Keep the first red light visible until a tutorial control is chosen.
+            if (arg1 == 0 && gTourPractice && !android_tutorial_start_released()) break;
+#endif
             func_80072E54(objectIndex, 8, 0x0000000F, 1, 6, 0);
             break;
         case 9:

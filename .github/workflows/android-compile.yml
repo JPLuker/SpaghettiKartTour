@@ -223,7 +223,7 @@ jobs:
           set_object_timer_state object_next_state set_and_run_timer_object func_80072E54
         python3 android/tests/extract_c_function.py "$RUNNER_TEMP/countdown_lakitu.inc" \
           src/engine/objects/Lakitu.cpp init_obj_lakitu_starter_and_checkered_flag update_object_lakitu_starter
-        g++ -std=gnu++17 -Wall -Wno-unused-function -Wno-unused-variable -I"$RUNNER_TEMP" \
+        g++ -D__ANDROID__ -std=gnu++17 -Wall -Wno-unused-function -Wno-unused-variable -I"$RUNNER_TEMP" \
           android/tests/tour_countdown_test.cpp -o "$RUNNER_TEMP/tour-countdown-test"
         "$RUNNER_TEMP/tour-countdown-test"
 

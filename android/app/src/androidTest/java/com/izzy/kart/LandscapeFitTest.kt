@@ -61,7 +61,8 @@ class LandscapeFitTest {
         view.draw(android.graphics.Canvas(bitmap))
         if (tapFirst >= 0) {
             // Game Select -> Grand Prix's classes (Mirror unlocked: the longest list).
-            val t = view.hitTargets()[tapFirst]
+            for (index in listOf(2, tapFirst)) {
+            val t = view.hitTargets()[index]
             val now = android.os.SystemClock.uptimeMillis()
             listOf(android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP).forEach { a ->
                 val e = android.view.MotionEvent.obtain(now, now, a, t.centerX(), t.centerY(), 0)
@@ -69,6 +70,7 @@ class LandscapeFitTest {
                 e.recycle()
             }
             view.draw(android.graphics.Canvas(bitmap))
+            }
         }
         bitmap.recycle()
         val bounds = RectF(safe.left.toFloat(), safe.top.toFloat(), (w - safe.right).toFloat(), (h - safe.bottom).toFloat())

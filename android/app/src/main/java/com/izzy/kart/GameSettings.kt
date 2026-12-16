@@ -148,7 +148,7 @@ internal object GameSettings {
                 help = "Hold to hop and drift; let go to end it.",
                 shownIf = { it.get("driftStyle") == TourSettings.DRIFT_CLASSIC.toFloat() }),
             toggle("driftSwipe", "Swipe down to drift", true, store = Store.PREF_BOOL,
-                help = "Swipe down in the area to the left of the Drift button (Practice Drive on Game Select " +
+                help = "Swipe down in the area to the left of the Drift button (Tutorial on Game Select " +
                     "shows where): the drift holds itself and ends when your kart straightens out.",
                 shownIf = { it.get("driftStyle") == TourSettings.DRIFT_CLASSIC.toFloat() }),
         )),

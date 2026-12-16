@@ -51,7 +51,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
     private var pressedIndex = -1
     private var cups: Array<String> = emptyArray()
     private var tracks: Array<String> = emptyArray()
-    /** Game Select's second step: the mode whose classes are showing, or -1. */
+    private var singlePlayerOpen = false
+    /** Single Player's second step: the mode whose classes are showing, or -1. */
     private var pickedMode = -1
     private var lastScreen = -1
     private var cupSlideStart = 0L
@@ -79,6 +80,7 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
 
     fun show(next: TourState, cupNames: Array<String>, trackNames: Array<String>, safe: android.graphics.Rect) {
         if (next.screen != lastScreen) {
+            singlePlayerOpen = false
             pickedMode = -1
             pressedIndex = -1
             lastScreen = next.screen
@@ -257,11 +259,11 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         // can never show through, even if a backdrop draws partly or not at all.
         // Pause alone keeps the frozen race visible behind its panel.
         if (state.screen != S.PAUSED) canvas.drawColor(Brand.NAVY)
-        // Practice Drive on its way in (from Game Select or the tutorial offer):
+        // Tutorial on its way in (from Game Select or the tutorial offer):
         // the game passes through its course screen; the player sees only this.
         if (state.practiceLoading && state.screen != S.RACE && state.screen != S.PAUSED) {
             shownLoadingCover = true
-            loadingCover(canvas, "Practice Drive")
+            loadingCover(canvas, "Tutorial")
             return
         }
         shownLoadingCover = false
@@ -540,7 +542,16 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
     internal var shownTitleGroup: RectF? = null
         private set
 
-    /** Game Select groups races without adding a tap. Multiplayer is a roadmap preview only. */
+    /** Consume Back on either Android-owned page before it reaches the stock menu. */
+    fun gameSelectBack(): Boolean {
+        if (state.screen != S.MODE_MENU || !singlePlayerOpen) return false
+        if (pickedMode >= 0) pickedMode = -1 else singlePlayerOpen = false
+        pressedIndex = -1
+        invalidate()
+        return true
+    }
+
+    /** Game Select opens a dedicated Single Player screen. */
     private fun gameSelect(canvas: Canvas) {
         // The menus' own background, never course scenery: after a race (won,
         // lost or quit) this is the first screen, and a scene here read as
@@ -548,10 +559,10 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         if (pickedMode == S.GRAND_PRIX || pickedMode == S.QUICK_RACE_MENU) racingFlag(canvas) else Brand.menuFallback(canvas, width, height)
         val area = controlArea()
         chrome(canvas) {
-            if (pickedMode >= 0) { pickedMode = -1; invalidate() } else host.press(S.B)
+            if (!gameSelectBack()) host.press(S.B)
         }
         if (pickedMode < 0) {
-            gameSelectGroups(canvas, area)
+            if (singlePlayerOpen) singlePlayer(canvas, area) else gameSelectRoot(canvas, area)
         } else {
             val options = if (pickedMode == S.GRAND_PRIX || pickedMode == S.QUICK_RACE_MENU) {
                 listOf("50CC" to "Relaxed", "100CC" to "Quicker", "150CC" to "Full speed") +
@@ -594,61 +605,55 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         }
     }
 
-    private fun gameSelectGroups(canvas: Canvas, area: RectF) {
-        val stock = (0 until state.modeCount).map { state.modeId(it) }
-            .filter { it == S.GRAND_PRIX || it == S.TIME_TRIALS }
-        val races = listOf(S.TIME_TRIALS, S.GRAND_PRIX)
-            .filter { stock.isEmpty() || it in stock } + S.QUICK_RACE_MENU
-        val side = if (portrait) null else sideArea(area).takeIf { it.width() >= dp(200f) }
-        val main = if (!portrait && side == null) RectF(area).apply { right = width - insets.right - margin } else area
-        val sectionHeading = if (side == null) dp(40f) else 0f
-        val gap = dp(12f)
-        val raceHeight = dp(76f)
-        val multiplayerHeight = dp(64f)
-        val roadmapHeight = dp(42f)
-        val extraHeight = dp(58f)
-        val raceGroup = sectionHeading + races.size * raceHeight + (races.size - 1) * gap
-        val otherGroup = multiplayerHeight + roadmapHeight + 3 * gap + 2 * extraHeight + (if (side == null) 0f else gap)
-        val total = if (side == null) raceGroup + gap * 2 + otherGroup else maxOf(raceGroup, otherGroup)
-        val k = fit(main, total)
-        val top = groupTop(main, total * k)
-        heading(canvas, "Single Player", main, top + sectionHeading * k * .68f, minOf(dp(30f), dp(29f) * k))
-        var y = top + sectionHeading * k
-        for ((index, mode) in races.withIndex()) {
-            val (name, sub, style) = when (mode) {
-                S.TIME_TRIALS -> Triple("TIME TRIALS", "Race the clock and your ghost", UiKit.Style.LIGHT)
-                S.GRAND_PRIX -> Triple("GRAND PRIX", "Four races, one cup", UiKit.Style.PRIMARY)
-                else -> Triple("QUICK RACE", "One course, seven rivals", UiKit.Style.GLASS)
-            }
-            button(RectF(main.left, y, main.right, y + raceHeight * k), name, style, sub,
-                Paint.Align.CENTER, canvas) {
+    private fun gameSelectRoot(canvas: Canvas, area: RectF) {
+        val gap = dp(14f)
+        val row = dp(72f)
+        val total = 4 * row + 3 * gap
+        val scale = fit(area, total)
+        var y = groupTop(area, total * scale)
+        fun rect() = RectF(area.left, y, area.right, y + row * scale)
+        fun advance() { y += (row + gap) * scale }
+        button(rect(), "SINGLE PLAYER", UiKit.Style.PRIMARY, align = Paint.Align.CENTER, canvas = canvas) {
+            singlePlayerOpen = true
+            pressedIndex = -1
+            invalidate()
+        }
+        advance()
+        val locked = rect()
+        comingSoon(canvas, locked, "MULTIPLAYER")
+        shownLockedMultiplayer = locked
+        advance()
+        button(rect(), "TUTORIAL", UiKit.Style.GLASS, align = Paint.Align.CENTER, canvas = canvas) {
+            host.goal(S.GOAL_PRACTICE, 0)
+        }
+        advance()
+        button(rect(), "ACHIEVEMENTS", UiKit.Style.GLASS, align = Paint.Align.CENTER, canvas = canvas) {
+            host.openAchievements()
+        }
+    }
+
+    private fun singlePlayer(canvas: Canvas, area: RectF) {
+        val races = listOf(
+            Triple(S.TIME_TRIALS, "TIME TRIALS", UiKit.Style.LIGHT),
+            Triple(S.GRAND_PRIX, "GRAND PRIX", UiKit.Style.PRIMARY),
+            Triple(S.QUICK_RACE_MENU, "QUICK RACE", UiKit.Style.GLASS),
+        )
+        val row = dp(76f)
+        val gap = dp(14f)
+        val total = headH + races.size * row + (races.size - 1) * gap
+        val scale = fit(area, total)
+        var y = groupTop(area, total * scale)
+        heading(canvas, "Single Player", area, y + dp(30f) * scale, dp(30f) * scale)
+        y += headH * scale
+        for ((mode, name, style) in races) {
+            button(RectF(area.left, y, area.right, y + row * scale), name, style,
+                align = Paint.Align.CENTER, canvas = canvas) {
                 pickedMode = mode
                 pressedIndex = -1
                 invalidate()
             }
-            y += raceHeight * k
-            if (index < races.lastIndex) y += gap * k
+            y += (row + gap) * scale
         }
-
-        val extra = side ?: main
-        y = if (side == null) y + 2 * gap * k else top + gap * k
-        val lockedTop = y
-        val multi = RectF(extra.left, y, extra.right, y + multiplayerHeight * k)
-        comingSoon(canvas, multi, "MULTIPLAYER")
-        y = multi.bottom + gap * k
-        val lineSize = minOf(dp(15f), dp(15f) * k.coerceAtLeast(.8f))
-        for ((index, note) in listOf("Create Lobby / Join Lobby", "Grand Prix / Quick Race").withIndex()) {
-            val size = minOf(lineSize, (extra.width() - dp(12f)) / kit.measure(note, lineSize, kit.text).coerceAtLeast(1f) * lineSize)
-            kit.label(canvas, note, extra.centerX(), y + roadmapHeight * k * (.28f + index * .50f),
-                size, Color.WHITE, kit.text, Paint.Align.CENTER, shadow = false)
-        }
-        y += (roadmapHeight + gap) * k
-        shownLockedMultiplayer = RectF(extra.left, lockedTop, extra.right, y - gap * .5f * k)
-        button(RectF(extra.left, y, extra.right, y + extraHeight * k), "TUTORIAL", UiKit.Style.GLASS,
-            "Practice Drive", Paint.Align.CENTER, canvas) { host.goal(S.GOAL_PRACTICE, 0) }
-        y += (extraHeight + gap) * k
-        button(RectF(extra.left, y, extra.right, y + extraHeight * k), "ACHIEVEMENTS", UiKit.Style.GLASS,
-            align = Paint.Align.CENTER, canvas = canvas) { host.openAchievements() }
     }
 
     private fun racingFlag(canvas: Canvas) {

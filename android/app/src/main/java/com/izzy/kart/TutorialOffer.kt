@@ -314,7 +314,7 @@ internal object TutorialOffer {
                     footer.button("CONTINUE", "controls-continue", UiKit.Style.PRIMARY) { go(Stage.PRACTICE) }
                 }
                 Stage.PRACTICE -> {
-                    header("PRACTICE DRIVE", "Practice runs don’t count toward records.")
+                    header("TUTORIAL", "Practice runs don’t count toward records.")
                     body.line(text("STEER   •   DRIFT   •   USE ITEMS", 20f, display = true, gold = true), top = 14)
                     body.line(text("Learn to boost at the start, brake and reverse. You can practice later from Game Select.", 16f), top = 6)
                     footer.button("SKIP TUTORIAL", "practice-skip", UiKit.Style.GLASS) { finish(false) }

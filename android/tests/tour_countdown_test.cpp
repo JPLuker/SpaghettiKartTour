@@ -47,6 +47,10 @@ static s16 D_801656F0, D_8018D168, D_8018D160;
 static s32 D_8018D180 = 60;
 static s32 gPlayerCount = 1;
 int gTourCountdownLights = -1;
+int gTourPractice = 0;
+static bool tutorialReleased = false;
+static void android_tutorial_start_reset() { tutorialReleased = false; }
+static int android_tutorial_start_released() { return tutorialReleased; }
 #define TOUR_LIGHT(n) (gTourCountdownLights = (n))
 
 static int sFrame, sLightSounds[4], sLightSoundCount, sGreenSoundFrame = -1, sStartFrame = -1;
@@ -81,6 +85,19 @@ static int failures = 0;
 #define CHECK(cond, msg) do { if (!(cond)) { std::printf("FAIL: %s\n", msg); failures++; } } while (0)
 
 int main() {
+#ifdef __ANDROID__
+    gTourPractice = 1;
+    tutorialReleased = true;
+    gObjectList[0].state = 1;
+    for (sFrame = 0; sFrame < 700; ++sFrame) OLakitu::update_object_lakitu_starter(0, 0);
+    CHECK(!tutorialReleased, "a new tutorial resets the previous control choice");
+    CHECK(gTourCountdownLights == 1 && gObjectList[0].state == 8 && sStartFrame < 0,
+        "tutorial cannot reach green before the user chooses");
+    tutorialReleased = true;
+    for (; sFrame < 1200 && sStartFrame < 0; ++sFrame) OLakitu::update_object_lakitu_starter(0, 0);
+    CHECK(gTourCountdownLights == 3 && sStartFrame > 700, "choosing controls resumes the real countdown");
+    gTourPractice = 0;
+#endif
     for (int intro : { 20, 60, 140 }) {
         for (auto& o : gObjectList) o = Object{};
         D_801656F0 = D_8018D168 = D_8018D160 = 0;

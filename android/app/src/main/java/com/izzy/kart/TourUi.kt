@@ -19,7 +19,7 @@ import com.izzy.kart.TourState.Companion as S
 /**
  * Everything over the game on Android, in SpaghettiKartTour's own style: the
  * race HUD row (pause, LAP, TIME), the intro banner, Drift and Reverse, the
- * results controls, Practice Drive's prompts, and ClassicMenuView's screens.
+ * results controls, Tutorial's prompts, and ClassicMenuView's screens.
  * The game keeps racing, scoring and rendering the world; taps go to it as
  * direct actions (TourMenu.c).
  */
@@ -59,6 +59,9 @@ internal class TourUi(context: Context, private val host: Host) {
         val tourSteering: Boolean get() = false
         val tiltSelected: Boolean get() = false
         val tiltActive: Boolean get() = false
+        val tutorialControlChoice: Int? get() = null
+        fun chooseTutorialControls(style: Int) {}
+
         /** The Steer control moved (Tour-style drift): send the new steering. */
         fun steerChanged() {}
     }
@@ -133,6 +136,8 @@ internal class TourUi(context: Context, private val host: Host) {
     private var state = TourState(IntArray(0))
     private val menus = ClassicMenuView(context, host)
     private val coach = PracticeCoach(context, host)
+    private val tutorialPicker = TutorialControlsView(context) { host.chooseTutorialControls(it) }
+    internal val tutorialPickerShowing get() = tutorialPicker.visibility == View.VISIBLE
     private val unlockToast = UnlockToastView(context).apply { visibility = View.GONE }
     private var cups: Array<String> = emptyArray()
     private var tracks: Array<String> = emptyArray()
@@ -211,6 +216,7 @@ internal class TourUi(context: Context, private val host: Host) {
 
         root.addView(menus, FrameLayout.LayoutParams(-1, -1))
         root.addView(unlockToast, FrameLayout.LayoutParams(-1, -1))
+        root.addView(tutorialPicker, FrameLayout.LayoutParams(-1, -1))
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
             insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -233,6 +239,7 @@ internal class TourUi(context: Context, private val host: Host) {
                 revButton.layoutParams = it
             }
         }
+        tutorialPicker.setPadding(insets.left + m, insets.top + m, insets.right + m, insets.bottom + m)
         genericLayer.setPadding(insets.left + m, insets.top + m, insets.right + m, insets.bottom + m)
         resultsView.insets = Rect(insets.left, insets.top, insets.right, insets.bottom)
         val width = root.width
@@ -355,7 +362,7 @@ internal class TourUi(context: Context, private val host: Host) {
     internal val driftZoneShown get() = driftZone.visibility == View.VISIBLE
     internal fun itemBoxBounds(): Rect = Rect().also { itemBox.getHitRect(it) }
     internal val itemBoxShown get() = itemBox.visibility == View.VISIBLE
-    /** Practice Drive's current lesson (for tests). */
+    /** Tutorial's current lesson (for tests). */
     internal val coachStep get() = coach.step
     internal val itemCount get() = itemBox.count
     /** The top row's laid-out panels (for tests): LAP, place, TIME. */
@@ -366,7 +373,7 @@ internal class TourUi(context: Context, private val host: Host) {
     internal val revShown get() = revButton.visibility == View.VISIBLE
 
     fun hideAll() {
-        (listOf(surface, hud, banner, splitBadge, pauseButton, coach.layer, resultsView, genericLayer, menus, revButton) + raceControls).forEach { it.visibility = View.GONE }
+        (listOf(surface, hud, banner, splitBadge, pauseButton, coach.layer, resultsView, genericLayer, menus, revButton, tutorialPicker) + raceControls).forEach { it.visibility = View.GONE }
     }
 
     /** Drops held controls (pause, restart, background). */
@@ -378,7 +385,7 @@ internal class TourUi(context: Context, private val host: Host) {
         itemBox.cancel()
     }
 
-    /** Practice Drive's prompts, fed every refresh with the live steering value. */
+    /** Tutorial's prompts, fed every refresh with the live steering value. */
     fun coach(next: TourState, steer: Int) {
         val label = when {
             host.tourDrift -> "Swipe the road left or right to drift. Keep your finger down to adjust the slide, then lift to exit."
@@ -398,6 +405,7 @@ internal class TourUi(context: Context, private val host: Host) {
         coach.tourDrift = host.tourDrift
         coach.tiltActive = host.tiltActive
         coach.update(next, steer, host.tourDrift || host.tourSteering || host.tiltSelected || host.driftButton || host.driftSwipe, label)
+        if (tutorialPickerShowing) coach.layer.visibility = View.GONE
         // Practice reveals where the swipe starts, and lights it when the drift registers.
         driftZone.reveal = coach.step == PracticeCoach.Step.DRIFT && next.practice && !host.tourDrift && !host.tourSteering && !host.tiltSelected
         driftZone.registered = driftZone.reveal && next.drifting
@@ -422,6 +430,8 @@ internal class TourUi(context: Context, private val host: Host) {
         val screen = next.screen
         val race = screen == S.RACE
         state = next
+        tutorialPicker.visibility = visible(next.practice && race && !next.started &&
+            next.raceState == S.RACE_STAGING && next.lights == 1 && host.tutorialControlChoice == null)
         val options = if (screen == S.RESULTS) next.resultOptions else 0
         // Grand Prix results are the app's own screen (ResultsView) with its
         // own buttons; the game's state says which (TourNextRace.h).
@@ -431,7 +441,7 @@ internal class TourUi(context: Context, private val host: Host) {
         // On results the buttons are the controls; the swipe/tap layer only
         // stays for the stock sub-screens without buttons (ghost saving), never
         // on Grand Prix results, where a stray tap would be a stock A.
-        // Practice Drive on its way in: the menus' loading cover holds the whole screen.
+        // Tutorial on its way in: the menus' loading cover holds the whole screen.
         val practiceLoading = next.practiceLoading && !race
         surface.visibility = visible(!practiceLoading &&
             (driving || screen == S.OTHER || screen == S.PODIUM || (screen == S.RESULTS && options == 0 && !grandPrixResults)))
@@ -463,7 +473,7 @@ internal class TourUi(context: Context, private val host: Host) {
         // The item control is there while something can still be used (orbiting
         // triple shells and a trailing bunch included) or the roulette spins,
         // and takes touches only when there is something to use.
-        // Practice Drive: no item control until its item lesson begins, whatever the game reports.
+        // Tutorial: no item control until its item lesson begins, whatever the game reports.
         val itemsOpen = !next.practice || coach.itemsOpen
         val usable = next.usableItem != 0 && itemsOpen
         itemBox.visibility = visible(driving && itemsOpen && (usable || next.itemRolling))
@@ -599,9 +609,9 @@ internal class TourUi(context: Context, private val host: Host) {
             bannerRace = true
             stagingAt = 0L
             val names = runCatching { host.names(2) }.getOrDefault(emptyArray())
-            banner.title = if (next.practice) "Practice Drive" else CourseNames.display(names.getOrElse(0) { "" })
+            banner.title = if (next.practice) "Tutorial" else CourseNames.display(names.getOrElse(0) { "" })
             banner.subtitle = when {
-                next.practice -> "Time Trials · nothing counts"
+                next.practice -> "Nothing counts toward records"
                 next.quickRace -> "Quick Race"
                 next.mode == S.GRAND_PRIX -> names.getOrElse(1) { "" }
                 next.mode == S.TIME_TRIALS -> "Time Trials"
@@ -699,6 +709,7 @@ internal class TourUi(context: Context, private val host: Host) {
     fun back() {
         val s = state
         when {
+            s.screen == S.MODE_MENU && menus.gameSelectBack() -> Unit
             s.screen == S.PODIUM -> host.goal(S.GOAL_EXIT_PODIUM, 0)
             s.screen != S.RESULTS -> host.press(S.B)
             s.quickRace -> host.goal(S.GOAL_QUIT, 0)
