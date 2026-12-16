@@ -640,11 +640,9 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
         )
         val row = dp(76f)
         val gap = dp(14f)
-        val total = headH + races.size * row + (races.size - 1) * gap
+        val total = races.size * row + (races.size - 1) * gap
         val scale = fit(area, total)
         var y = groupTop(area, total * scale)
-        heading(canvas, "Single Player", area, y + dp(30f) * scale, dp(30f) * scale)
-        y += headH * scale
         for ((mode, name, style) in races) {
             button(RectF(area.left, y, area.right, y + row * scale), name, style,
                 align = Paint.Align.CENTER, canvas = canvas) {
