@@ -203,7 +203,7 @@ class MainActivity : SDLActivity() {
         val installed = installedVersionNotice
         if (!alphaPending && installed != null && prompts.versionNotesDue(moment, installed.code, installed.updatedInstall)) {
             promptUp = true
-            ui.showVersionNotes(installed) { promptUp = false }
+            ui.showVersionNotes(installed, settings.driftStyle) { promptUp = false }
             prompts.versionNotesShown(installed.code)
             return
         }

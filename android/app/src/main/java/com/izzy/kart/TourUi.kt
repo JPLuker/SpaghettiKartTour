@@ -137,10 +137,10 @@ internal class TourUi(context: Context, private val host: Host) {
     private val menus = ClassicMenuView(context, host)
     private var versionOverlay: VersionNotice.Overlay? = null
 
-    fun showVersionNotes(notice: VersionNotice, onClose: () -> Unit) {
+    fun showVersionNotes(notice: VersionNotice, style: Int = TourSettings.DRIFT_CLASSIC, onClose: () -> Unit) {
         if (versionOverlay != null) return
         val previousAccessibility = menus.importantForAccessibility
-        val overlay = notice.overlay(root.context) {
+        val overlay = notice.overlay(root.context, style) {
             clearVersionNotes()
             menus.importantForAccessibility = previousAccessibility
             onClose()

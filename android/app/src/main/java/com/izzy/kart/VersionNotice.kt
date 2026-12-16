@@ -23,7 +23,7 @@ internal class VersionNotice(
         fun back() = backAction()
     }
 
-    fun overlay(activity: Context, closed: () -> Unit): Overlay {
+    fun overlay(activity: Context, style: Int = TourSettings.DRIFT_CLASSIC, closed: () -> Unit): Overlay {
         val raw = runCatching {
             activity.assets.open("release-notes/$code.txt").bufferedReader(Charsets.UTF_8).use { it.readText() }
         }.getOrDefault("")
@@ -106,7 +106,7 @@ internal class VersionNotice(
                 body.addView(label("Pick a preview. Your settings won’t change.", 16f))
                 val steering = TourSettings.DRIFT_TOUR_STEERING
                 val drifting = TourSettings.DRIFT_TOUR
-                var selected = TourSettings(activity).driftStyle
+                var selected = style
                 val demo = ControlPreviewView(activity, selected)
                 val row = LinearLayout(activity)
                 val subRow = LinearLayout(activity)
