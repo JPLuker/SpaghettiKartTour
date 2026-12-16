@@ -406,7 +406,7 @@ internal class SettingsScreen(private val activity: Activity, private val tour: 
                     card.addView(focus, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
                 }
                 if (controlStyle) {
-                    card.addView(ControlDemoView(activity, current),
+                    card.addView(ControlPreviewView(activity, current),
                         LinearLayout.LayoutParams(-1, dp(116)).apply { topMargin = dp(10) })
                 }
             }

@@ -273,7 +273,7 @@ internal object TutorialOffer {
                         orientation = LinearLayout.VERTICAL
                         tag = "control-tour-options"
                     }
-                    val demo = ControlDemoView(context, controls)
+                    val demo = ControlPreviewView(context, controls)
                     fun highlightControl() {
                         val tourInspired = controls == steering || controls == drifting
                         val mainChoice = if (tourInspired) steering else controls

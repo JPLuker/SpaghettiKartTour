@@ -1,0 +1,3 @@
+Choose Signature, Tour or Tilt controls.
+Tour defaults to Steering; switch to Drifting under Tour.
+The Controls screen has animated gesture previews. Gameplay clips will come later.
