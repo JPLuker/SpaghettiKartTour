@@ -5,11 +5,12 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 
-/** The wide Tour button swaps between steering and drifting, depending on the layout. */
+/** A Tour-style badge over a wider swipe target. The drawing never changes the hit area. */
 internal class SteerPadView(
     context: Context,
     private val gesture: TourGesture,
@@ -17,6 +18,8 @@ internal class SteerPadView(
 ) : View(context) {
     private val kit = UiKit.get(context)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val arc = RectF()
+    private val arrow = Path()
     private var finger = -1
 
     var driftMode = false
@@ -42,33 +45,51 @@ internal class SteerPadView(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val inset = kit.dp(2f)
-        val rect = RectF(inset, inset, width - inset, height - inset)
-        val radius = rect.height() / 2
+        val cx = width / 2f
+        val cy = height / 2f
+        val diameter = minOf(kit.dp(52f), width * 0.8f, height * 0.8f)
+        if (diameter <= 0f) return
+        val r = diameter / 2f
+        val active = finger != -1
+        val ink = if (active) Brand.NAVY else Color.WHITE
+
+        // Same dark glass and gold feedback as the other racing controls.
         paint.style = Paint.Style.FILL
-        paint.color = 0xb30e1730.toInt()
-        canvas.drawRoundRect(rect, radius, radius, paint)
+        paint.color = 0x7a090d1b
+        canvas.drawCircle(cx, cy + kit.dp(2f), r, paint)
+        paint.color = if (active) Brand.GOLD else 0x960e1730.toInt()
+        canvas.drawCircle(cx, cy, r, paint)
         paint.style = Paint.Style.STROKE
-        paint.strokeWidth = kit.dp(2f)
-        paint.color = if (finger != -1) Brand.GOLD else 0xccffffff.toInt()
-        canvas.drawRoundRect(rect, radius, radius, paint)
-        // Chevrons at both ends, the knob where the stick is.
-        val cy = rect.centerY()
-        val arm = kit.dp(7f)
+        paint.strokeWidth = kit.dp(1.45f)
+        paint.color = if (active) Brand.NAVY else 0xd6ffffff.toInt()
+        canvas.drawCircle(cx, cy, r - kit.dp(0.75f), paint)
+
+        val iconY = cy - r * 0.26f
+        paint.color = ink
+        paint.strokeWidth = r * 0.1f
         paint.strokeCap = Paint.Cap.ROUND
-        val l = rect.left + radius * 0.7f
-        val r = rect.right - radius * 0.7f
-        canvas.drawLine(l + arm, cy - arm, l, cy, paint); canvas.drawLine(l, cy, l + arm, cy + arm, paint)
-        canvas.drawLine(r - arm, cy - arm, r, cy, paint); canvas.drawLine(r, cy, r - arm, cy + arm, paint)
-        kit.label(canvas, if (driftMode) "DRIFT" else "STEER", rect.centerX(), cy + kit.dp(4.5f), kit.dp(13f), Color.WHITE, kit.textBold,
-            Paint.Align.CENTER, shadow = true)
-        if (finger != -1) {
-            val travel = rect.width() / 2 - radius
-            val position = rect.centerX() + travel * gesture.padSteer() / 80f
-            paint.style = Paint.Style.FILL
-            paint.color = Brand.GOLD
-            canvas.drawCircle(position, cy + kit.dp(16f), kit.dp(3f), paint)
+        paint.strokeJoin = Paint.Join.ROUND
+        arrow.reset()
+        if (driftMode) {
+            // A sweeping turn arrow, matching the drift symbol elsewhere in the HUD.
+            val a = r * 0.35f
+            arc.set(cx - a, iconY - a, cx + a, iconY + a)
+            canvas.drawArc(arc, 140f, 232f, false, paint)
+            val x = cx + a
+            arrow.moveTo(x - r * 0.19f, iconY - r * 0.06f)
+            arrow.lineTo(x, iconY + r * 0.18f)
+            arrow.lineTo(x + r * 0.17f, iconY - r * 0.06f)
+        } else {
+            val x0 = cx - r * 0.43f
+            val x1 = cx + r * 0.43f
+            val arm = r * 0.18f
+            canvas.drawLine(x0, iconY, x1, iconY, paint)
+            arrow.moveTo(x0 + arm, iconY - arm); arrow.lineTo(x0, iconY); arrow.lineTo(x0 + arm, iconY + arm)
+            arrow.moveTo(x1 - arm, iconY - arm); arrow.lineTo(x1, iconY); arrow.lineTo(x1 - arm, iconY + arm)
         }
+        canvas.drawPath(arrow, paint)
+        kit.label(canvas, if (driftMode) "DRIFT" else "STEER", cx, cy + r * 0.55f, r * 0.47f,
+            ink, kit.display, Paint.Align.CENTER, shadow = !active)
     }
 
     @SuppressLint("ClickableViewAccessibility")

@@ -183,6 +183,27 @@ class TourDriftTest {
         }
     }
 
+    @Test fun tourBadgeLeavesTheWideSwipeSpaceVisuallyClear() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        inst.runOnMainSync {
+            val pad = SteerPadView(inst.targetContext, TourGesture()) {}
+            val density = inst.targetContext.resources.displayMetrics.density
+            val width = (208 * density).toInt()
+            val height = (72 * density).toInt()
+            pad.layout(0, 0, width, height)
+            for (drift in listOf(false, true)) {
+                pad.driftMode = drift
+                val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                pad.draw(android.graphics.Canvas(bitmap))
+                assertEquals(0, android.graphics.Color.alpha(bitmap.getPixel(width / 4, height / 2)))
+                assertEquals(0, android.graphics.Color.alpha(bitmap.getPixel(3 * width / 4, height / 2)))
+                assertTrue(android.graphics.Color.alpha(bitmap.getPixel(width / 2, height / 2)) > 0)
+                assertEquals(if (drift) "Drift" else "Steer", pad.contentDescription)
+                bitmap.recycle()
+            }
+        }
+    }
+
     @Test fun tiltLayoutKeepsAHoldDriftButtonAndAllowsTouchSteeringWithoutASensor() {
         val inst = InstrumentationRegistry.getInstrumentation()
         inst.runOnMainSync {
