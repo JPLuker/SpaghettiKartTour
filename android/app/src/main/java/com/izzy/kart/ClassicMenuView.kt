@@ -634,8 +634,8 @@ internal class ClassicMenuView(context: Context, private val host: TourUi.Host,
 
     private fun singlePlayer(canvas: Canvas, area: RectF) {
         val races = listOf(
-            Triple(S.TIME_TRIALS, "TIME TRIALS", UiKit.Style.LIGHT),
             Triple(S.GRAND_PRIX, "GRAND PRIX", UiKit.Style.PRIMARY),
+            Triple(S.TIME_TRIALS, "TIME TRIALS", UiKit.Style.LIGHT),
             Triple(S.QUICK_RACE_MENU, "QUICK RACE", UiKit.Style.GLASS),
         )
         val row = dp(76f)

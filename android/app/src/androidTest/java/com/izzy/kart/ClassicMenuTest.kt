@@ -150,8 +150,8 @@ class ClassicMenuTest {
             goals.clear()
             tap(view, single.centerX(), single.centerY())
             layout(view, 1080, 2400)
-            assertEquals(listOf("TIME TRIALS", "GRAND PRIX", "QUICK RACE"), view.drawnButtons.map { it.label })
-            val timeTrials = view.hitTargets()[2]
+            assertEquals(listOf("GRAND PRIX", "TIME TRIALS", "QUICK RACE"), view.drawnButtons.map { it.label })
+            val timeTrials = view.hitTargets()[3]
             tap(view, timeTrials.centerX(), timeTrials.centerY())
             assertEquals(emptyList<Triple<Int, Int, Boolean>>(), goals) // shows Begin / Records first
             layout(view, 1080, 2400)
@@ -159,7 +159,7 @@ class ClassicMenuTest {
             val back = view.hitTargets().first()
             tap(view, back.centerX(), back.centerY())
             layout(view, 1080, 2400)
-            assertEquals("TIME TRIALS", view.drawnButtons.first().label)
+            assertEquals("GRAND PRIX", view.drawnButtons.first().label)
             assertTrue(view.gameSelectBack()) // Android Back takes the same path to the root.
             layout(view, 1080, 2400)
             assertEquals("SINGLE PLAYER", view.drawnButtons.first().label)
@@ -167,7 +167,7 @@ class ClassicMenuTest {
             val entry = view.hitTargets()[2]
             tap(view, entry.centerX(), entry.centerY())
             layout(view, 1080, 2400)
-            val tt = view.hitTargets()[2]
+            val tt = view.hitTargets()[3]
             tap(view, tt.centerX(), tt.centerY())
             layout(view, 1080, 2400)
             val begin = view.hitTargets()[2]
@@ -187,7 +187,7 @@ class ClassicMenuTest {
             val singleWide = view.hitTargets()[2]
             tap(view, singleWide.centerX(), singleWide.centerY())
             layout(view, 2400, 1080)
-            val gp = view.hitTargets()[3]
+            val gp = view.hitTargets()[2]
             assertTrue("landscape controls sit on the left", gp.centerX() < 2400 / 2)
             tap(view, gp.centerX(), gp.centerY())
             layout(view, 2400, 1080)
@@ -238,7 +238,7 @@ class ClassicMenuTest {
                 val single = view.hitTargets()[2]
                 tap(view, single.centerX(), single.centerY())
                 layout(view, width, height)
-                assertEquals(listOf("TIME TRIALS", "GRAND PRIX", "QUICK RACE"), view.drawnButtons.map { it.label })
+                assertEquals(listOf("GRAND PRIX", "TIME TRIALS", "QUICK RACE"), view.drawnButtons.map { it.label })
                 assertEquals(UiKit.Style.GLASS, view.drawnButtons.last().style)
                 val quick = view.hitTargets()[4]
                 tap(view, quick.centerX(), quick.centerY())
