@@ -21,8 +21,10 @@ internal object TutorialOffer {
     const val RULES_KEY = "gTourCpuRules"
     const val LEVEL_KEY = "gTourCpuLevel"
     const val CLASSIC = 1
+    const val CONTROL_KEY = "driftStyle"
+    const val DEFAULT_CONTROLS = 2
 
-    data class Choice(val rules: Int, val modernLevel: Int) {
+    data class Choice(val rules: Int, val modernLevel: Int, val controls: Int = DEFAULT_CONTROLS) {
         // Classic always uses the original CPU behaviour: don't overwrite
         // the Modern preference that the player can return to later.
         fun settings(): Map<String, Int> = if (rules == CLASSIC) mapOf(RULES_KEY to CLASSIC)
@@ -67,7 +69,7 @@ internal object TutorialOffer {
         }
     }
 
-    private enum class Stage { WELCOME, RULES, PRACTICE }
+    private enum class Stage { WELCOME, RULES, CONTROLS, PRACTICE }
 
     private class GridWelcome(
         context: Context,
@@ -79,6 +81,7 @@ internal object TutorialOffer {
         private var stage = Stage.WELCOME
         private var rules = initial.rules.coerceIn(0, CLASSIC)
         private var level = initial.modernLevel.coerceIn(0, 2)
+        private var controls = initial.controls.coerceIn(0, 2)
         private var submitted = false
         private var wide = false
         private val body = BoundedColumn(context)
@@ -170,7 +173,7 @@ internal object TutorialOffer {
         }
 
         private fun header(heading: String, description: String) {
-            val compact = wide && stage == Stage.RULES
+            val compact = wide && stage in setOf(Stage.RULES, Stage.CONTROLS)
             val label = text(heading, if (compact) 30f else 38f, display = true).apply {
                 tag = "onboarding-heading"
                 ViewCompat.setAccessibilityHeading(this, true)
@@ -187,7 +190,7 @@ internal object TutorialOffer {
                 if (compact) addView(label, LinearLayout.LayoutParams(0, -2, 1f).apply {
                     marginStart = dp(10)
                 })
-                addView(text("%02d / 03".format(stage.ordinal + 1), 15f, display = true, gold = true).apply {
+                addView(text("%02d / 04".format(stage.ordinal + 1), 15f, display = true, gold = true).apply {
                     gravity = Gravity.END or Gravity.CENTER_VERTICAL
                 }, LinearLayout.LayoutParams(if (compact) dp(54) else 0, dp(48), if (compact) 0f else 1f))
             }
@@ -254,8 +257,33 @@ internal object TutorialOffer {
                     }
                     body.line(options, top = if (wide) 5 else 9)
                     difficultyPanel = options
-                    footer.button("CONTINUE", "rules-continue", UiKit.Style.PRIMARY) { go(Stage.PRACTICE) }
+                    footer.button("CONTINUE", "rules-continue", UiKit.Style.PRIMARY) { go(Stage.CONTROLS) }
                     updateChoices()
+                }
+                Stage.CONTROLS -> {
+                    header("CONTROLS", "Pick how you steer and drift. You can change it in Settings.")
+                    val options = listOf(
+                        "CLASSIC" to "Swipe the road to steer. Hold or swipe Drift.",
+                        "TOUR MANUAL" to "Swipe the road to drift. Use the Steer pad.",
+                        "TOUR STEERING" to "Swipe the road to steer. Swipe the Drift pad.",
+                    )
+                    val tiles = mutableListOf<AngledButtonView>()
+                    options.forEachIndexed { index, (title, description) ->
+                        body.line(LinearLayout(context).apply {
+                            tiles.add(button(title, "control-style-$index", UiKit.Style.GLASS, 77, description) {
+                                controls = index
+                                tiles.forEachIndexed { id, tile ->
+                                    tile.isSelected = id == controls
+                                    tile.style = if (tile.isSelected) UiKit.Style.SELECTED else UiKit.Style.GLASS
+                                    tile.invalidate()
+                                }
+                            }.apply {
+                                isSelected = index == controls
+                                style = if (isSelected) UiKit.Style.SELECTED else UiKit.Style.GLASS
+                            })
+                        }, top = 4)
+                    }
+                    footer.button("CONTINUE", "controls-continue", UiKit.Style.PRIMARY) { go(Stage.PRACTICE) }
                 }
                 Stage.PRACTICE -> {
                     header("PRACTICE DRIVE", "Practice runs don’t count toward records.")
@@ -289,13 +317,14 @@ internal object TutorialOffer {
         fun back(): Boolean = when (stage) {
             Stage.WELCOME -> false
             Stage.RULES -> { go(Stage.WELCOME); true }
-            Stage.PRACTICE -> { go(Stage.RULES); true }
+            Stage.CONTROLS -> { go(Stage.RULES); true }
+            Stage.PRACTICE -> { go(Stage.CONTROLS); true }
         }
 
         private fun finish(start: Boolean) {
             if (submitted) return
             submitted = true
-            submit(Choice(rules, level), start)
+            submit(Choice(rules, level, controls), start)
         }
     }
 }

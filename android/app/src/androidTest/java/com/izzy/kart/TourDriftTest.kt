@@ -23,6 +23,7 @@ class TourDriftTest {
     private var steerChanges = 0
     private var swipes = 0
     private var tour = true
+    private var tourSteeringLayout = false
 
     private val host = object : TourUi.Host {
         override fun goal(kind: Int, value: Int, confirm: Boolean) {}
@@ -35,6 +36,7 @@ class TourDriftTest {
         override val driftButton = true
         override val driftSwipe = true
         override val tourDrift get() = tour
+        override val tourSteering get() = tourSteeringLayout
         override fun steerChanged() { steerChanges++ }
     }
 
@@ -134,6 +136,44 @@ class TourDriftTest {
                 tour = true
                 ui.update(TourState(IntArray(S.SLOT_COUNT).apply { this[S.SCREEN] = S.MODE_MENU }), false)
                 assertFalse(where, ui.steerPadShown)
+            }
+        }
+    }
+
+    @Test fun tourSteeringUsesTheRoadAndSwipeableDriftPadInBothOrientations() {
+        val inst = InstrumentationRegistry.getInstrumentation()
+        inst.runOnMainSync {
+            for ((w, h) in listOf(1080 to 2400, 2400 to 1080)) {
+                tour = false
+                tourSteeringLayout = true
+                val gesture = TourGesture().apply { tourSteering = true }
+                val ui = TourUi(inst.targetContext, host)
+                ui.attach(GestureSurface(inst.targetContext, gesture, { true }, {}, {}))
+                layout(ui, w, h)
+                ui.update(race(), true)
+                layout(ui, w, h)
+                assertTrue(ui.steerPadShown)
+                assertFalse(ui.driftButtonShown)
+                assertFalse(ui.driftZoneShown)
+                val pad = ui.steerPadBounds()
+                val x = w * 0.5f
+                val y = h * 0.4f
+                val distance = minOf(w, h) * 0.10f
+                send(ui.root, event(0, MotionEvent.ACTION_DOWN, Triple(0, x, y)))
+                send(ui.root, event(16, MotionEvent.ACTION_MOVE, Triple(0, x + distance, y)))
+                assertTrue(gesture.steer > 0)
+                assertFalse(gesture.drifting)
+                send(ui.root, event(32, MotionEvent.ACTION_UP, Triple(0, x + distance, y)))
+                val px = pad.exactCenterX()
+                val py = pad.exactCenterY()
+                send(ui.root, event(48, MotionEvent.ACTION_DOWN, Triple(0, px, py)))
+                assertFalse(gesture.drifting)
+                send(ui.root, event(64, MotionEvent.ACTION_MOVE, Triple(0, px - distance, py)))
+                assertTrue(gesture.drifting)
+                assertTrue(gesture.steer < 0)
+                send(ui.root, event(80, MotionEvent.ACTION_UP, Triple(0, px - distance, py)))
+                assertFalse(gesture.drifting)
+                assertEquals(0, gesture.steer)
             }
         }
     }

@@ -18,8 +18,9 @@ internal class TourSettings(private val activity: Activity) {
      * anywhere; the default), 1 Tour (a held horizontal swipe on the road
      * drifts, a small Steer control turns).
      */
-    val driftStyle get() = prefs.getInt("driftStyle", DRIFT_CLASSIC).coerceIn(DRIFT_CLASSIC, DRIFT_TOUR)
+    val driftStyle get() = prefs.getInt("driftStyle", DRIFT_CLASSIC).coerceIn(DRIFT_CLASSIC, DRIFT_TOUR_STEERING)
     val tourDrift get() = driftStyle == DRIFT_TOUR
+    val tourSteering get() = driftStyle == DRIFT_TOUR_STEERING
     val drivingGuide get() = prefs.getBoolean("drivingGuide", true)
     /** Developer: log what the game receives each poll to logcat (tag TourInput). */
     val inputTrace get() = prefs.getBoolean("inputTrace", false)
@@ -44,5 +45,6 @@ internal class TourSettings(private val activity: Activity) {
         const val FOLLOW_DEVICE = 2
         const val DRIFT_CLASSIC = 0
         const val DRIFT_TOUR = 1
+        const val DRIFT_TOUR_STEERING = 2
     }
 }

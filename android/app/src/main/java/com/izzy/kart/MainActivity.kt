@@ -200,15 +200,19 @@ class MainActivity : SDLActivity() {
     /** The first Game Select after setup; existing installs that saw the old offer stay untouched. */
     private fun showRaceOnboarding() {
         if (!NativeSettings.available()) return
+        val prefs = getSharedPreferences("com.izzy.kart.prefs", MODE_PRIVATE)
         val initial = TutorialOffer.Choice(
             NativeSettings.get(TutorialOffer.RULES_KEY, NativeSettings.INT, 0f).toInt(),
             NativeSettings.get(TutorialOffer.LEVEL_KEY, NativeSettings.INT, 1f).toInt(),
+            prefs.getInt(TutorialOffer.CONTROL_KEY, TutorialOffer.DEFAULT_CONTROLS),
         )
         promptUp = true
         raceOnboarding = TutorialOffer.dialog(this, initial, selected = { choice, startTutorial ->
             choice.settings().forEach { (key, value) ->
                 NativeSettings.set(key, NativeSettings.INT, value.toFloat())
             }
+            prefs.edit().putInt(TutorialOffer.CONTROL_KEY, choice.controls).apply()
+            onSettingsChanged()
             prompts.tutorialOffered()
             if (startTutorial) {
                 // Keep covering Game Select until the native practice loading cover takes over.
@@ -227,7 +231,7 @@ class MainActivity : SDLActivity() {
         // R (hop/drift) only comes from the Drift button or a swipe in the
         // drift area beside it (latched natively, see swipeDrift); never from
         // steering. Tour-style drift: only from a held horizontal swipe on the road.
-        val drift = if (gesture.tourDrift) gesture.drifting && !pedalHeld
+        val drift = if (gesture.tourDrift || gesture.tourSteering) gesture.drifting && !pedalHeld
             else settings.driftButton && manualHeld && !pedalHeld
         updateTour(driving, gesture.steer, drift, item, driving && pedalHeld,
             driving && revHeld && !state.started, driving && reverseRequested)
@@ -267,12 +271,13 @@ class MainActivity : SDLActivity() {
     internal fun onSettingsChanged() {
         setDrivingGuide(settings.drivingGuide)
         gesture.sensitivity = settings.steeringSensitivity / 100f
-        if (gesture.tourDrift != settings.tourDrift) {
+        if (gesture.tourDrift != settings.tourDrift || gesture.tourSteering != settings.tourSteering) {
             // A switch of drift style drops every held touch, so nothing carries over.
             gesture.reset()
             if (::ui.isInitialized) ui.releaseHeld()
             manualHeld = false
             gesture.tourDrift = settings.tourDrift
+            gesture.tourSteering = settings.tourSteering
         }
         setInputTrace(settings.inputTrace)
         setRaceDiagnostics(settings.raceDiagnostics)
@@ -318,7 +323,7 @@ class MainActivity : SDLActivity() {
         }
 
         override fun swipeDrift() {
-            if (driving && settings.driftSwipe && !settings.tourDrift) latchDrift()
+            if (driving && settings.driftSwipe && !settings.tourDrift && !settings.tourSteering) latchDrift()
         }
 
         override fun steerChanged() = send()
@@ -359,6 +364,7 @@ class MainActivity : SDLActivity() {
         override val driftButton get() = settings.driftButton
         override val driftSwipe get() = settings.driftSwipe
         override val tourDrift get() = settings.tourDrift
+        override val tourSteering get() = settings.tourSteering
     }
 
     // ---- Back --------------------------------------------------------------

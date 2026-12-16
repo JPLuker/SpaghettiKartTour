@@ -186,11 +186,15 @@ class StartupFlowTest {
                 assertTrue(dialog.node("cpu-difficulty-2").isSelected)
                 assertTrue("Only submission applies settings", chosen.isEmpty())
                 dialog.node("rules-continue").performClick()
+                assertEquals("CONTROLS", dialog.heading())
+                assertTrue(dialog.node("control-style-2").isSelected)
+                dialog.node("control-style-1").performClick()
+                dialog.node("controls-continue").performClick()
                 assertEquals("PRACTICE DRIVE", dialog.heading())
                 dialog.node("practice-start").performClick()
             }
             instrumentation.waitForIdleSync()
-            assertEquals(listOf(TutorialOffer.Choice(0, 2) to true), chosen)
+            assertEquals(listOf(TutorialOffer.Choice(0, 2, 1) to true), chosen)
             assertEquals(mapOf("gTourCpuRules" to 0, "gTourCpuLevel" to 2), chosen.single().first.settings())
             assertEquals(1, closed)
         }
@@ -217,6 +221,7 @@ class StartupFlowTest {
                 assertTrue("Modern choice is preserved", dialog.node("cpu-difficulty-2").isSelected)
                 dialog.node("race-style-1").performClick()
                 dialog.node("rules-continue").performClick()
+                dialog.node("controls-continue").performClick()
                 dialog.node("practice-skip").performClick()
             }
             instrumentation.waitForIdleSync()
@@ -308,6 +313,8 @@ class StartupFlowTest {
                         dialog.node("welcome-continue").performClick()
                         capture("rules", "rules-continue")
                         dialog.node("rules-continue").performClick()
+                        capture("controls", "controls-continue")
+                        dialog.node("controls-continue").performClick()
                         capture("practice", "practice-start")
                     } finally {
                         dialog.dismiss()

@@ -55,6 +55,7 @@ internal class TourUi(context: Context, private val host: Host) {
          * drifts, the small Steer control turns, and neither Drift control shows.
          */
         val tourDrift: Boolean get() = false
+        val tourSteering: Boolean get() = false
         /** The Steer control moved (Tour-style drift): send the new steering. */
         fun steerChanged() {}
     }
@@ -366,20 +367,22 @@ internal class TourUi(context: Context, private val host: Host) {
     /** Practice Drive's prompts, fed every refresh with the live steering value. */
     fun coach(next: TourState, steer: Int) {
         val label = when {
-            host.tourDrift -> "Swipe left or right on the road and keep your finger down to drift that way. Lift to stop."
+            host.tourDrift -> "Swipe the road left or right to drift. Keep your finger down to adjust the slide, then lift to exit."
+            host.tourSteering -> "Start on DRIFT and slide left or right. Keep holding to drift; lift to exit."
             host.driftButton && host.driftSwipe -> "Hold DRIFT, or swipe down in the lit area beside it, while you turn."
             host.driftButton -> "Hold DRIFT while you turn; let go to stop."
             else -> "Swipe down in the lit area while you turn. It lets go when you straighten out."
         }
         coach.revCenter(revButton.left + revButton.width / 2f, revButton.top + revButton.height / 2f)
-        coach.driftCenter(driftButton.left + driftButton.width / 2f, driftButton.top + driftButton.height / 2f)
+        val driftTarget = if (host.tourSteering) steerPad else driftButton
+        coach.driftCenter(driftTarget.left + driftTarget.width / 2f, driftTarget.top + driftTarget.height / 2f)
         coach.brakeCenter(reverseButton.left + reverseButton.width / 2f, reverseButton.top + reverseButton.height / 2f)
         coach.itemCenter(itemBox.left + itemBox.width / 2f, itemBox.top + itemBox.height / 2f, itemBox.height.toFloat())
         coach.steerCenter(steerPad.left + steerPad.width / 2f, steerPad.top + steerPad.height / 2f, steerPad.width.toFloat())
         coach.tourDrift = host.tourDrift
-        coach.update(next, steer, host.tourDrift || host.driftButton || host.driftSwipe, label)
+        coach.update(next, steer, host.tourDrift || host.tourSteering || host.driftButton || host.driftSwipe, label)
         // Practice reveals where the swipe starts, and lights it when the drift registers.
-        driftZone.reveal = coach.step == PracticeCoach.Step.DRIFT && next.practice && !host.tourDrift
+        driftZone.reveal = coach.step == PracticeCoach.Step.DRIFT && next.practice && !host.tourDrift && !host.tourSteering
         driftZone.registered = driftZone.reveal && next.drifting
     }
 
@@ -434,11 +437,12 @@ internal class TourUi(context: Context, private val host: Host) {
         // area keeps its own place even when the button is off.
         // Tour-style drift has neither: the road is the drift control, and the
         // Steer control (bottom left) turns.
-        val tour = host.tourDrift
-        driftButton.visibility = visible(driving && host.driftButton && !tour)
-        driftZone.visibility = visible(driving && host.driftSwipe && !tour)
-        if (!driving || !tour) steerPad.release()
-        steerPad.visibility = visible(driving && tour)
+        val usesSwipePad = host.tourDrift || host.tourSteering
+        driftButton.visibility = visible(driving && host.driftButton && !usesSwipePad)
+        driftZone.visibility = visible(driving && host.driftSwipe && !usesSwipePad)
+        if (!driving || !usesSwipePad) steerPad.release()
+        steerPad.driftMode = host.tourSteering
+        steerPad.visibility = visible(driving && usesSwipePad)
         // The item control is there while something can still be used (orbiting
         // triple shells and a trailing bunch included) or the roulette spins,
         // and takes touches only when there is something to use.

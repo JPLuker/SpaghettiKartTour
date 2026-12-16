@@ -33,15 +33,15 @@ public class TourDriftGestureTest {
         for (int sign = -1; sign <= 1; sign += 2) {
             gesture.down(3, 0.5f, 0.5f, 0);
             // Short of the swipe distance: nothing at all, not even steering.
-            gesture.move(3, 0.5f + sign * 0.04f, 0.5f, 16);
+            gesture.move(3, 0.5f + sign * (TourGesture.SWIPE - 0.01f), 0.5f, 16);
             assertFalse(gesture.drifting);
             assertEquals(0, gesture.steer);
             gesture.move(3, 0.5f + sign * (TourGesture.SWIPE + 0.001f), 0.51f, 32);
             assertTrue(gesture.drifting);
-            int base = TourGesture.stick(sign * TourGesture.DRIFT_BASE);
+            int base = TourGesture.stick(sign * (TourGesture.DRIFT_BASE + 0.78f * 0.001f / 0.25f));
             assertEquals(base, gesture.steer);
             // Turned well past what a hop needs to become a drift (TourPad.ENGAGE 24).
-            assertTrue(Math.abs(gesture.steer) >= 40);
+            assertTrue(Math.abs(gesture.steer) >= 24);
             // Holding still holds the drift.
             gesture.move(3, 0.5f + sign * (TourGesture.SWIPE + 0.001f), 0.51f, 500);
             assertTrue(gesture.drifting);
@@ -146,12 +146,59 @@ public class TourDriftGestureTest {
         assertEquals(0, gesture.steer);
     }
 
+    @Test public void tourSteeringUsesRoadToSteerAndPadSwipeToDrift() {
+        gesture.tourDrift = false;
+        gesture.tourSteering = true;
+        gesture.down(1, 0.5f, 0.5f, 0);
+        gesture.move(1, 0.35f, 0.5f, 16);
+        assertFalse(gesture.drifting);
+        int road = gesture.steer;
+        assertTrue(road < 0);
+        gesture.padDown(2, 0.1f, 0.1f);
+        assertFalse("Tapping the pad does not hop or drift", gesture.drifting);
+        assertEquals(road, gesture.steer);
+        gesture.padMove(2, 0.15f, 0.1f);
+        assertTrue(gesture.drifting);
+        int entry = gesture.steer;
+        assertTrue(entry >= 24 && entry < 50);
+        gesture.padMove(2, 0.20f, 0.1f);
+        assertTrue(gesture.steer > entry);
+        gesture.padMove(2, 0.12f, 0.1f);
+        assertTrue(gesture.drifting);
+        assertTrue(gesture.steer < entry);
+        gesture.padUp(2);
+        assertFalse(gesture.drifting);
+        assertEquals(road, gesture.steer);
+        gesture.cancelSurface();
+        assertEquals(0, gesture.steer);
+    }
+
+    @Test public void padIgnoresVerticalSwipeAndRoadLiftDoesNotEndPadDrift() {
+        gesture.tourDrift = false;
+        gesture.tourSteering = true;
+        gesture.padDown(2, 0.10f, 0.10f);
+        gesture.padMove(2, 0.11f, 0.22f);
+        gesture.padMove(2, 0.22f, 0.22f);
+        assertFalse(gesture.drifting);
+        gesture.padUp(2);
+        gesture.down(1, 0.50f, 0.50f, 0);
+        gesture.padDown(2, 0.10f, 0.10f);
+        gesture.padMove(2, 0.04f, 0.10f);
+        assertTrue(gesture.steer < 0);
+        gesture.up(1, 0.50f, 0.50f, 16);
+        assertTrue(gesture.drifting);
+        gesture.padUp(2);
+        assertFalse(gesture.drifting);
+        assertEquals(0, gesture.steer);
+    }
+
     @Test public void sensitivityScalesTheTrimNotTheStart() {
         gesture.sensitivity = 2f;
         gesture.down(1, 0.5f, 0.5f, 0);
-        gesture.move(1, 0.57f, 0.5f, 16);
-        assertEquals(TourGesture.stick(TourGesture.DRIFT_BASE), gesture.steer);
-        gesture.move(1, 0.57f + 0.025f, 0.5f, 32);
-        assertEquals(TourGesture.stick(TourGesture.DRIFT_BASE + 0.025f / (0.25f / 2f)), gesture.steer);
+        float start = 0.5f + TourGesture.SWIPE + 0.001f;
+        gesture.move(1, start, 0.5f, 16);
+        assertEquals(TourGesture.stick(TourGesture.DRIFT_BASE + 0.78f * 0.001f / 0.125f), gesture.steer);
+        gesture.move(1, start + 0.025f, 0.5f, 32);
+        assertEquals(TourGesture.stick(TourGesture.DRIFT_BASE + 0.78f * 0.026f / 0.125f), gesture.steer);
     }
 }

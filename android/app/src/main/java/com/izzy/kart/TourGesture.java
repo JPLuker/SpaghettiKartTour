@@ -30,15 +30,17 @@ final class TourGesture {
 
     /** Tour-style drift: a horizontal swipe on the surface drifts; turns come from the Steer control. */
     boolean tourDrift;
+    /** Alternate Tour layout: the road steers and the pad starts a drift. */
+    boolean tourSteering;
     /** Tour-style drift: held by the surface finger that swiped. */
     boolean drifting;
 
     /** Tour drift: a swipe this far sideways (fraction of the short side) commits... */
-    static final float SWIPE = 0.06f;
+    static final float SWIPE = 0.035f;
     /** ...when it is at least this many times its vertical travel. */
     static final float SWIPE_RATIO = 1.5f;
     /** Stick a drift starts with (as a fraction of full lock): turned well past the hop's need. */
-    static final float DRIFT_BASE = 0.7f;
+    static final float DRIFT_BASE = 0.50f;
 
     private int steeringFinger = -1;
     private float downX;
@@ -48,10 +50,15 @@ final class TourGesture {
     private int driftDirection;
     private float anchorX;
     private int driftSteer;
+    private int roadSteer;
 
     // The Steer control's finger (Tour drift only), in the same normalized units.
     private int padFinger = -1;
     private float padDownX;
+    private float padDownY;
+    private float padAnchorX;
+    private int padDriftDirection;
+    private boolean padVertical;
     private int padSteer;
 
     boolean isSteering(int id) { return steeringFinger == id; }
@@ -72,7 +79,8 @@ final class TourGesture {
     void move(int id, float x, float y, long t) {
         if (id != steeringFinger) return;
         if (!tourDrift) {
-            steer = stick((x - downX) / lock());
+            roadSteer = stick((x - downX) / lock());
+            if (!drifting) steer = roadSteer;
             return;
         }
         if (!drifting) {
@@ -82,7 +90,7 @@ final class TourGesture {
             if (ax >= SWIPE && ax >= SWIPE_RATIO * ay) {
                 drifting = true;
                 driftDirection = dx > 0 ? 1 : -1;
-                anchorX = x;
+                anchorX = downX + driftDirection * SWIPE;
             } else if (ay >= SWIPE && ay > ax) {
                 vertical = true;
                 return;
@@ -91,7 +99,7 @@ final class TourGesture {
             }
         }
         // Further along the swipe tightens the drift; back the other way widens it.
-        driftSteer = stick(driftDirection * DRIFT_BASE + (x - anchorX) / lock());
+        driftSteer = driftStick(driftDirection, x - anchorX);
         steer = driftSteer;
     }
 
@@ -99,7 +107,7 @@ final class TourGesture {
     int up(int id, float x, float y, long t) {
         if (id == steeringFinger) {
             steeringFinger = -1;
-            endDrift();
+            clearRoad();
         }
         return NONE;
     }
@@ -114,29 +122,70 @@ final class TourGesture {
     /** The surface's touch stream was cancelled: its finger is gone (the Steer control's is not). */
     void cancelSurface() {
         steeringFinger = -1;
-        endDrift();
+        clearRoad();
+    }
+
+    private void clearRoad() {
+        roadSteer = 0;
+        if (!tourSteering) endDrift();
+        else if (!drifting) steer = 0;
+    }
+
+    // Initial turn is enough to engage the stock hop without snapping to full lock.
+    // Thumb travel after that trims the line more gently than ordinary steering.
+    private int driftStick(int direction, float offset) {
+        return stick(direction * DRIFT_BASE + 0.78f * offset / lock());
     }
 
     // ---- The Steer control (Tour drift) ----------------------------------
 
     /** A finger landed on the Steer control. Coordinates in the surface's normalized units. */
-    void padDown(int id, float x) {
+    void padDown(int id, float x) { padDown(id, x, 0f); }
+
+    void padDown(int id, float x, float y) {
         if (padFinger != -1) return;
         padFinger = id;
         padDownX = x;
+        padDownY = y;
+        padVertical = false;
+        padDriftDirection = 0;
     }
 
-    void padMove(int id, float x) {
+    void padMove(int id, float x) { padMove(id, x, 0f); }
+
+    void padMove(int id, float x, float y) {
         if (id != padFinger) return;
-        padSteer = stick((x - padDownX) / lock());
-        if (!drifting) steer = padSteer;
+        if (!tourSteering) {
+            padSteer = stick((x - padDownX) / lock());
+            if (!drifting) steer = padSteer;
+            return;
+        }
+        if (padDriftDirection == 0) {
+            if (padVertical) return;
+            float dx = x - padDownX, ax = Math.abs(dx), ay = Math.abs(y - padDownY);
+            if (ax >= SWIPE && ax >= SWIPE_RATIO * ay) {
+                padDriftDirection = dx > 0 ? 1 : -1;
+                padAnchorX = padDownX + padDriftDirection * SWIPE;
+            } else {
+                if (ay >= SWIPE && ay > ax) padVertical = true;
+                return;
+            }
+        }
+        drifting = true;
+        padSteer = driftStick(padDriftDirection, x - padAnchorX);
+        steer = padSteer;
     }
 
     void padUp(int id) {
         if (id != padFinger) return;
         padFinger = -1;
         padSteer = 0;
-        if (!drifting) steer = 0;
+        padDriftDirection = 0;
+        padVertical = false;
+        if (tourSteering) {
+            drifting = false;
+            steer = roadSteer;
+        } else if (!drifting) steer = 0;
     }
 
     /** The Steer control's own value, -80..80 (for its knob). */
@@ -157,6 +206,9 @@ final class TourGesture {
         steeringFinger = -1;
         padFinger = -1;
         padSteer = 0;
+        padDriftDirection = 0;
+        padVertical = false;
+        roadSteer = 0;
         drifting = false;
         vertical = false;
         driftSteer = 0;

@@ -28,6 +28,15 @@ internal class SteerPadView(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var finger = -1
 
+    var driftMode = false
+        set(value) {
+            if (field == value) return
+            release()
+            field = value
+            contentDescription = if (value) "Drift" else "Steer"
+            invalidate()
+        }
+
     init {
         isClickable = true
         contentDescription = "Steer"
@@ -60,7 +69,7 @@ internal class SteerPadView(
         val r = rect.right - radius * 0.7f
         canvas.drawLine(l + arm, cy - arm, l, cy, paint); canvas.drawLine(l, cy, l + arm, cy + arm, paint)
         canvas.drawLine(r - arm, cy - arm, r, cy, paint); canvas.drawLine(r, cy, r - arm, cy + arm, paint)
-        kit.label(canvas, "STEER", rect.centerX(), cy + kit.dp(4.5f), kit.dp(13f), Color.WHITE, kit.textBold,
+        kit.label(canvas, if (driftMode) "DRIFT" else "STEER", rect.centerX(), cy + kit.dp(4.5f), kit.dp(13f), Color.WHITE, kit.textBold,
             Paint.Align.CENTER, shadow = true)
         // The knob, a ring over the label, where the stick is.
         val travel = rect.width() / 2 - radius
@@ -77,14 +86,19 @@ internal class SteerPadView(
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 finger = e.getPointerId(0)
-                gesture.padDown(finger, e.getX(0) / scale)
+                gesture.padDown(finger, e.getX(0) / scale, e.getY(0) / scale)
             }
             MotionEvent.ACTION_MOVE -> {
                 val i = e.findPointerIndex(finger)
-                if (i >= 0) gesture.padMove(finger, e.getX(i) / scale)
+                if (i >= 0) {
+                    for (h in 0 until e.historySize) gesture.padMove(finger,
+                        e.getHistoricalX(i, h) / scale, e.getHistoricalY(i, h) / scale)
+                    gesture.padMove(finger, e.getX(i) / scale, e.getY(i) / scale)
+                }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> release()
-            // A second finger on the control does nothing; only the first steers.
+            MotionEvent.ACTION_POINTER_UP -> if (e.getPointerId(e.actionIndex) == finger) release()
+            // A second finger on the control does nothing; only the first controls the pad.
             else -> return true
         }
         changed()
