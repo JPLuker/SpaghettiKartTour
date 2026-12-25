@@ -361,21 +361,51 @@ s32 func_800B5218(void) {
 GLOBAL_ASM("asm/non_matchings/save/func_800B5218.s")
 #endif
 
-void func_800B536C(s32 arg0) {
-    u8* points;
-    u8 tmp;
-    s32 tmp2;
+#ifdef __ANDROID__
+// Local Achievements (TourAchievements.c): the finished cup, as the game commits it.
+extern void android_tour_cup_finished(s32 rank);
+extern int gTourPractice, gTourScenery;
+#endif
 
-    if (arg0 >= 0) {
-        points = &gSaveData.main.saveInfo.grandPrixPoints[gCCSelection];
-        tmp = func_800B54EC(GetCupIndex(), *points);
-        tmp2 = 3 - arg0;
-        if ((arg0 < 3) && (tmp < (3 - arg0))) {
-            *points = func_800B5508(GetCupIndex(), *points, tmp2);
+void func_800B536C(s32 rank) {
+    const u32 cup = GetCupIndex();
+    const s32 selectedClass = gCCSelection;
+    // Each class stores exactly four cups, two bits per trophy.
+    if (cup >= 4 || selectedClass < CC_50 || selectedClass > CC_EXTRA) {
+        return;
+    }
+
+    s32 lowestClass = selectedClass;
+#ifdef __ANDROID__
+    if (gModeSelection != GRAND_PRIX || gTourPractice || gTourScenery) {
+        return;
+    }
+    // Only a completed cup win cascades. Mirror and silver/bronze keep their
+    // own trophy slots. A past high-class trophy is not backfilled on load.
+    if (rank == 0 && (selectedClass == CC_100 || selectedClass == CC_150)) {
+        lowestClass = CC_50;
+    }
+#endif
+
+    if (rank >= 0 && rank < 3) {
+        const u8 trophy = 3 - rank;
+        s32 changed = 0;
+        for (s32 cc = selectedClass; cc >= lowestClass; --cc) {
+            u8* points = &gSaveData.main.saveInfo.grandPrixPoints[cc];
+            if (func_800B54EC(cup, *points) < trophy) {
+                *points = func_800B5508(cup, *points, trophy);
+                changed = 1;
+            }
+        }
+        if (changed) {
             write_save_data_grand_prix_points_and_sound_mode();
             update_save_data_backup();
         }
     }
+#ifdef __ANDROID__
+    // Publish once, after the save reflects every trophy from this result.
+    android_tour_cup_finished(rank);
+#endif
 }
 
 void func_800B5404(s32 arg0, s32 arg1) {

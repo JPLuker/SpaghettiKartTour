@@ -1,0 +1,3 @@
+@controls
+Preview Signature, Tour and Tilt with animated control guides.
+Tour starts with Steering; switch to Drifting to try the other swipe style.

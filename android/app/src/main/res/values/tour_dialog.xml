@@ -1,0 +1,8 @@
+<resources>
+    <style name="TourDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FFF090</item>
+        <item name="android:colorBackground">#162148</item>
+        <item name="android:windowBackground">#162148</item>
+        <item name="android:backgroundDimAmount">0.72</item>
+    </style>
+</resources>

@@ -55,30 +55,29 @@ class SavesActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TourSettings(this).orient()
         buildUi()
         refresh()
     }
 
     private fun buildUi() {
-        val pad = dp(16)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
-            setBackgroundColor(BACKGROUND)
+            setBackgroundColor(SettingsScreen.BACKGROUND)
         }
 
         root.addView(TextView(this).apply {
             text = "Saves"
             setTextColor(Color.WHITE)
-            textSize = 22f
-            setTypeface(typeface, Typeface.BOLD)
+            textSize = 32f
+            typeface = UiKit.get(context).display
         })
 
         root.addView(TextView(this).apply {
             text = "Records, ghosts and Controller Pak data. The game rewrites these as you play, " +
                 "so restart after importing or it will save over what you restored."
             setTextColor(SUBTLE)
-            textSize = 12f
+            textSize = 17f
             setPadding(0, dp(4), 0, dp(8))
         })
 
@@ -91,26 +90,31 @@ class SavesActivity : ComponentActivity() {
         root.addView(emptyLabel)
 
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(
-            ScrollView(this).apply { addView(listContainer) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        )
-
-        val actions = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(8), 0, 0)
-        }
+        root.addView(listContainer)
+        val actions = FlowRow(this, dp(8), dp(6)).apply { setPadding(0, dp(12), 0, 0) }
         actions.addView(button("Import") { importSaves.launch(arrayOf("*/*")) })
         actions.addView(button("Back up all") {
             pendingExport = null
             exportSave.launch(SaveStore.BUNDLE_NAME)
         })
-        actions.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         actions.addView(button("Restart game") { restartGame() })
         actions.addView(button("Done") { finish() })
         root.addView(actions)
 
-        setContentView(root)
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(SettingsScreen.BACKGROUND)
+            isFillViewport = true
+            addView(root)
+        }
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
+            val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout())
+            val pad = dp(16)
+            view.setPadding(pad + bars.left, pad + bars.top, pad + bars.right, pad + bars.bottom)
+            insets
+        }
+        setContentView(scroll)
     }
 
     private fun refresh() {
@@ -123,30 +127,32 @@ class SavesActivity : ComponentActivity() {
 
     private fun row(save: SaveStore.Save, index: Int): View {
         val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(8), dp(6), dp(8), dp(6))
             setBackgroundColor(if (index % 2 == 0) ROW_EVEN else Color.TRANSPARENT)
         }
 
+        val actions = FlowRow(this, dp(6), dp(4))
         val label = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         label.addView(TextView(this).apply {
             text = save.label
             setTextColor(Color.WHITE)
-            textSize = 15f
+            textSize = 19f
         })
         label.addView(TextView(this).apply {
             text = "${save.file.name} · ${save.file.length()} bytes"
             setTextColor(SUBTLE)
-            textSize = 11f
+            textSize = 15f
         })
-        row.addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(label, 0)
+        row.addView(actions)
 
-        row.addView(button("Export") {
+        actions.addView(button("Export") {
             pendingExport = save
             exportSave.launch(save.file.name)
         })
-        row.addView(button("Delete") { confirmDelete(save) })
+        actions.addView(button("Delete") { confirmDelete(save) })
 
         return row
     }
@@ -206,10 +212,14 @@ class SavesActivity : ComponentActivity() {
 
     private fun button(label: String, onClick: () -> Unit) = Button(this).apply {
         text = label
-        textSize = 12f
+        textSize = 17f
         isAllCaps = false
-        minWidth = 0
-        minimumWidth = 0
+        minWidth = dp(48)
+        minimumWidth = dp(48)
+        minimumHeight = dp(48)
+        typeface = UiKit.get(context).textBold
+        setTextColor(Brand.NAVY)
+        backgroundTintList = android.content.res.ColorStateList.valueOf(Brand.GOLD)
         setPadding(dp(10), dp(4), dp(10), dp(4))
         setOnClickListener { onClick() }
     }
@@ -217,8 +227,7 @@ class SavesActivity : ComponentActivity() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
-        val BACKGROUND = Color.rgb(8, 16, 28)
-        val SUBTLE = Color.rgb(150, 160, 175)
+        val SUBTLE = SettingsScreen.HELP
         val ROW_EVEN = Color.argb(24, 255, 255, 255)
     }
 }

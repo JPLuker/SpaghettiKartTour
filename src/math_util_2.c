@@ -1,3 +1,4 @@
+#include "port/android/TourMinimap.h"
 #include <libultraship.h>
 #include <macros.h>
 #include <common_structs.h>
@@ -689,6 +690,11 @@ void func_80042330(s32 x, s32 y, u16 angle, f32 scale) {
     Mat4 matrix;
     // printf("panel %d %d %d\n", x, (s32)OTRGetDimensionFromLeftEdge(x), (s32)OTRGetDimensionFromLeftEdge(0));
 
+#ifdef __ANDROID__
+    if (gTourMinimapDrawFromLeft) {
+        x = (s32) OTRGetDimensionFromLeftEdge(x);
+    } else
+#endif
     if (gHUDModes != 2) {
         if (x < (SCREEN_WIDTH / 2)) {
             x = (s32) OTRGetDimensionFromLeftEdge(x);

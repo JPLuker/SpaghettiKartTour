@@ -1,4 +1,7 @@
 #include <libultraship.h>
+#ifdef __ANDROID__
+#include "port/android/TourBridge.h"
+#endif
 #include <stdio.h>
 #include <macros.h>
 #include <mk64.h>
@@ -245,6 +248,17 @@ void func_8028E678(void) {
 
     switch (D_8015F894) {
         case 0:
+#ifdef __ANDROID__
+            // The touch standings cover a single live camera. Start the stock race
+            // card and score counter without shrinking into two result viewports.
+            if (gModeSelection == GRAND_PRIX && gScreenModeSelection == SCREEN_MODE_1P) {
+                D_800DC5B8 = 0;
+                D_8015F894 = 3;
+                func_80092500();
+                func_80019DE4();
+                break;
+            }
+#endif
             // Unused switch?
             switch (gModeSelection) {
                 case GRAND_PRIX:
@@ -498,6 +512,11 @@ void func_8028EF28(void) {
 
                     currentPosition = gPlayers[i].currentRank;
                     gPlayers[i].type |= PLAYER_CPU;
+#ifdef __ANDROID__
+                    if (gModeSelection == GRAND_PRIX && gScreenModeSelection == SCREEN_MODE_1P) {
+                        D_800DC5B8 = 0; // Retire the race HUD, keep drawing the kart and finish camera.
+                    }
+#endif
 
                     if (currentPosition < 4) {
                         D_80150120 = 1;
@@ -791,8 +810,17 @@ void func_8028F970(void) {
             gIsGamePaused = (controller - gControllerOne) + 1;
             controller->buttonPressed = 0;
             func_800C9F90(1);
+#ifdef __ANDROID__
+            // Android: a pause doesn't cost the run its ghost. The race tick,
+            // the timer, the recording and the ghosts all stop together while
+            // paused (replays_loop) and carry on in step after Resume, so the
+            // stock rule (any pause makes the run unsaveable, and turns the
+            // ghosts into still CPU karts) is not applied.
+            if (0) {
+#else
             gPauseTriggered = 1;
             if (gModeSelection == TIME_TRIALS) {
+#endif
                 if (gPlayerOne->type & (PLAYER_EXISTS | PLAYER_INVISIBLE_OR_BOMB)) {
                     func_80005AE8(gPlayerOne);
                 }
@@ -940,6 +968,14 @@ void func_8028FCBC(void) {
                 }
             }
             func_8028F4E8();
+#ifdef __ANDROID__
+            // Pause works from the moment the race intro starts. The whole
+            // race tick (camera, Lakitu, the countdown) is skipped while
+            // paused, so it resumes exactly where it stopped.
+            if (!gDemoMode) {
+                func_8028F970();
+            }
+#endif
             break;
         case RACE_STAGING:
             if (gDemoMode) {
@@ -949,6 +985,11 @@ void func_8028FCBC(void) {
                 start_race();
             }
             func_8028F4E8();
+#ifdef __ANDROID__
+            if (!gDemoMode) {
+                func_8028F970();
+            }
+#endif
             break;
         case RACE_IN_PROGRESS:
             if (gModeSelection == BATTLE) {
@@ -1009,6 +1050,14 @@ void func_8028FCBC(void) {
             }
             break;
         case RACE_FINISHED:
+#ifdef __ANDROID__
+            if (gTourQuickRace) {
+                // Keep the finish scene active while waiting for Retry or Back,
+                // without progressing through Grand Prix scoring or the cup.
+                func_8028F4E8();
+                break;
+            }
+#endif
             if (D_802BA038 != 0) {
                 D_802BA038--;
             } else {

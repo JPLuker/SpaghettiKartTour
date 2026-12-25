@@ -387,12 +387,20 @@ void update_controller(s32 index) {
     controller->stickDirection = stick;
 }
 
+#ifdef __ANDROID__
+// Tour touch input, pause sheet and touch menus (src/port/android/TourMenu.c).
+extern void android_tour_frame(void);
+#endif
+
 void read_controllers(void) {
     OSMesg msg;
 
     osContStartReadData(&gSIEventMesgQueue);
     // osRecvMesg(&gSIEventMesgQueue, &msg, OS_MESG_BLOCK);
     osContGetReadData(gControllerPads);
+#ifdef __ANDROID__
+    android_tour_frame();
+#endif
     update_controller(0);
     update_controller(1);
     update_controller(2);

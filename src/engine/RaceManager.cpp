@@ -9,6 +9,7 @@
 
 extern "C" {
 #include "racing/render_courses.h"
+bool tour_uses_managed_gp_difficulty(void);
 }
 
 RaceManager::RaceManager(World& world) : WorldContext(world) {
@@ -125,7 +126,7 @@ void RaceManager::SetItemTables() {
 
     switch(gModeSelection) {
         case GRAND_PRIX:
-            if (CVarGetInteger("gHarderCPU", false) == true) {
+            if (!tour_uses_managed_gp_difficulty() && CVarGetInteger("gHarderCPU", false) == true) {
                 humanTableName = "mk:hard_cpu_grand_prix";
                 cpuTableName = "mk:hard_cpu_grand_prix";
             } else { // normal gameplay

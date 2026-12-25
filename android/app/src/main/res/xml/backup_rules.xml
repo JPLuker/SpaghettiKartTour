@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older (allowBackup="false" already applies): the tester token never goes in a backup. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="com.izzy.kart.tester.xml" />
+</full-backup-content>

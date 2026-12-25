@@ -792,7 +792,25 @@ extern "C" float OTRGetAspectRatio() {
     return GetInterpreter()->mCurDimensions.aspect_ratio;
 }
 
+#ifdef __ANDROID__
+// SpaghettiKartTour: inside a tagged 2D group (TourHudScope.h) on a portrait
+// screen, the group is fitted to the window's width, so the canvas's own edges
+// (0 and 320) are the screen's edges. Untagged callers (sky, fills) keep the
+// stock edges.
+extern "C" int gTourHudMode;
+extern "C" int gTourHudScope;
+
+static bool TourFitsWidth() {
+    return gTourHudMode != 0 && gTourHudScope >= 0 && OTRGetAspectRatio() < 4.0f / 3.0f;
+}
+#endif
+
 extern "C" float OTRGetDimensionFromLeftEdge(float v) {
+#ifdef __ANDROID__
+    if (TourFitsWidth()) {
+        return v;
+    }
+#endif
     return (SCREEN_WIDTH / 2 - SCREEN_HEIGHT / 2 * OTRGetAspectRatio() + (v));
 }
 
@@ -801,6 +819,11 @@ extern "C" int16_t OTRGetRectDimensionFromLeftEdge(float v) {
 }
 
 extern "C" float OTRGetDimensionFromRightEdge(float v) {
+#ifdef __ANDROID__
+    if (TourFitsWidth()) {
+        return v;
+    }
+#endif
     return (SCREEN_WIDTH / 2 + SCREEN_HEIGHT / 2 * OTRGetAspectRatio() - (SCREEN_WIDTH - v));
 }
 

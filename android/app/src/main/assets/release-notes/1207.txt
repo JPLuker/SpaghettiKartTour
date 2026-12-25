@@ -1,0 +1,4 @@
+@controls
+The update walkthrough now opens after Tap to Start.
+Preview Signature, Tour and Tilt without changing your controls.
+Use the chat icon by Settings to open Help.

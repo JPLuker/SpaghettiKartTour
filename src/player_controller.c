@@ -264,7 +264,7 @@ u16 check_player_camera_collision_rubberbanding(Player* player, Camera* camera, 
     s16 var_v0;
     u16 ret;
 
-    if (CVarGetInteger("gDisableRubberbanding", 0) != 0) {
+    if (!tour_uses_managed_gp_difficulty() && CVarGetInteger("gDisableRubberbanding", 0) != 0) {
         return true;
     }
 

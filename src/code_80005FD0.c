@@ -6,6 +6,7 @@
 #include <align_asset_macro.h>
 
 #include "code_80005FD0.h"
+#include "tour_cpu_difficulty.h"
 #include "racing/math_util.h"
 #include "code_800029B0.h"
 #include "racing/memory.h"
@@ -1094,6 +1095,28 @@ void func_80007FA4(s32 arg0, Player* player, f32 arg2) {
     }
 }
 
+// Race preferences are latched when the course initializes.
+static int sTourClassicCpu;
+static int sTourCpuLevel = TOUR_CPU_STANDARD;
+
+bool tour_uses_managed_gp_difficulty(void) {
+#ifdef __ANDROID__
+    return gModeSelection == GRAND_PRIX && gPlayerCountSelection1 == ONE_PLAYERS_SELECTED &&
+           gDemoMode == DEMO_MODE_INACTIVE;
+#else
+    return false;
+#endif
+}
+
+static bool tour_uses_modern_cpu(const Player* player) {
+    return tour_uses_managed_gp_difficulty() && !sTourClassicCpu &&
+           gRaceState == RACE_IN_PROGRESS && (gPlayers[0].type & PLAYER_HUMAN) &&
+           !(gPlayers[0].type & (PLAYER_START_SEQUENCE | PLAYER_CINEMATIC_MODE)) &&
+           (player->type & PLAYER_CPU) &&
+           !(player->type & (PLAYER_HUMAN | PLAYER_START_SEQUENCE | PLAYER_CINEMATIC_MODE)) &&
+           !IsPodiumCeremony();
+}
+
 void regulate_cpu_speed(s32 playerId, f32 targetSpeed, Player* player) {
     f32 var_f2;
     f32 var_f0;
@@ -1111,6 +1134,22 @@ void regulate_cpu_speed(s32 playerId, f32 targetSpeed, Player* player) {
             if (player->currentSpeed == 0.0) {
                 player->velocity[0] = 0.0f;
                 player->velocity[2] = 0.0f;
+            }
+        } else if (tour_uses_modern_cpu(player) &&
+                   (gSpeedCPUBehaviour[playerId] == SPEED_CPU_BEHAVIOUR_NORMAL ||
+                    gSpeedCPUBehaviour[playerId] == SPEED_CPU_BEHAVIOUR_FAST ||
+                    gSpeedCPUBehaviour[playerId] == SPEED_CPU_BEHAVIOUR_MAX)) {
+            // Yoshi Valley branches do not represent comparable lap fractions.
+            f32 lead = IsYoshiValley() ? 0.0f : gCourseCompletionPercentByPlayerId[playerId] -
+                                                 gCourseCompletionPercentByPlayerId[0];
+            int rival = D_80163330[playerId] == 1 ? D_8016334C[playerId] : -1;
+            f32 pace = tour_cpu_target(targetSpeed, player->topSpeed, sTourCpuLevel, rival, lead);
+            player->effects &= ~0x00200000;
+            if (var_f2 < pace || (player->effects &
+                (STAR_EFFECT | BOOST_EFFECT | BOOST_RAMP_WOOD_EFFECT | BOOST_RAMP_ASPHALT_EFFECT))) {
+                player_accelerate_alternative(player);
+            } else {
+                player_decelerate_alternative(player, 1.0f);
             }
         } else {
             var_f0 = 3.3333333f;
@@ -1754,7 +1793,8 @@ void update_player(s32 playerId) {
                         return;
                     }
                     if ((gPlayerCount > 0) && (gPlayerCount < 3) && (D_80163330[playerId] == 1) &&
-                        (D_8016334C[playerId] < gGPCurrentRaceRankByPlayerId[playerId])) {
+                        (D_8016334C[playerId] < gGPCurrentRaceRankByPlayerId[playerId]) &&
+                        !tour_uses_modern_cpu(player)) {
                         gPreviousCpuTargetSpeed[playerId] = 8.333333f;
                     } else if (D_80162FD0 == (s16) 1U) {
                         gPreviousCpuTargetSpeed[playerId] = CM_GetProps()->D_0D0096B8[gCCSelection];
@@ -1964,7 +2004,7 @@ void update_player(s32 playerId) {
                     cpu_TargetSpeed[playerId] = CM_GetProps()->D_0D0096B8[gCCSelection];
                 }
 
-                if (CVarGetInteger("gEnableCustomCC", 0) == 1) {
+                if (!tour_uses_managed_gp_difficulty() && CVarGetInteger("gEnableCustomCC", 0) == 1) {
 #define calc_a(x, y, x2, y2) (y2 - y) / (x2 - x)
 #define calc_b(x, y, b) y - (b * x)
                     f32 a;
@@ -1997,7 +2037,7 @@ void update_player(s32 playerId) {
                     cpu_TargetSpeed[playerId] = 3.3333333f;
                 }
                 // Override cpu speed for harder cpu enhancment
-                if (CVarGetInteger("gHarderCPU", 0) == 1) {
+                if (!tour_uses_managed_gp_difficulty() && CVarGetInteger("gHarderCPU", 0) == 1) {
                     cpu_TargetSpeed[playerId] = player->topSpeed * 1.5f;
                 }
 
@@ -3487,6 +3527,9 @@ void init_players(void) {
     TrackPositionFactorInstruction* var_s5;
     UNUSED s32 temp_v1;
     UNUSED s32 pad;
+
+    sTourClassicCpu = CVarGetInteger("gTourCpuRules", 0) == 1;
+    sTourCpuLevel = tour_cpu_level(CVarGetInteger("gTourCpuLevel", TOUR_CPU_STANDARD));
 
     for (i = 0; i < NUM_PLAYERS; i++) {
         Player* player = &gPlayerOne[i];
@@ -7055,7 +7098,7 @@ void cpu_decisions_branch_item(UNUSED s32 playerId, s16* branch, s32 itemId) {
             break;
     }
 
-    if (CVarGetInteger("gHarderCPU", false) == true) {
+    if (!tour_uses_managed_gp_difficulty() && CVarGetInteger("gHarderCPU", false) == true) {
         switch (itemId) {
             case ITEM_NONE:
                 value = -1;
@@ -7132,18 +7175,21 @@ void cpu_use_item_strategy(s32 playerId) {
     }
 
     switch (cpuStrategy->branch) {
-        case CPU_STRATEGY_WAIT_NEXT_ITEM:
+        case CPU_STRATEGY_WAIT_NEXT_ITEM: {
+            const bool modern = tour_uses_modern_cpu(player);
+            const int cooldown = modern ? tour_cpu_item_cooldown(sTourCpuLevel) : 0x259;
+            const int itemLimit = modern ? tour_cpu_item_limit(sTourCpuLevel) : 3;
             cpuStrategy->actorIndex = -1;
 
             // Harder CPU Items
             if (((gNumPathPointsTraversed[playerId] + (playerId * 20) + 100) % 8 == 0) && (cpuStrategy->timer >= 512) &&
-                (CVarGetInteger("gHarderCPU", 0) == true)) {
+                !tour_uses_managed_gp_difficulty() && CVarGetInteger("gHarderCPU", 0) == true) {
 
                 cpu_decisions_branch_item(playerId, &cpuStrategy->branch,
                                           RaceManager_GetRandomCPUItem(gGPCurrentRaceRankByPlayerId[playerId]));
                 // Stock CPU Items
-            } else if ((((playerId * 20) + 100) < gNumPathPointsTraversed[playerId]) && (cpuStrategy->timer >= 0x259) &&
-                       (cpuStrategy->numItemUse < 3) && (gLapCountByPlayerId[playerId] < 3)) {
+            } else if ((((playerId * 20) + 100) < gNumPathPointsTraversed[playerId]) && (cpuStrategy->timer >= cooldown) &&
+                       (cpuStrategy->numItemUse < itemLimit) && (gLapCountByPlayerId[playerId] < 3)) {
                 cpu_decisions_branch_item(
                     playerId, &cpuStrategy->branch,
                     RaceManager_GetRandomCPUItem(gGPCurrentRaceRankByPlayerId[playerId]));
@@ -7151,6 +7197,7 @@ void cpu_use_item_strategy(s32 playerId) {
                 func_8001ABE0(playerId, cpuStrategy);
             }
             break;
+        }
 
         case CPU_STRATEGY_ITEM_BANANA:
             // never true

@@ -2503,6 +2503,10 @@ void func_8007B254(s32 objectIndex, s32 arg1) {
     }
 }
 
+#ifdef __ANDROID__
+void tour_practice_hold_tt_items(s32 playerId); // TourMenu.c
+#endif
+
 void func_8007B34C(s32 playerId) {
     s32 temp_s0;
     s32 sp40;
@@ -2510,6 +2514,10 @@ void func_8007B34C(s32 playerId) {
     Player* sp38;
     struct Controller* new_var;
 
+#ifdef __ANDROID__
+    // Practice Drive before its item lesson: no Time Trials triple mushroom.
+    tour_practice_hold_tt_items(playerId);
+#endif
     temp_s0 = gItemWindowObjectByPlayerId[playerId];
     sp38 = &gPlayerOne[playerId];
     sp40 = 0;

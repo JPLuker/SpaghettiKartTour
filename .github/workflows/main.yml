@@ -1,8 +1,9 @@
 name: GenerateBuilds
 
 on:
+  workflow_dispatch:
   push:
-    branches: ["*"]
+    branches-ignore: [tour-controls]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
